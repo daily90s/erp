@@ -1,0 +1,183 @@
+import type { Employee } from "./types";
+
+/**
+ * 사원 목록 조건 조회 API 호출
+ *
+ * 검색어가 없으면 전체 사원을 조회합니다.
+ *
+ * @param keyword - 사번 또는 사원명 검색어
+ * @returns 사원 목록 및 소속 부서 정보
+ */
+export async function getEmployeesApi(
+    keyword: string = ""
+): Promise<Employee[]> {
+
+    // 검색어를 URL 파라미터로 전달
+    const params = new URLSearchParams();
+
+    if (keyword) {
+        params.set("keyword", keyword);
+    }
+
+    const queryString = params.toString();
+
+    // 사원 목록 조회 요청
+    const response = await fetch(
+        `/api/employees${queryString ? `?${queryString}` : ""}`
+    );
+
+    // 서버 응답 데이터 변환
+    const result = await response.json();
+
+    // API 오류 처리
+    if (!response.ok || !result.success) {
+        throw new Error(
+            result.message || "사원 목록 조회에 실패했습니다."
+        );
+    }
+
+    return result.data;
+}
+
+/**
+ * 사원 등록 API 호출
+ *
+ * POST /api/employees
+ *
+ * @param employeeNumber - 사번
+ * @param employeeName - 사원명
+ * @param departmentId - 소속 부서 ID
+ * @param email - 이메일
+ * @param mobilePhone - 휴대전화
+ * @param hireDate - 입사일
+ * @param employmentStatus - 재직 상태
+ * @returns 등록된 사원 정보
+ */
+export async function createEmployeeApi(
+    employeeNumber: string,
+    employeeName: string,
+    departmentId: number,
+    email: string | null,
+    mobilePhone: string | null,
+    hireDate: string,
+    employmentStatus: string
+): Promise<Employee> {
+
+    // 사원 등록 요청
+    const response = await fetch("/api/employees", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+            employee_number: employeeNumber,
+            employee_name: employeeName,
+            department_id: departmentId,
+            email: email,
+            mobile_phone: mobilePhone,
+            hire_date: hireDate,
+            employment_status: employmentStatus,
+        }),
+    });
+
+    // 서버 응답 데이터 변환
+    const result = await response.json();
+
+    // API 오류 처리
+    if (!response.ok || !result.success) {
+        throw new Error(
+            result.message || "사원 등록에 실패했습니다."
+        );
+    }
+
+    // 등록된 사원 정보 반환
+    return result.data;
+}
+
+/**
+ * 사원 정보 수정 API 호출
+ *
+ * PUT /api/employees/{id}
+ *
+ * @param employeeId - 수정할 사원 ID
+ * @param employeeNumber - 사번
+ * @param employeeName - 사원명
+ * @param departmentId - 소속 부서 ID
+ * @param email - 이메일
+ * @param mobilePhone - 연락처
+ * @param hireDate - 입사일
+ * @param employmentStatus - 재직 상태
+ * @returns 수정된 사원 정보
+ */
+export async function updateEmployeeApi(
+    employeeId: number,
+    employeeNumber: string,
+    employeeName: string,
+    departmentId: number,
+    email: string | null,
+    mobilePhone: string | null,
+    hireDate: string,
+    employmentStatus: string
+): Promise<Employee> {
+
+    // 사원 수정 요청
+    const response = await fetch(`/api/employees/${employeeId}`, {
+        method: "PUT",
+        headers: {
+            "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+            employee_number: employeeNumber,
+            employee_name: employeeName,
+            department_id: departmentId,
+            email,
+            mobile_phone: mobilePhone,
+            hire_date: hireDate,
+            employment_status: employmentStatus,
+        }),
+    });
+
+    // 서버 응답 데이터 변환
+    const result = await response.json();
+
+    // API 오류 처리
+    if (!response.ok || !result.success) {
+        throw new Error(
+            result.message || "사원 수정에 실패했습니다."
+        );
+    }
+
+    // 수정된 사원 정보 반환
+    return result.data;
+}
+
+/**
+ * 사원 정보 삭제 API 호출
+ *
+ * DELETE /api/employees/{id}
+ *
+ * @param employeeId - 삭제할 사원의 고유 ID
+ * @returns 삭제 결과
+ */
+export async function deleteEmployeeApi(
+    employeeId: number
+): Promise<Employee> {
+
+    // 사원 삭제 요청
+    const response = await fetch(`/api/employees/${employeeId}`, {
+        method: "DELETE",
+    });
+
+    // 서버 응답 데이터 변환
+    const result = await response.json();
+
+    // API 오류 처리
+    if (!response.ok || !result.success) {
+        throw new Error(
+            result.message || "사원 삭제에 실패했습니다."
+        );
+    }
+
+    // 삭제된 사원 정보 반환
+    return result.data;
+}

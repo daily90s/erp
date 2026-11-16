@@ -1,0 +1,109 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+model code_groups {
+  code_group_id Int       @id @default(autoincrement())
+  group_code    String    @unique(map: "uk_code_groups_code") @db.VarChar(50)
+  group_name    String    @db.VarChar(100)
+  is_active     Boolean   @default(true)
+  remark        String?   @db.VarChar(500)
+  create_user   Int?
+  create_dt     DateTime  @default(now()) @db.DateTime(0)
+  update_user   Int?
+  update_dt     DateTime? @db.DateTime(0)
+  codes         codes[]
+}
+
+model codes {
+  code_id       Int         @id @default(autoincrement())
+  code_group_id Int
+  code          String      @db.VarChar(50)
+  code_name     String      @db.VarChar(100)
+  sort_order    Int         @default(0)
+  is_active     Boolean     @default(true)
+  remark        String?     @db.VarChar(500)
+  create_user   Int?
+  create_dt     DateTime    @default(now()) @db.DateTime(0)
+  update_user   Int?
+  update_dt     DateTime?   @db.DateTime(0)
+  code_groups   code_groups @relation(fields: [code_group_id], references: [code_group_id], onUpdate: Restrict, map: "fk_codes_group")
+
+  @@unique([code_group_id, code], map: "uk_codes_group_code")
+}
+
+model departments {
+  department_id   Int         @id @default(autoincrement())
+  department_name String      @db.VarChar(100)
+  department_code String      @unique(map: "uq_departments_code") @db.VarChar(20)
+  use_yn          String      @default("Y") @db.Char(1)
+  create_user     Int?
+  create_dt       DateTime    @default(now()) @db.DateTime(0)
+  update_user     Int?
+  update_dt       DateTime?   @db.DateTime(0)
+  employees       employees[]
+}
+
+model employees {
+  employee_id       Int         @id @default(autoincrement())
+  employee_number   String      @unique(map: "uq_employees_number") @db.VarChar(20)
+  employee_name     String      @db.VarChar(100)
+  department_id     Int
+  email             String?     @db.VarChar(255)
+  mobile_phone      String?     @db.VarChar(20)
+  hire_date         DateTime    @db.Date
+  employment_status String      @db.VarChar(20)
+  create_user       Int?
+  create_dt         DateTime    @default(now()) @db.DateTime(0)
+  update_user       Int?
+  update_dt         DateTime?   @db.DateTime(0)
+  departments       departments @relation(fields: [department_id], references: [department_id], onUpdate: Restrict, map: "fk_employees_department")
+  users             users?
+
+  @@index([department_id], map: "fk_employees_department")
+}
+
+model roles {
+  role_id     Int          @id @default(autoincrement())
+  role_code   String       @unique(map: "uq_roles_code") @db.VarChar(50)
+  role_name   String       @db.VarChar(100)
+  create_user Int?
+  create_dt   DateTime     @default(now()) @db.DateTime(0)
+  update_user Int?
+  update_dt   DateTime?    @db.DateTime(0)
+  user_roles  user_roles[]
+}
+
+model user_roles {
+  user_id     Int
+  role_id     Int
+  create_user Int?
+  create_dt   DateTime  @default(now()) @db.DateTime(0)
+  update_user Int?
+  update_dt   DateTime? @db.DateTime(0)
+  roles       roles     @relation(fields: [role_id], references: [role_id], onUpdate: Restrict, map: "fk_user_roles_role")
+  users       users     @relation(fields: [user_id], references: [user_id], onUpdate: Restrict, map: "fk_user_roles_user")
+
+  @@id([user_id, role_id])
+  @@index([role_id], map: "fk_user_roles_role")
+}
+
+model users {
+  user_id       Int          @id @default(autoincrement())
+  employee_id   Int          @unique(map: "uq_users_employee")
+  login_id      String       @unique(map: "uq_users_login") @db.VarChar(50)
+  password_hash String       @db.VarChar(255)
+  is_active     Boolean      @default(true)
+  last_login_dt DateTime?    @db.DateTime(0)
+  create_user   Int?
+  create_dt     DateTime     @default(now()) @db.DateTime(0)
+  update_user   Int?
+  update_dt     DateTime?    @db.DateTime(0)
+  user_roles    user_roles[]
+  employees     employees    @relation(fields: [employee_id], references: [employee_id], onUpdate: Restrict, map: "fk_users_employee")
+}
