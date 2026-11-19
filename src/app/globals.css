@@ -1,3 +1,4 @@
+
 @import "tailwindcss";
 
 :root {
@@ -8,19 +9,79 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
+/* 전역 기본 스타일 */
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
+}
+
+/* =========================
+   공통 버튼
+========================= */
+
+.btn-primary {
+  @apply rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50;
+}
+
+.btn-secondary {
+  @apply rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm text-slate-700 hover:bg-slate-50;
+}
+
+.btn-edit {
+  @apply rounded border border-blue-200 px-3 py-1 text-xs text-blue-600 hover:bg-blue-50;
+}
+
+.btn-danger {
+  @apply rounded border border-red-200 px-3 py-1 text-xs text-red-600 hover:bg-red-50;
+}
+
+/* =========================
+   공통 입력 요소
+========================= */
+
+.form-input {
+  @apply w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500;
+}
+
+.form-select {
+  @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-500;
+}
+
+/* =========================
+   공통 검색 영역
+========================= */
+
+.search-container {
+  @apply flex items-center gap-2 rounded-lg border border-slate-200 bg-white p-4;
+}
+
+/* =========================
+   공통 테이블
+========================= */
+
+.table-container {
+  @apply overflow-x-auto rounded-lg border border-slate-200 bg-white;
+}
+
+.table-header {
+  @apply bg-slate-50 text-slate-600;
+}
+
+.table-row {
+  @apply border-b border-slate-100 hover:bg-slate-50;
+}
+
+/* =========================
+   공통 팝업
+========================= */
+
+.modal-overlay {
+  @apply fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4;
+}
+
+.modal-container {
+  @apply w-full max-w-xl rounded-xl bg-white p-6 shadow-xl;
 }

@@ -2,6 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import {
+    House,
+    Building2,
+    Users,
+    UserRound,
+    ShieldCheck,
+} from "lucide-react";
 
 /**
  * ERP 공통 사이드바
@@ -24,40 +31,71 @@ export default function Sidebar() {
                 ? pathname === "/"
                 : pathname === href || pathname.startsWith(`${href}/`);
 
-        return `rounded px-4 py-3 ${
+        return `flex items-center gap-3 rounded-lg px-4 py-3 text-sm font-medium transition-colors ${
             isActive
                 ? "bg-blue-600 text-white"
-                : "hover:bg-slate-700"
+                : "text-slate-300 hover:bg-slate-700 hover:text-white"
         }`;
     };
 
     return (
-        <aside className="w-[230px] min-h-screen shrink-0 bg-slate-800 text-white">
+        <aside className="min-h-screen w-[230px] shrink-0 bg-slate-800 text-white">
 
             {/* ERP 로고 */}
             <div className="flex h-16 items-center border-b border-slate-700 px-6">
-                <h1 className="text-2xl font-bold">ERP</h1>
+                <h1 className="text-2xl font-bold">
+                    ERP
+                </h1>
             </div>
 
             {/* 업무 메뉴 */}
             <nav className="flex flex-col gap-1 p-3">
-                <Link href="/" className={getMenuClassName("/")}>
-                    홈
+
+                {/* 홈 */}
+                <Link
+                    href="/"
+                    className={getMenuClassName("/")}
+                >
+                    <House size={18} />
+                    <span>홈</span>
                 </Link>
 
+                {/* 부서 관리 */}
                 <Link
                     href="/departments"
                     className={getMenuClassName("/departments")}
                 >
-                    부서 관리
+                    <Building2 size={18} />
+                    <span>부서 관리</span>
                 </Link>
 
+                {/* 사원 관리 */}
                 <Link
                     href="/employees"
                     className={getMenuClassName("/employees")}
                 >
-                    사원 관리
+                    <Users size={18} />
+                    <span>사원 관리</span>
                 </Link>
+
+                {/* 사용자 관리 */}
+                <Link
+                    href="/users"
+                    className={getMenuClassName("/users")}
+                >
+                    <UserRound size={18} />
+                    <span>사용자 관리</span>
+                </Link>
+
+                {/* 권한 관리 */}
+                <Link
+                    href="/roles"
+                    className={getMenuClassName("/roles")}
+                >
+                    <ShieldCheck size={18} />
+                    <span>권한 관리</span>
+                </Link>
+
             </nav>
         </aside>
     );

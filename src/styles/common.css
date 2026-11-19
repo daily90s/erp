@@ -1,0 +1,477 @@
+/* =========================================================
+   1. ERP 공통 디자인 변수
+   ========================================================= */
+
+:root {
+    /* 주요 색상 */
+    --erp-primary: #2563eb;
+    --erp-primary-hover: #1d4ed8;
+
+    /* 텍스트 색상 */
+    --erp-text: #1e293b;
+    --erp-text-muted: #64748b;
+
+    /* 테두리 색상 */
+    --erp-border: #cbd5e1;
+    --erp-border-light: #e2e8f0;
+
+    /* 배경 색상 */
+    --erp-surface: #ffffff;
+    --erp-surface-muted: #f1f5f9;
+
+    /* 공통 모서리 둥글기 */
+    --erp-radius: 8px;
+}
+
+
+/* =========================================================
+   2. 공통 버튼
+   ========================================================= */
+
+/* 모든 공통 버튼의 기본 규칙 */
+.btn-primary,
+.btn-secondary,
+.btn-search,
+.btn-edit,
+.btn-danger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--erp-radius);
+    font-size: 14px;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+
+/* 등록 / 저장 / 검색 등 주요 작업 버튼 */
+.btn-primary,
+.btn-search {
+    padding: 8px 20px;
+    border: 1px solid var(--erp-primary);
+    background-color: var(--erp-primary);
+    color: #ffffff;
+    font-weight: 500;
+}
+
+/* 주요 작업 버튼 Hover */
+.btn-primary:hover:not(:disabled),
+.btn-search:hover:not(:disabled) {
+    background-color: var(--erp-primary-hover);
+    border-color: var(--erp-primary-hover);
+}
+
+/* 취소 등 보조 작업 버튼 */
+.btn-secondary {
+    padding: 8px 20px;
+    border: 1px solid var(--erp-border);
+    background-color: #ffffff;
+    color: #334155;
+}
+
+/* 보조 버튼 Hover */
+.btn-secondary:hover:not(:disabled) {
+    background-color: #f8fafc;
+}
+
+/* 테이블 내부 수정 버튼 */
+.btn-edit {
+    padding: 4px 12px;
+    border: 1px solid #93c5fd;
+    background-color: #ffffff;
+    color: var(--erp-primary);
+}
+
+/* 수정 버튼 Hover */
+.btn-edit:hover:not(:disabled) {
+    background-color: #eff6ff;
+}
+
+/* 테이블 내부 삭제 / 비활성화 버튼 */
+.btn-danger {
+    padding: 4px 12px;
+    border: 1px solid #fca5a5;
+    background-color: #ffffff;
+    color: #dc2626;
+}
+
+/* 삭제 / 비활성화 버튼 Hover */
+.btn-danger:hover:not(:disabled) {
+    background-color: #fef2f2;
+}
+
+/* 공통 버튼 비활성화 상태 */
+.btn-primary:disabled,
+.btn-secondary:disabled,
+.btn-search:disabled,
+.btn-edit:disabled,
+.btn-danger:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+
+/* =========================================================
+   3. 공통 입력 필드
+   ========================================================= */
+
+/* 입력 항목과 라벨을 세로로 배치 */
+.form-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+/* 입력 항목 제목 */
+.form-label {
+    display: block;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--erp-text);
+}
+
+/* 텍스트 / 날짜 / 선택 입력창 */
+.form-input {
+    width: 100%;
+    min-width: 0;
+    padding: 8px 12px;
+    border: 1px solid var(--erp-border);
+    border-radius: var(--erp-radius);
+    background-color: #ffffff;
+    color: var(--erp-text);
+    font-size: 14px;
+    outline: none;
+}
+
+/* 입력창 포커스 상태 */
+.form-input:focus {
+    border-color: #3b82f6;
+}
+
+/* 입력 불가 상태 */
+.form-input:disabled {
+    background-color: #f1f5f9;
+    cursor: not-allowed;
+}
+
+
+/* =========================================================
+   4. 공통 검색 영역
+   ========================================================= */
+
+/* 검색 입력창과 검색 버튼 배치 */
+.search-container {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+/* 검색 입력창 */
+.search-input {
+    width: 288px;
+    max-width: 100%;
+    min-width: 0;
+    padding: 8px 16px;
+    border: 1px solid var(--erp-border);
+    border-radius: var(--erp-radius);
+    background-color: #ffffff;
+    color: var(--erp-text);
+    font-size: 14px;
+    outline: none;
+}
+
+/* 검색 입력창 포커스 상태 */
+.search-input:focus {
+    border-color: #3b82f6;
+}
+
+
+/* =========================================================
+   5. 공통 데이터 테이블
+   ========================================================= */
+
+/* 테이블 외곽 영역 */
+.table-container {
+    width: 100%;
+    overflow-x: auto;
+    border: 1px solid var(--erp-border-light);
+    border-radius: var(--erp-radius);
+    background-color: var(--erp-surface);
+}
+
+/* 테이블 기본 스타일 */
+.data-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+    color: var(--erp-text);
+}
+
+/* 컬럼이 많은 테이블에 선택적으로 적용 */
+.data-table-wide {
+    min-width: 1000px;
+}
+
+/* 테이블 헤더 배경 */
+.data-table thead {
+    background-color: var(--erp-surface-muted);
+    color: #334155;
+}
+
+/* 테이블 헤더 셀 */
+.data-table th {
+    padding: 12px 16px;
+    text-align: left;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+/* 테이블 데이터 셀 */
+.data-table td {
+    padding: 12px 16px;
+}
+
+/* 테이블 행 구분선 */
+.data-table tbody tr {
+    border-top: 1px solid var(--erp-border-light);
+}
+
+/* 테이블 행 Hover */
+.data-table tbody tr:hover {
+    background-color: #f8fafc;
+}
+
+/* 특정 셀 가운데 정렬 */
+.data-table .text-center {
+    text-align: center;
+}
+
+/* 조회 결과가 없거나 로딩 중인 경우 */
+.table-empty {
+    padding: 32px 16px !important;
+    text-align: center;
+    color: var(--erp-text-muted);
+}
+
+/* 테이블 수정 / 삭제 버튼 정렬 */
+.table-actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+
+/* =========================================================
+   6. 공통 모달
+   ========================================================= */
+
+/* 모달 배경 및 화면 중앙 배치 */
+.modal-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background-color: rgb(0 0 0 / 40%);
+}
+
+/* 모달 본문 */
+.modal-container {
+    width: 100%;
+    max-width: 576px;
+    max-height: calc(100vh - 32px);
+    overflow-y: auto;
+    padding: 24px;
+    border-radius: 12px;
+    background-color: #ffffff;
+    box-shadow: 0 20px 25px rgb(0 0 0 / 10%);
+}
+
+/* 모달 제목과 닫기 버튼 배치 */
+.modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 24px;
+}
+
+/* 모달 제목 */
+.modal-title {
+    margin: 0;
+    color: var(--erp-text);
+    font-size: 20px;
+    font-weight: 700;
+}
+
+/* 모달 닫기 버튼 */
+.modal-close {
+    border: none;
+    background-color: transparent;
+    color: #94a3b8;
+    font-size: 24px;
+    cursor: pointer;
+}
+
+/* 모달 닫기 버튼 Hover */
+.modal-close:hover:not(:disabled) {
+    color: #334155;
+}
+
+/* 저장 중 모달 닫기 버튼 비활성화 */
+.modal-close:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* 모달 입력 항목 세로 배치 */
+.form-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+/* 모달 하단 버튼 정렬 */
+.form-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    padding-top: 16px;
+    border-top: 1px solid var(--erp-border-light);
+}
+
+
+/* =========================================================
+   7. 관리 페이지 공통 레이아웃
+   ========================================================= */
+
+/* 관리 화면 전체 */
+.management-page {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+/* 페이지 제목과 등록 버튼 배치 */
+.page-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+/* 페이지 제목 */
+.page-title {
+    margin: 0;
+    color: #0f172a;
+    font-size: 24px;
+    font-weight: 700;
+}
+
+
+/* =========================================================
+   8. 페이지네이션
+   ========================================================= */
+
+/* 페이지 이동 영역 */
+.pagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+/* 전체 조회 건수 */
+.pagination-info {
+    color: var(--erp-text-muted);
+    font-size: 14px;
+}
+
+/* 페이지 이동 버튼 배치 */
+.pagination-controls {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 14px;
+}
+
+/* 페이지 이동 버튼 */
+.pagination-button {
+    padding: 4px 12px;
+    border: 1px solid var(--erp-border);
+    border-radius: 6px;
+    background-color: #ffffff;
+    color: #334155;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+/* 페이지 이동 버튼 Hover */
+.pagination-button:hover:not(:disabled):not(.pagination-button-active) {
+    background-color: #f8fafc;
+}
+
+/* 현재 선택된 페이지 버튼 */
+.pagination-button-active {
+    border-color: var(--erp-primary);
+    background-color: var(--erp-primary);
+    color: #ffffff;
+}
+
+/* 비활성화된 페이지 이동 버튼 */
+.pagination-button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+
+/* =========================================================
+   9. 상태 메시지
+   ========================================================= */
+
+/* 오류 메시지 */
+.error-message {
+    color: #dc2626;
+    font-size: 14px;
+}
+
+/* 목록 조회 중 메시지 */
+.loading-message {
+    padding: 24px;
+    color: var(--erp-text-muted);
+    text-align: center;
+}
+
+
+/* =========================================================
+   10. 반응형 화면
+   ========================================================= */
+
+@media (max-width: 640px) {
+
+    /* 모바일에서 제목과 등록 버튼 줄바꿈 */
+    .page-header {
+        flex-wrap: wrap;
+    }
+
+    /* 모바일에서 페이지네이션 줄바꿈 */
+    .pagination {
+        flex-wrap: wrap;
+    }
+
+    /* 모바일에서 검색창과 버튼 줄바꿈 */
+    .search-container {
+        flex-wrap: wrap;
+    }
+
+    /* 모바일 검색창 전체 너비 */
+    .search-input {
+        width: 100%;
+    }
+
+    /* 모바일 모달 내부 여백 */
+    .modal-container {
+        padding: 20px;
+    }
+}

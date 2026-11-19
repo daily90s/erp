@@ -25,19 +25,20 @@ export default function DepartmentTable({
                                             loading,
                                             onEdit,
                                         }: DepartmentTableProps) {
+
     return (
-        <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-            <table className="w-full border-collapse text-left text-sm">
+        <div className="table-container">
+            <table className="data-table">
 
                 {/* 테이블 헤더 */}
-                <thead className="bg-slate-100 text-slate-700">
+                <thead>
                 <tr>
-                        <th className="px-5 py-4">부서 코드</th>
-                        <th className="px-5 py-4">부서명</th>
-                        <th className="px-5 py-4">사용 여부</th>
-                        <th className="px-5 py-4">등록일</th>
-                        <th className="px-5 py-4">수정일</th>
-                        <th className="px-5 py-4">관리</th>
+                    <th>부서 코드</th>
+                    <th>부서명</th>
+                    <th>사용 여부</th>
+                    <th>등록일</th>
+                    <th>수정일</th>
+                    <th className="text-center">관리</th>
                 </tr>
                 </thead>
 
@@ -45,64 +46,67 @@ export default function DepartmentTable({
                 <tbody>
                 {loading ? (
                     <tr>
-                        <td colSpan={4} className="p-6 text-center">
+                        <td colSpan={6} className="table-empty">
                             조회 중...
                         </td>
                     </tr>
                 ) : departments.length === 0 ? (
                     <tr>
-                        <td colSpan={4} className="p-6 text-center text-slate-500">
+                        <td colSpan={6} className="table-empty">
                             등록된 부서가 없습니다.
                         </td>
                     </tr>
                 ) : (
                     departments.map((department) => (
-                        <tr
-                            key={department.department_id}
-                            className="border-t border-slate-200"
-                        >
-                            <td className="px-5 py-4">
-                                {department.department_code}
-                            </td>
+                        <tr key={department.department_id}>
 
-                            <td className="px-5 py-4">
-                                {department.department_name}
-                            </td>
+                            <td>{department.department_code}</td>
+
+                            <td>{department.department_name}</td>
 
                             {/* 부서 사용 여부 */}
-                            <td className="px-5 py-4">
-                                {department.use_yn === "Y" ? "사용" : "미사용"}
+                            <td>
+                                {department.use_yn === "Y"
+                                    ? "사용"
+                                    : "미사용"}
                             </td>
 
                             {/* 등록일 */}
-                            <td className="px-5 py-4">
+                            <td>
                                 {department.create_dt
-                                    ? new Date(department.create_dt).toLocaleDateString("ko-KR")
+                                    ? new Date(
+                                        department.create_dt
+                                    ).toLocaleDateString("ko-KR")
                                     : "-"}
                             </td>
 
                             {/* 수정일 */}
-                            <td className="px-5 py-4">
+                            <td>
                                 {department.update_dt
-                                    ? new Date(department.update_dt).toLocaleDateString("ko-KR")
+                                    ? new Date(
+                                        department.update_dt
+                                    ).toLocaleDateString("ko-KR")
                                     : "-"}
                             </td>
 
                             {/* 부서별 수정 버튼 */}
-                            {/* 선택한 부서 정보를 page.tsx에 전달 */}
-                            <td className="px-5 py-4">
-                                <button
-                                    type="button"
-                                    onClick={() => onEdit(department)}
-                                    className="rounded-md border border-slate-300 px-3 py-1 text-sm hover:bg-slate-100"
-                                >
-                                    수정
-                                </button>
+                            <td className="text-center">
+                                <div className="table-actions">
+                                    <button
+                                        type="button"
+                                        onClick={() => onEdit(department)}
+                                        className="btn-edit"
+                                    >
+                                        수정
+                                    </button>
+                                </div>
                             </td>
+
                         </tr>
                     ))
                 )}
                 </tbody>
+
             </table>
         </div>
     );
