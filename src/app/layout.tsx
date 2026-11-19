@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Sidebar from "@/components/layout/Sidebar";
 import Header from "@/components/layout/Header";
 import "./globals.css";
+import "@/styles/common.css";
 
 export const metadata: Metadata = {
     title: "ERP System",

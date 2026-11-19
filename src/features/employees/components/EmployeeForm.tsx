@@ -5,7 +5,6 @@ import { getDepartmentsApi } from "@/features/departments/api";
 import type { Department } from "@/features/departments/types";
 import type { Employee } from "@/features/employees/types";
 
-
 /**
  * 사원 등록 팝업 Props
  */
@@ -24,10 +23,7 @@ interface EmployeeFormProps {
 }
 
 /**
- * 사원 등록 팝업
- *
- * 사번, 사원명, 소속 부서, 이메일,
- * 연락처, 입사일, 재직 상태를 입력합니다.
+ * 사원 등록 및 수정 팝업
  */
 export default function EmployeeForm({
                                          employee,
@@ -35,7 +31,7 @@ export default function EmployeeForm({
                                          onSave,
                                      }: EmployeeFormProps) {
 
-// 사원 입력 상태 (등록 / 수정 공용)
+    // 사원 입력 상태
     const [employeeNumber, setEmployeeNumber] = useState(
         employee?.employee_number ?? ""
     );
@@ -71,15 +67,13 @@ export default function EmployeeForm({
     const [departments, setDepartments] = useState<Department[]>([]);
 
     /**
-     * 등록 팝업이 열릴 때 부서 목록 조회
+     * 등록 팝업 진입 시 부서 목록 조회
      */
     useEffect(() => {
         async function loadDepartments() {
             try {
                 const data = await getDepartmentsApi();
                 setDepartments(data);
-                //console.log("부서 조회 결과:", data);
-                //console.log("사용 가능한 부서:", data.filter((department: Department) => department.use_yn === "Y"));
             } catch (error) {
                 console.error("부서 목록 조회 오류:", error);
 
@@ -95,7 +89,7 @@ export default function EmployeeForm({
     }, []);
 
     /**
-     * 사원 등록 실행
+     * 사원 등록 및 수정 실행
      */
     async function handleSubmit(e: React.SubmitEvent<HTMLFormElement>) {
         e.preventDefault();
@@ -125,59 +119,65 @@ export default function EmployeeForm({
     }
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-            <div className="w-full max-w-xl rounded-xl bg-white p-6 shadow-xl">
+        <div className="modal-overlay">
+            <div className="modal-container modal-container">
 
                 {/* 팝업 제목 */}
-                <div className="mb-6 flex items-center justify-between">
-                    <h2 className="text-xl font-bold text-slate-800">
+                <div className="modal-header">
+                    <h2 className="modal-title">
                         {employee ? "사원 수정" : "사원 등록"}
                     </h2>
 
                     <button
                         type="button"
                         onClick={onClose}
-                        className="text-2xl text-slate-400 hover:text-slate-700"
+                        className="modal-close"
+                        aria-label="닫기"
                     >
                         ×
                     </button>
                 </div>
 
-                <form onSubmit={handleSubmit} className="space-y-4">
+                <form
+                    onSubmit={handleSubmit}
+                    className="form-stack"
+                >
 
                     {/* 사번 */}
-                    <div>
-                        <label className="mb-1 block text-sm font-medium">
+                    <div className="form-field">
+                        <label className="form-label">
                             사번 *
                         </label>
+
                         <input
                             type="text"
                             required
                             maxLength={20}
                             value={employeeNumber}
                             onChange={(e) => setEmployeeNumber(e.target.value)}
-                            className="w-full rounded-lg border border-slate-300 px-3 py-2"
+                            className="form-input"
                         />
                     </div>
 
                     {/* 사원명 */}
-                    <div>
-                        <label className="mb-1 block text-sm font-medium">
+                    <div className="form-field">
+                        <label className="form-label">
                             사원명 *
                         </label>
+
                         <input
                             type="text"
                             required
                             maxLength={100}
                             value={employeeName}
                             onChange={(e) => setEmployeeName(e.target.value)}
-                            className="w-full rounded-lg border border-slate-300 px-3 py-2"
+                            className="form-input"
                         />
                     </div>
 
                     {/* 소속 부서 */}
-                    <div>
-                        <label className="mb-1 block text-sm font-medium">
+                    <div className="form-field">
+                        <label className="form-label">
                             소속 부서 *
                         </label>
 
@@ -185,7 +185,7 @@ export default function EmployeeForm({
                             required
                             value={departmentId}
                             onChange={(e) => setDepartmentId(e.target.value)}
-                            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
+                            className="form-input"
                         >
                             <option value="">부서를 선택해주세요</option>
 
@@ -203,56 +203,60 @@ export default function EmployeeForm({
                     </div>
 
                     {/* 이메일 */}
-                    <div>
-                        <label className="mb-1 block text-sm font-medium">
+                    <div className="form-field">
+                        <label className="form-label">
                             이메일
                         </label>
+
                         <input
                             type="email"
                             maxLength={255}
                             value={email}
                             onChange={(e) => setEmail(e.target.value)}
-                            className="w-full rounded-lg border border-slate-300 px-3 py-2"
+                            className="form-input"
                         />
                     </div>
 
                     {/* 연락처 */}
-                    <div>
-                        <label className="mb-1 block text-sm font-medium">
+                    <div className="form-field">
+                        <label className="form-label">
                             연락처
                         </label>
+
                         <input
                             type="tel"
                             maxLength={20}
                             value={mobilePhone}
                             onChange={(e) => setMobilePhone(e.target.value)}
-                            className="w-full rounded-lg border border-slate-300 px-3 py-2"
+                            className="form-input"
                         />
                     </div>
 
                     {/* 입사일 */}
-                    <div>
-                        <label className="mb-1 block text-sm font-medium">
+                    <div className="form-field">
+                        <label className="form-label">
                             입사일 *
                         </label>
+
                         <input
                             type="date"
                             required
                             value={hireDate}
                             onChange={(e) => setHireDate(e.target.value)}
-                            className="w-full rounded-lg border border-slate-300 px-3 py-2"
+                            className="form-input"
                         />
                     </div>
 
                     {/* 재직 상태 */}
-                    <div>
-                        <label className="mb-1 block text-sm font-medium">
+                    <div className="form-field">
+                        <label className="form-label">
                             재직 상태 *
                         </label>
+
                         <select
                             value={employmentStatus}
                             onChange={(e) => setEmploymentStatus(e.target.value)}
-                            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
+                            className="form-input"
                         >
                             <option value="재직">재직</option>
                             <option value="휴직">휴직</option>
@@ -261,11 +265,12 @@ export default function EmployeeForm({
                     </div>
 
                     {/* 하단 버튼 */}
-                    <div className="flex justify-end gap-3 border-t border-slate-200 pt-4">
+                    <div className="form-actions">
                         <button
                             type="button"
                             onClick={onClose}
-                            className="rounded-lg border border-slate-300 px-5 py-2 text-sm"
+                            className="btn-secondary"
+                            disabled={saving}
                         >
                             취소
                         </button>
@@ -273,7 +278,7 @@ export default function EmployeeForm({
                         <button
                             type="submit"
                             disabled={saving}
-                            className="rounded-lg bg-blue-600 px-5 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+                            className="btn-primary"
                         >
                             {saving
                                 ? "저장 중..."

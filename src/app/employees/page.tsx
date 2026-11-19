@@ -222,9 +222,9 @@ export default function EmployeesPage() {
     }
 
     return (
-        <div className="w-full space-y-6">
+        <div className="management-page w-full">
 
-            {/* 사원 등록 팝업 */}
+            {/* 사원 등록 / 수정 팝업 */}
             {isFormOpen && (
                 <EmployeeForm
                     key={editingEmployee?.employee_id ?? "new"}
@@ -241,10 +241,10 @@ export default function EmployeesPage() {
                 />
             )}
 
-            {/* 페이지 제목 */}
-            <div className="flex items-center justify-between">
+            {/* 페이지 제목 및 등록 버튼 */}
+            <div className="page-header">
                 <div>
-                    <h1 className="text-2xl font-bold text-slate-800">
+                    <h1 className="page-title">
                         사원 관리
                     </h1>
                     <p className="mt-1 text-sm text-slate-500">
@@ -258,7 +258,7 @@ export default function EmployeesPage() {
                         setEditingEmployee(null);
                         setIsFormOpen(true);
                     }}
-                    className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+                    className="btn-primary"
                 >
                     사원 등록
                 </button>
@@ -279,22 +279,22 @@ export default function EmployeesPage() {
                 onDelete={handleDeleteEmployee}
             />
 
-            {/* 목록 하단: 전체 건수 및 페이징 */}
-            <div className="flex items-center justify-between">
+            {/* 전체 건수 및 페이지네이션 */}
+            <div className="pagination">
 
                 {/* 전체 사원 수 */}
-                <div className="text-sm text-slate-500">
+                <div className="pagination-info">
                     전체 {employees.length}건
                 </div>
 
                 {/* 페이지 이동 */}
-                <div className="flex items-center gap-2">
+                <div className="pagination-controls">
 
                     <button
                         type="button"
                         disabled={currentPage === 1}
                         onClick={() => setCurrentPage(currentPage - 1)}
-                        className="rounded border border-slate-300 px-3 py-1 text-sm disabled:cursor-not-allowed disabled:opacity-40"
+                        className="pagination-button"
                     >
                         이전
                     </button>
@@ -307,10 +307,10 @@ export default function EmployeesPage() {
                             key={page}
                             type="button"
                             onClick={() => setCurrentPage(page)}
-                            className={`rounded border px-3 py-1 text-sm ${
+                            className={`pagination-button ${
                                 currentPage === page
-                                    ? "border-blue-600 bg-blue-600 text-white"
-                                    : "border-slate-300 bg-white text-slate-700"
+                                    ? "pagination-button-active"
+                                    : ""
                             }`}
                         >
                             {page}
@@ -324,7 +324,7 @@ export default function EmployeesPage() {
                             currentPage >= totalPages
                         }
                         onClick={() => setCurrentPage(currentPage + 1)}
-                        className="rounded border border-slate-300 px-3 py-1 text-sm disabled:cursor-not-allowed disabled:opacity-40"
+                        className="pagination-button"
                     >
                         다음
                     </button>

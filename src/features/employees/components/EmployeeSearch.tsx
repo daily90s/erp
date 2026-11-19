@@ -13,8 +13,6 @@ interface EmployeeSearchProps {
  * 사원 검색 컴포넌트
  *
  * 사번 또는 사원명으로 사원을 검색합니다.
- *
- * @param onSearch - 검색 실행 함수
  */
 export default function EmployeeSearch({
                                            onSearch,
@@ -31,7 +29,7 @@ export default function EmployeeSearch({
     }
 
     return (
-        <div className="flex items-center gap-3">
+        <div className="search-container">
 
             {/* 검색어 입력 */}
             <input
@@ -44,14 +42,14 @@ export default function EmployeeSearch({
                     }
                 }}
                 placeholder="사번 또는 사원명 검색"
-                className="w-72 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm outline-none focus:border-blue-500"
+                className="search-input"
             />
 
             {/* 조회 버튼 */}
             <button
                 type="button"
                 onClick={handleSearch}
-                className="rounded-lg bg-blue-600 px-5 py-2 text-sm font-medium text-white hover:bg-blue-700"
+                className="btn-search"
             >
                 조회
             </button>

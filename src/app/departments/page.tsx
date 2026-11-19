@@ -245,17 +245,18 @@ export default function DepartmentsPage() {
     }
 
     return (
-        <div className="w-full">
+        <div className="management-page w-full">
+
             {/* 화면 제목 및 등록 버튼 */}
-            <div className="mb-6 flex items-center justify-between">
-                <h1 className="text-2xl font-bold text-slate-800">
+            <div className="page-header">
+                <h1 className="page-title">
                     부서 관리
                 </h1>
 
                 <button
                     type="button"
                     onClick={() => setIsRegisterOpen(true)}
-                    className="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+                    className="btn-primary"
                 >
                     + 부서 등록
                 </button>
@@ -264,18 +265,13 @@ export default function DepartmentsPage() {
             {/* 부서 조건 조회 */}
             <DepartmentSearch
                 onSearch={(keyword) => {
-                    // 검색 조건 저장
                     setSearchKeyword(keyword);
-
-                    // 검색 시 첫 페이지로 이동
                     setCurrentPage(1);
-
-                    // 검색 조건에 맞는 부서 목록 조회
                     void fetchDepartments(keyword);
                 }}
             />
 
-            {/* 부서 목록 테이블 조회 */}
+            {/* 부서 목록 테이블 */}
             <DepartmentTable
                 departments={paginatedDepartments}
                 loading={loading}
@@ -285,22 +281,22 @@ export default function DepartmentsPage() {
             />
 
             {/* 전체 건수 및 페이지 이동 */}
-            <div className="mt-4 flex items-center justify-between">
+            <div className="pagination">
 
                 {/* 전체 부서 건수 */}
-                <div className="text-sm text-slate-600">
+                <div className="pagination-info">
                     전체 {departments.length}건
                 </div>
 
                 {/* 페이지 이동 */}
-                <div className="flex items-center gap-2">
+                <div className="pagination-controls">
 
                     {/* 이전 페이지 */}
                     <button
                         type="button"
                         onClick={() => setCurrentPage(currentPage - 1)}
                         disabled={currentPage === 1}
-                        className="rounded border border-slate-300 px-3 py-1 disabled:opacity-40"
+                        className="pagination-button"
                     >
                         이전
                     </button>
@@ -314,10 +310,10 @@ export default function DepartmentsPage() {
                             key={page}
                             type="button"
                             onClick={() => setCurrentPage(page)}
-                            className={`rounded border px-3 py-1 ${
+                            className={`pagination-button ${
                                 currentPage === page
-                                    ? "border-blue-600 bg-blue-600 text-white"
-                                    : "border-slate-300 hover:bg-slate-100"
+                                    ? "pagination-button-active"
+                                    : ""
                             }`}
                         >
                             {page}
@@ -329,7 +325,7 @@ export default function DepartmentsPage() {
                         type="button"
                         onClick={() => setCurrentPage(currentPage + 1)}
                         disabled={currentPage >= totalPages}
-                        className="rounded border border-slate-300 px-3 py-1 disabled:opacity-40"
+                        className="pagination-button"
                     >
                         다음
                     </button>
@@ -359,6 +355,7 @@ export default function DepartmentsPage() {
                     onDelete={handleDeleteDepartment}
                 />
             )}
+
         </div>
     );
 }
