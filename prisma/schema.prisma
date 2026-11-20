@@ -56,6 +56,7 @@ model employees {
   department_id     Int
   email             String?     @db.VarChar(255)
   mobile_phone      String?     @db.VarChar(20)
+  birth_date        DateTime?   @db.Date
   hire_date         DateTime    @db.Date
   employment_status String      @db.VarChar(20)
   create_user       Int?

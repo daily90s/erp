@@ -17,6 +17,7 @@ export interface Employee {
 
     email: string | null;
     mobile_phone: string | null;
+    birth_date: string | null;
     hire_date: string;
     employment_status: string;
 

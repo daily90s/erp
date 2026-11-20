@@ -17,6 +17,7 @@ interface EmployeeFormProps {
         departmentId: number,
         email: string | null,
         mobilePhone: string | null,
+        birthDate: string | null,
         hireDate: string,
         employmentStatus: string
     ) => void | Promise<void>;
@@ -50,6 +51,10 @@ export default function EmployeeForm({
 
     const [mobilePhone, setMobilePhone] = useState(
         employee?.mobile_phone ?? ""
+    );
+
+    const [birthDate, setBirthDate] = useState(
+        employee?.birth_date?.slice(0, 10) ?? ""
     );
 
     const [hireDate, setHireDate] = useState(
@@ -91,7 +96,9 @@ export default function EmployeeForm({
     /**
      * 사원 등록 및 수정 실행
      */
-    async function handleSubmit(e: React.SubmitEvent<HTMLFormElement>) {
+    async function handleSubmit(
+        e: React.FormEvent<HTMLFormElement>
+    ) {
         e.preventDefault();
 
         if (saving) return;
@@ -110,6 +117,7 @@ export default function EmployeeForm({
                 Number(departmentId),
                 email.trim() || null,
                 mobilePhone.trim() || null,
+                birthDate || null,
                 hireDate,
                 employmentStatus
             );
@@ -171,6 +179,20 @@ export default function EmployeeForm({
                             maxLength={100}
                             value={employeeName}
                             onChange={(e) => setEmployeeName(e.target.value)}
+                            className="form-input"
+                        />
+                    </div>
+
+                    {/* 생년월일 */}
+                    <div className="form-field">
+                        <label className="form-label">
+                            생년월일
+                        </label>
+
+                        <input
+                            type="date"
+                            value={birthDate}
+                            onChange={(e) => setBirthDate(e.target.value)}
                             className="form-input"
                         />
                     </div>

@@ -49,6 +49,7 @@ export async function getEmployeesApi(
  * @param departmentId - 소속 부서 ID
  * @param email - 이메일
  * @param mobilePhone - 휴대전화
+ * @param birthDate - 생년월일
  * @param hireDate - 입사일
  * @param employmentStatus - 재직 상태
  * @returns 등록된 사원 정보
@@ -59,6 +60,7 @@ export async function createEmployeeApi(
     departmentId: number,
     email: string | null,
     mobilePhone: string | null,
+    birthDate: string | null,
     hireDate: string,
     employmentStatus: string
 ): Promise<Employee> {
@@ -75,6 +77,7 @@ export async function createEmployeeApi(
             department_id: departmentId,
             email: email,
             mobile_phone: mobilePhone,
+            birth_date: birthDate,
             hire_date: hireDate,
             employment_status: employmentStatus,
         }),
@@ -105,6 +108,7 @@ export async function createEmployeeApi(
  * @param departmentId - 소속 부서 ID
  * @param email - 이메일
  * @param mobilePhone - 연락처
+ * @param birthDate - 생년월일
  * @param hireDate - 입사일
  * @param employmentStatus - 재직 상태
  * @returns 수정된 사원 정보
@@ -116,6 +120,7 @@ export async function updateEmployeeApi(
     departmentId: number,
     email: string | null,
     mobilePhone: string | null,
+    birthDate: string | null,
     hireDate: string,
     employmentStatus: string
 ): Promise<Employee> {
@@ -132,6 +137,7 @@ export async function updateEmployeeApi(
             department_id: departmentId,
             email,
             mobile_phone: mobilePhone,
+            birth_date: birthDate,
             hire_date: hireDate,
             employment_status: employmentStatus,
         }),

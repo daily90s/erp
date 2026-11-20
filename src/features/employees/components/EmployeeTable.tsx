@@ -13,7 +13,7 @@ interface EmployeeTableProps {
 /**
  * 사원 목록 테이블
  *
- * 사번, 사원명, 부서명, 이메일, 연락처,
+ * 사번, 사원명, 생년월일, 부서명, 이메일, 연락처,
  * 입사일, 재직 상태를 표시합니다.
  */
 export default function EmployeeTable({
@@ -33,6 +33,7 @@ export default function EmployeeTable({
                 <tr>
                     <th>사번</th>
                     <th>사원명</th>
+                    <th>생년월일</th>
                     <th>부서명</th>
                     <th>이메일</th>
                     <th>연락처</th>
@@ -46,13 +47,13 @@ export default function EmployeeTable({
                 <tbody>
                 {loading ? (
                     <tr>
-                        <td colSpan={8} className="table-empty">
+                        <td colSpan={9} className="table-empty">
                             조회 중입니다.
                         </td>
                     </tr>
                 ) : employees.length === 0 ? (
                     <tr>
-                        <td colSpan={8} className="table-empty">
+                        <td colSpan={9} className="table-empty">
                             조회된 사원이 없습니다.
                         </td>
                     </tr>
@@ -62,6 +63,13 @@ export default function EmployeeTable({
                             <td>{employee.employee_number}</td>
 
                             <td>{employee.employee_name}</td>
+
+                            {/* 생년월일 */}
+                            <td>
+                                {employee.birth_date
+                                    ? new Date(`${employee.birth_date.slice(0, 10)}T00:00:00`).toLocaleDateString("ko-KR")
+                                    : "-"}
+                            </td>
 
                             <td>
                                 {employee.departments?.department_name ?? "-"}
