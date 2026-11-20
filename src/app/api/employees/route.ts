@@ -1,10 +1,10 @@
+
 import { NextResponse } from "next/server";
 import {
     getEmployees,
     createEmployee,
 } from "@/features/employees/service";
 import { Prisma } from "@/generated/prisma/client";
-
 
 /**
  * 사원 목록 조회 API
@@ -56,6 +56,7 @@ export async function POST(request: Request) {
         const departmentId = body.department_id;
         const email = body.email;
         const mobilePhone = body.mobile_phone;
+        const birthDate = body.birth_date;
         const hireDate = body.hire_date;
         const employmentStatus = body.employment_status;
 
@@ -66,7 +67,8 @@ export async function POST(request: Request) {
          * 2. 최대 길이 확인
          * 3. 부서 ID 유효성 확인
          * 4. 이메일 및 연락처 확인
-         * 5. 입사일 및 재직 상태 확인
+         * 5. 생년월일 형식 및 실제 날짜 확인
+         * 6. 입사일 및 재직 상태 확인
          */
         if (
             typeof employeeNumber !== "string" ||
@@ -81,6 +83,15 @@ export async function POST(request: Request) {
                 (typeof email !== "string" || email.length > 255)) ||
             (mobilePhone != null &&
                 (typeof mobilePhone !== "string" || mobilePhone.length > 20)) ||
+            (birthDate != null && birthDate !== "" &&
+                (
+                    typeof birthDate !== "string" ||
+                    !/^\d{4}-\d{2}-\d{2}$/.test(birthDate) ||
+                    !Number.isFinite(Date.parse(`${birthDate}T00:00:00Z`)) ||
+                    new Date(`${birthDate}T00:00:00Z`)
+                        .toISOString()
+                        .slice(0, 10) !== birthDate
+                )) ||
             typeof hireDate !== "string" ||
             !/^\d{4}-\d{2}-\d{2}$/.test(hireDate) ||
             !Number.isFinite(Date.parse(`${hireDate}T00:00:00Z`)) ||
@@ -107,6 +118,7 @@ export async function POST(request: Request) {
             departmentId,
             email?.trim() || null,
             mobilePhone?.trim() || null,
+            birthDate || null,
             hireDate,
             employmentStatus.trim()
         );

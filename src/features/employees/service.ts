@@ -57,6 +57,7 @@ export async function getEmployees(keyword: string = "") {
  * @param departmentId - 소속 부서 ID
  * @param email - 이메일
  * @param mobilePhone - 휴대전화
+ * @param birthDate - 생년월일 (YYYY-MM-DD 또는 null)
  * @param hireDate - 입사일 (YYYY-MM-DD)
  * @param employmentStatus - 재직 상태
  * @returns 등록된 사원 정보
@@ -67,6 +68,7 @@ export async function createEmployee(
     departmentId: number,
     email: string | null,
     mobilePhone: string | null,
+    birthDate: string | null,
     hireDate: string,
     employmentStatus: string
 ) {
@@ -77,6 +79,9 @@ export async function createEmployee(
             department_id: departmentId,
             email: email,
             mobile_phone: mobilePhone,
+            birth_date: birthDate
+                ? new Date(`${birthDate}T00:00:00Z`)
+                : null,
             hire_date: new Date(`${hireDate}T00:00:00Z`),
             employment_status: employmentStatus,
         },
@@ -92,8 +97,10 @@ export async function createEmployee(
  * @param departmentId - 부서 ID
  * @param email - 이메일
  * @param mobilePhone - 연락처
+ * @param birthDate - 생년월일 (YYYY-MM-DD 또는 null)
  * @param hireDate - 입사일
  * @param employmentStatus - 재직 상태
+ * @returns 수정된 사원 정보
  */
 export async function updateEmployee(
     employeeId: number,
@@ -102,6 +109,7 @@ export async function updateEmployee(
     departmentId: number,
     email: string | null,
     mobilePhone: string | null,
+    birthDate: string | null,
     hireDate: string,
     employmentStatus: string
 ) {
@@ -115,6 +123,9 @@ export async function updateEmployee(
             department_id: departmentId,
             email,
             mobile_phone: mobilePhone,
+            birth_date: birthDate
+                ? new Date(`${birthDate}T00:00:00Z`)
+                : null,
             hire_date: new Date(`${hireDate}T00:00:00Z`),
             employment_status: employmentStatus,
             update_dt: new Date(),

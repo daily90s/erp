@@ -102,6 +102,7 @@ export default function EmployeesPage() {
         departmentId: number,
         email: string | null,
         mobilePhone: string | null,
+        birthDate: string | null,
         hireDate: string,
         employmentStatus: string
     ) {
@@ -112,8 +113,9 @@ export default function EmployeesPage() {
                 departmentId,
                 email,
                 mobilePhone,
+                birthDate,
                 hireDate,
-                employmentStatus
+                employmentStatus,
             );
 
             alert("사원이 등록되었습니다.");
@@ -153,6 +155,7 @@ export default function EmployeesPage() {
         departmentId: number,
         email: string | null,
         mobilePhone: string | null,
+        birthDate: string | null,
         hireDate: string,
         employmentStatus: string
     ) {
@@ -166,8 +169,9 @@ export default function EmployeesPage() {
                 departmentId,
                 email,
                 mobilePhone,
+                birthDate,
                 hireDate,
-                employmentStatus
+                employmentStatus,
             );
 
             alert("사원 정보가 수정되었습니다.");
@@ -176,6 +180,7 @@ export default function EmployeesPage() {
             setEditingEmployee(null);
 
             await loadEmployees();
+
         } catch (error) {
             alert(
                 error instanceof Error

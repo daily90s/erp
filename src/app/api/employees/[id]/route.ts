@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { Prisma } from "@/generated/prisma/client";
-import { updateEmployee,
-         deleteEmployee, } from "@/features/employees/service";
-
-
+import {
+    updateEmployee,
+    deleteEmployee,
+} from "@/features/employees/service";
 
 /**
  * 사원 수정 API
@@ -41,6 +41,7 @@ export async function PUT(
         const departmentId = body.department_id;
         const email = body.email;
         const mobilePhone = body.mobile_phone;
+        const birthDate = body.birth_date;
         const hireDate = body.hire_date;
         const employmentStatus = body.employment_status;
 
@@ -58,6 +59,15 @@ export async function PUT(
                 (typeof email !== "string" || email.length > 255)) ||
             (mobilePhone != null &&
                 (typeof mobilePhone !== "string" || mobilePhone.length > 20)) ||
+            (birthDate != null && birthDate !== "" &&
+                (
+                    typeof birthDate !== "string" ||
+                    !/^\d{4}-\d{2}-\d{2}$/.test(birthDate) ||
+                    !Number.isFinite(Date.parse(`${birthDate}T00:00:00Z`)) ||
+                    new Date(`${birthDate}T00:00:00Z`)
+                        .toISOString()
+                        .slice(0, 10) !== birthDate
+                )) ||
             typeof hireDate !== "string" ||
             !/^\d{4}-\d{2}-\d{2}$/.test(hireDate) ||
             !Number.isFinite(Date.parse(`${hireDate}T00:00:00Z`)) ||
@@ -85,6 +95,7 @@ export async function PUT(
             departmentId,
             email?.trim() || null,
             mobilePhone?.trim() || null,
+            birthDate || null,
             hireDate,
             employmentStatus.trim()
         );
@@ -138,7 +149,6 @@ export async function PUT(
         );
     }
 }
-
 
 /**
  * 사원 정보 삭제 API
