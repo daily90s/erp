@@ -4,17 +4,57 @@ import {
     createDepartment,
 } from "@/features/departments/service";
 import { Prisma } from "@/generated/prisma/client";
+import { getAuthenticatedUser } from "@/lib/api-auth";
+import { hasRole } from "@/lib/api-permission";
 
 /**
  * 부서 목록 조회 API
  *
  * 요청 URL에서 검색어를 추출하여 서비스 계층에 전달합니다.
+ * 로그인 인증에 성공한 사용자만 조회할 수 있습니다.
  *
  * @param request - HTTP 요청 객체
  * @returns 부서 목록 조회 결과
  */
 export async function GET(request: Request) {
     try {
+        /**
+         * 로그인 인증 검사
+         *
+         * 1. 공통 인증 함수 호출
+         * 2. JWT 및 DB 사용자 활성 상태 검증
+         * 3. 인증 실패 시 HTTP 401 반환
+         */
+        const user = await getAuthenticatedUser();
+
+        if (!user) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: "로그인이 필요합니다.",
+                },
+                { status: 401 }
+            );
+        }
+
+        /**
+         * 관리자 권한 검사
+         *
+         * ADMIN 권한이 없는 사용자는 부서 등록 불가
+         * 권한 부족 시 HTTP 403 반환
+         */
+        const isAdmin = await hasRole(user.userId, "ADMIN");
+
+        if (!isAdmin) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: "해당 작업에 대한 권한이 없습니다.",
+                },
+                { status: 403 }
+            );
+        }
+
         // 요청 URL에서 검색 조건 추출
         const { searchParams } = new URL(request.url);
         const keyword = searchParams.get("keyword")?.trim() ?? "";
@@ -52,10 +92,13 @@ export async function GET(request: Request) {
  * 프론트엔드에서 전달한 부서 코드와 부서명을 검증한 후
  * departments 테이블에 새로운 부서를 등록합니다.
  *
+ * 로그인 인증에 성공한 사용자만 등록할 수 있습니다.
+ *
  * 요청 JSON 예시:
  * {
  *   "department_code": "DEV",
- *   "department_name": "개발팀"
+ *   "department_name": "개발팀",
+ *   "use_yn": "Y"
  * }
  *
  * @param request - 클라이언트에서 전달한 HTTP 요청
@@ -63,6 +106,25 @@ export async function GET(request: Request) {
  */
 export async function POST(request: Request) {
     try {
+        /**
+         * 로그인 인증 검사
+         *
+         * 1. 공통 인증 함수 호출
+         * 2. JWT 및 DB 사용자 활성 상태 검증
+         * 3. 인증 실패 시 HTTP 401 반환
+         */
+        const user = await getAuthenticatedUser();
+
+        if (!user) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: "로그인이 필요합니다.",
+                },
+                { status: 401 }
+            );
+        }
+
         // 클라이언트에서 전달한 JSON 요청 본문 읽기
         const body = await request.json();
 

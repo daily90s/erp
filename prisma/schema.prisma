@@ -50,21 +50,23 @@ model departments {
 }
 
 model employees {
-  employee_id       Int         @id @default(autoincrement())
-  employee_number   String      @unique(map: "uq_employees_number") @db.VarChar(20)
-  employee_name     String      @db.VarChar(100)
-  department_id     Int
-  email             String?     @db.VarChar(255)
-  mobile_phone      String?     @db.VarChar(20)
-  birth_date        DateTime?   @db.Date
-  hire_date         DateTime    @db.Date
-  employment_status String      @db.VarChar(20)
-  create_user       Int?
-  create_dt         DateTime    @default(now()) @db.DateTime(0)
-  update_user       Int?
-  update_dt         DateTime?   @db.DateTime(0)
-  departments       departments @relation(fields: [department_id], references: [department_id], onUpdate: Restrict, map: "fk_employees_department")
-  users             users?
+  employee_id          Int                   @id @default(autoincrement())
+  employee_number      String                @unique(map: "uq_employees_number") @db.VarChar(20)
+  employee_name        String                @db.VarChar(100)
+  department_id        Int
+  email                String?               @db.VarChar(255)
+  mobile_phone         String?               @db.VarChar(20)
+  birth_date           DateTime?             @db.Date
+  hire_date            DateTime              @db.Date
+  employment_status    String                @db.VarChar(20)
+  create_user          Int?
+  create_dt            DateTime              @default(now()) @db.DateTime(0)
+  update_user          Int?
+  update_dt            DateTime?             @db.DateTime(0)
+  employee_basic_info  employee_basic_info?
+  employee_detail_info employee_detail_info?
+  departments          departments           @relation(fields: [department_id], references: [department_id], onUpdate: Restrict, map: "fk_employees_department")
+  users                users?
 
   @@index([department_id], map: "fk_employees_department")
 }
@@ -95,16 +97,64 @@ model user_roles {
 }
 
 model users {
-  user_id       Int          @id @default(autoincrement())
-  employee_id   Int          @unique(map: "uq_users_employee")
-  login_id      String       @unique(map: "uq_users_login") @db.VarChar(50)
-  password_hash String       @db.VarChar(255)
-  is_active     Boolean      @default(true)
-  last_login_dt DateTime?    @db.DateTime(0)
-  create_user   Int?
-  create_dt     DateTime     @default(now()) @db.DateTime(0)
-  update_user   Int?
-  update_dt     DateTime?    @db.DateTime(0)
-  user_roles    user_roles[]
-  employees     employees    @relation(fields: [employee_id], references: [employee_id], onUpdate: Restrict, map: "fk_users_employee")
+  user_id             Int                  @id @default(autoincrement())
+  employee_id         Int                  @unique(map: "uq_users_employee")
+  login_id            String               @unique(map: "uq_users_login") @db.VarChar(50)
+  password_hash       String               @db.VarChar(255)
+  is_active           Boolean              @default(true)
+  last_login_dt       DateTime?            @db.DateTime(0)
+  create_user         Int?
+  create_dt           DateTime             @default(now()) @db.DateTime(0)
+  update_user         Int?
+  update_dt           DateTime?            @db.DateTime(0)
+  employee_basic_info employee_basic_info?
+  user_consents       user_consents[]
+  user_roles          user_roles[]
+  employees           employees            @relation(fields: [employee_id], references: [employee_id], onUpdate: Restrict, map: "fk_users_employee")
+}
+
+model employee_basic_info {
+  basic_info_id  Int       @id @default(autoincrement())
+  employee_id    Int       @unique(map: "uq_employee_basic_info_employee")
+  user_id        Int?      @unique(map: "uq_employee_basic_info_user")
+  mobile_phone   String?   @db.VarChar(20)
+  personal_email String?   @db.VarChar(255)
+  postal_code    String?   @db.VarChar(10)
+  address        String?   @db.VarChar(255)
+  address_detail String?   @db.VarChar(255)
+  create_user    Int?
+  create_dt      DateTime  @default(now()) @db.DateTime(0)
+  update_user    Int?
+  update_dt      DateTime? @db.DateTime(0)
+  employees      employees @relation(fields: [employee_id], references: [employee_id], onUpdate: Restrict, map: "fk_employee_basic_info_employee")
+  users          users?    @relation(fields: [user_id], references: [user_id], onDelete: Restrict, onUpdate: Restrict, map: "fk_employee_basic_info_user")
+}
+
+model employee_detail_info {
+  detail_info_id             Int       @id @default(autoincrement())
+  employee_id                Int       @unique(map: "uq_employee_detail_info_employee")
+  resident_number_enc        Bytes?    @db.VarBinary(512)
+  emergency_contact          String?   @db.VarChar(20)
+  emergency_contact_relation String?   @db.VarChar(30)
+  create_user                Int?
+  create_dt                  DateTime  @default(now()) @db.DateTime(0)
+  update_user                Int?
+  update_dt                  DateTime? @db.DateTime(0)
+  employees                  employees @relation(fields: [employee_id], references: [employee_id], onUpdate: Restrict, map: "fk_employee_detail_info_employee")
+}
+
+model user_consents {
+  consent_id      Int       @id @default(autoincrement())
+  user_id         Int
+  consent_type    String    @db.VarChar(30)
+  consent_version String    @db.VarChar(20)
+  agreed_yn       String    @db.Char(1)
+  agreed_dt       DateTime? @db.DateTime(0)
+  create_user     Int?
+  create_dt       DateTime  @default(now()) @db.DateTime(0)
+  update_user     Int?
+  update_dt       DateTime? @db.DateTime(0)
+  users           users     @relation(fields: [user_id], references: [user_id], onUpdate: Restrict, map: "fk_user_consents_user")
+
+  @@index([user_id], map: "idx_user_consents_user")
 }

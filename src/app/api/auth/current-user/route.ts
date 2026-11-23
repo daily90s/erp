@@ -1,0 +1,105 @@
+import { NextRequest, NextResponse } from "next/server";
+import { verifyAccessToken } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+
+/**
+ * 현재 로그인 사용자 조회
+ *
+ * GET /api/auth/current-user
+ *
+ * - JWT 인증
+ * - 사용자 활성 상태 확인
+ * - 사용자 기본 정보 및 권한 목록 반환
+ */
+export async function GET(request: NextRequest) {
+    try {
+        // HttpOnly 쿠키에서 JWT 조회
+        const token = request.cookies.get("access_token")?.value;
+
+        if (!token) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: "로그인이 필요합니다.",
+                },
+                { status: 401 }
+            );
+        }
+
+        // JWT 서명 및 만료 시간 검증
+        const payload = await verifyAccessToken(token);
+
+        if (!payload) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: "인증 정보가 유효하지 않습니다.",
+                },
+                { status: 401 }
+            );
+        }
+
+        // DB에서 현재 사용자 상태 및 권한 목록 확인
+        const user = await prisma.users.findUnique({
+            where: {
+                user_id: payload.userId,
+            },
+            select: {
+                user_id: true,
+                login_id: true,
+                employee_id: true,
+                is_active: true,
+                employees: {
+                    select: {
+                        employee_name: true,
+                    },
+                },
+                user_roles: {
+                    select: {
+                        roles: {
+                            select: {
+                                role_code: true,
+                            },
+                        },
+                    },
+                },
+            },
+        });
+
+        if (!user || !user.is_active) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: "사용할 수 없는 계정입니다.",
+                },
+                { status: 401 }
+            );
+        }
+
+        // 사용자에게 부여된 권한 코드 목록 추출
+        const roleCodes = user.user_roles.map(
+            (userRole) => userRole.roles.role_code
+        );
+
+        return NextResponse.json({
+            success: true,
+            data: {
+                userId: user.user_id,
+                loginId: user.login_id,
+                employeeId: user.employee_id,
+                employeeName: user.employees.employee_name,
+                roles: roleCodes,
+            },
+        });
+    } catch (error) {
+        console.error("로그인 사용자 조회 오류:", error);
+
+        return NextResponse.json(
+            {
+                success: false,
+                message: "사용자 정보를 조회하지 못했습니다.",
+            },
+            { status: 500 }
+        );
+    }
+}

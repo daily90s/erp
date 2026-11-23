@@ -1,10 +1,11 @@
-
 import { NextResponse } from "next/server";
 import {
     getEmployees,
     createEmployee,
 } from "@/features/employees/service";
 import { Prisma } from "@/generated/prisma/client";
+import { getAuthenticatedUser } from "@/lib/api-auth";
+import { hasRole } from "@/lib/api-permission";
 
 /**
  * 사원 목록 조회 API
@@ -15,6 +16,24 @@ import { Prisma } from "@/generated/prisma/client";
  */
 export async function GET() {
     try {
+        /**
+         * 공통 로그인 인증 검사
+         *
+         * JWT 유효성 및 DB 사용자 활성 상태 확인
+         * 인증 실패 시 HTTP 401 반환
+         */
+        const user = await getAuthenticatedUser();
+
+        if (!user) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: "로그인이 필요합니다.",
+                },
+                { status: 401 }
+            );
+        }
+
         // Service 호출
         const employees = await getEmployees();
 
@@ -48,6 +67,42 @@ export async function GET() {
  */
 export async function POST(request: Request) {
     try {
+        /**
+         * 공통 로그인 인증 검사
+         *
+         * JWT 유효성 및 DB 사용자 활성 상태 확인
+         * 인증 실패 시 HTTP 401 반환
+         */
+        const user = await getAuthenticatedUser();
+
+        if (!user) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: "로그인이 필요합니다.",
+                },
+                { status: 401 }
+            );
+        }
+
+        /**
+         * 관리자 권한 검사
+         *
+         * ADMIN 권한이 없는 사용자는 사원 등록 불가
+         * 권한 부족 시 HTTP 403 반환
+         */
+        const isAdmin = await hasRole(user.userId, "ADMIN");
+
+        if (!isAdmin) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: "해당 작업에 대한 권한이 없습니다.",
+                },
+                { status: 403 }
+            );
+        }
+
         // 요청 데이터 추출
         const body = await request.json();
 

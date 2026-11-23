@@ -1,6 +1,4 @@
 import type { Metadata } from "next";
-import Sidebar from "@/components/layout/Sidebar";
-import Header from "@/components/layout/Header";
 import "./globals.css";
 import "@/styles/common.css";
 
@@ -10,10 +8,9 @@ export const metadata: Metadata = {
 };
 
 /**
- * ERP 공통 레이아웃
+ * 전체 공통 레이아웃
  *
- * 왼쪽에는 사이드바를 배치하고,
- * 오른쪽에는 상단 헤더와 업무별 화면을 표시합니다.
+ * 모든 페이지에 공통 CSS를 적용합니다.
  */
 export default function RootLayout({
                                        children,
@@ -22,26 +19,7 @@ export default function RootLayout({
 }>) {
     return (
         <html lang="ko">
-        <body className="m-0">
-        <div className="flex min-h-screen">
-
-            {/* 왼쪽 공통 메뉴 */}
-            <Sidebar />
-
-            {/* 오른쪽 전체 영역 */}
-            <div className="flex min-w-0 flex-1 flex-col">
-
-                {/* 상단 공통 헤더 */}
-                <Header />
-
-                {/* 업무별 화면 */}
-                <main className="min-w-0 flex-1 bg-slate-50 p-6">
-                    {children}
-                </main>
-
-            </div>
-        </div>
-        </body>
+        <body className="m-0">{children}</body>
         </html>
     );
 }

@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { updateUser } from "@/features/users/service";
+import { getAuthenticatedUser } from "@/lib/api-auth";
+import { hasRole } from "@/lib/api-permission";
 
 /**
  * 사용자 수정 API
@@ -9,12 +11,49 @@ import { updateUser } from "@/features/users/service";
  * - 로그인 ID 수정
  * - 계정 활성화 / 비활성화
  * - 비밀번호 및 권한은 별도 관리
+ * - 로그인 인증 및 ADMIN 권한 필요
  */
 export async function PUT(
     request: Request,
     context: { params: Promise<{ id: string }> }
 ) {
     try {
+        /**
+         * 공통 로그인 인증 검사
+         *
+         * JWT 유효성 및 DB 사용자 활성 상태 확인
+         * 인증 실패 시 HTTP 401 반환
+         */
+        const authenticatedUser = await getAuthenticatedUser();
+
+        if (!authenticatedUser) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: "로그인이 필요합니다.",
+                },
+                { status: 401 }
+            );
+        }
+
+        /**
+         * 관리자 권한 검사
+         *
+         * ADMIN 권한이 없는 사용자는 사용자 수정 불가
+         * 권한 부족 시 HTTP 403 반환
+         */
+        const isAdmin = await hasRole(authenticatedUser.userId, "ADMIN");
+
+        if (!isAdmin) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: "해당 작업에 대한 권한이 없습니다.",
+                },
+                { status: 403 }
+            );
+        }
+
         const { id } = await context.params;
         const userId = Number(id);
 
