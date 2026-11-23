@@ -3,17 +3,57 @@ import {
     updateRole,
     deleteRole,
 } from "@/features/roles/service";
+import { getAuthenticatedUser } from "@/lib/api-auth";
+import { hasRole } from "@/lib/api-permission";
 
 /**
  * 권한 수정
  *
  * PUT /api/roles/{id}
+ *
+ * - 로그인 인증 및 ADMIN 권한 필요
  */
 export async function PUT(
     request: Request,
     context: { params: Promise<{ id: string }> }
 ) {
     try {
+        /**
+         * 공통 로그인 인증 검사
+         *
+         * JWT 유효성 및 DB 사용자 활성 상태 확인
+         * 인증 실패 시 HTTP 401 반환
+         */
+        const user = await getAuthenticatedUser();
+
+        if (!user) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: "로그인이 필요합니다.",
+                },
+                { status: 401 }
+            );
+        }
+
+        /**
+         * 관리자 권한 검사
+         *
+         * ADMIN 권한이 없는 사용자는 권한 수정 불가
+         * 권한 부족 시 HTTP 403 반환
+         */
+        const isAdmin = await hasRole(user.userId, "ADMIN");
+
+        if (!isAdmin) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: "해당 작업에 대한 권한이 없습니다.",
+                },
+                { status: 403 }
+            );
+        }
+
         const { id } = await context.params;
         const roleId = Number(id);
 
@@ -61,11 +101,49 @@ export async function PUT(
  * 권한 삭제 API
  *
  * DELETE /api/roles/{id}
+ *
+ * - 로그인 인증 및 ADMIN 권한 필요
  */
 export async function DELETE(
     _request: Request,
     context: { params: Promise<{ id: string }> }
 ) {
+    /**
+     * 공통 로그인 인증 검사
+     *
+     * JWT 유효성 및 DB 사용자 활성 상태 확인
+     * 인증 실패 시 HTTP 401 반환
+     */
+    const user = await getAuthenticatedUser();
+
+    if (!user) {
+        return NextResponse.json(
+            {
+                success: false,
+                message: "로그인이 필요합니다.",
+            },
+            { status: 401 }
+        );
+    }
+
+    /**
+     * 관리자 권한 검사
+     *
+     * ADMIN 권한이 없는 사용자는 권한 삭제 불가
+     * 권한 부족 시 HTTP 403 반환
+     */
+    const isAdmin = await hasRole(user.userId, "ADMIN");
+
+    if (!isAdmin) {
+        return NextResponse.json(
+            {
+                success: false,
+                message: "해당 작업에 대한 권한이 없습니다.",
+            },
+            { status: 403 }
+        );
+    }
+
     const { id } = await context.params;
     const roleId = Number(id);
 
