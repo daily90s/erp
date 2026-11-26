@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useAuth } from "@/components/auth/AuthProvider";
 import type { Department } from "@/features/departments/types"; // 부서 정보 타입
 import DepartmentTable from "@/features/departments/components/DepartmentTable"; //부서 목록 테이블
 import DepartmentForm from "@/features/departments/components/DepartmentForm"; // 부서 CRUD
 import DepartmentSearch from "@/features/departments/components/DepartmentSearch"; // 부서 조건 검색
+import AlertDialog from "@/components/common/AlertDialog"; // 공통 알림 팝업
 import {
     getDepartmentsApi,
     createDepartmentApi,
@@ -18,6 +20,10 @@ import {
  * 부서 목록 API를 호출하고 조회 결과를 테이블에 표시합니다.
  */
 export default function DepartmentsPage() {
+    // 공통 인증 Context에서 사용자 권한 확인
+    const { hasRole } = useAuth();
+    const isAdmin = hasRole("ADMIN");
+
     // 조회된 부서 목록을 저장하는 상태
     const [departments, setDepartments] = useState<Department[]>([]);
 
@@ -40,6 +46,52 @@ export default function DepartmentsPage() {
 
     // 부서 검색 조건
     const [searchKeyword, setSearchKeyword] = useState("");
+
+    // 공통 알림 팝업 상태
+    const [alertState, setAlertState] = useState({
+        open: false,
+        title: "알림",
+        message: "",
+    });
+
+    /**
+     * 공통 알림 팝업 표시
+     *
+     * @param message - 표시할 메시지
+     * @param title - 팝업 제목
+     */
+    function showAlert(message: string, title: string = "알림") {
+        setAlertState({
+            open: true,
+            title,
+            message,
+        });
+    }
+
+    /**
+     * 공통 알림 팝업 닫기
+     */
+    function closeAlert() {
+        setAlertState((prev) => ({
+            ...prev,
+            open: false,
+        }));
+    }
+
+    /**
+     * 오류 메시지 추출
+     *
+     * @param error - 발생한 오류
+     * @param fallbackMessage - 기본 오류 메시지
+     */
+    function getErrorMessage(
+        error: unknown,
+        fallbackMessage: string
+    ): string {
+        return error instanceof Error
+            ? error.message
+            : fallbackMessage;
+    }
 
     // 신규 등록할 부서 정보
     const [newDepartment, setNewDepartment] = useState<Department>({
@@ -75,6 +127,17 @@ export default function DepartmentsPage() {
     );
 
     /**
+     * 전체 페이지 수가 줄어들었을 때
+     * 현재 페이지를 유효한 범위로 보정
+     */
+    useEffect(() => {
+        if (!isAdmin) {
+            setIsRegisterOpen(false);
+            setEditingDepartment(null);
+        }
+    }, [isAdmin]);
+
+    /**
      * 부서 목록 조회 및 화면 상태 갱신
      *
      * api.ts에서 부서 목록을 가져와
@@ -95,6 +158,11 @@ export default function DepartmentsPage() {
         } catch (error) {
             console.error("부서 조회 오류:", error);
 
+            showAlert(
+                getErrorMessage(error, "부서 조회 중 오류가 발생했습니다."),
+                "조회 오류"
+            );
+
         } finally {
             setLoading(false);
         }
@@ -114,20 +182,23 @@ export default function DepartmentsPage() {
      * @returns Promise<void>
      */
     async function handleRegisterDepartment(): Promise<void> {
+        if (!isAdmin) {
+            showAlert("해당 작업을 수행할 권한이 없습니다.", "권한 오류");
+            return;
+        }
+
         const code = newDepartment.department_code.trim();
         const name = newDepartment.department_name.trim();
 
         // 필수 입력값 검증
         if (!code || !name) {
-            alert("부서 코드와 부서명을 입력해주세요.");
+            showAlert("부서 코드와 부서명을 입력해주세요.");
             return;
         }
 
         try {
             // 부서 등록 API 호출
-            await createDepartmentApi(code, name,newDepartment.use_yn);
-
-            alert("부서가 등록되었습니다.");
+            await createDepartmentApi(code, name, newDepartment.use_yn);
 
             // 등록 입력값 초기화
             setNewDepartment({
@@ -140,16 +211,17 @@ export default function DepartmentsPage() {
             // 등록 팝업 닫기
             setIsRegisterOpen(false);
 
+            showAlert("부서가 등록되었습니다.");
+
             // 부서 목록 다시 조회
-            await fetchDepartments();
+            await fetchDepartments(searchKeyword);
 
         } catch (error) {
             console.error("부서 등록 오류:", error);
 
-            alert(
-                error instanceof Error
-                    ? error.message
-                    : "부서 등록 중 오류가 발생했습니다."
+            showAlert(
+                getErrorMessage(error, "부서 등록 중 오류가 발생했습니다."),
+                "등록 오류"
             );
         }
     }
@@ -163,6 +235,11 @@ export default function DepartmentsPage() {
      * @returns Promise<void>
      */
     async function handleUpdateDepartment(): Promise<void> {
+        if (!isAdmin) {
+            showAlert("해당 작업을 수행할 권한이 없습니다.", "권한 오류");
+            return;
+        }
+
         if (!editingDepartment) return;
 
         const departmentCode = editingDepartment.department_code.trim();
@@ -170,7 +247,7 @@ export default function DepartmentsPage() {
 
         // 필수 입력값 검증
         if (!departmentCode || !departmentName) {
-            alert("부서 코드와 부서명을 입력해주세요.");
+            showAlert("부서 코드와 부서명을 입력해주세요.");
             return;
         }
 
@@ -183,21 +260,20 @@ export default function DepartmentsPage() {
                 editingDepartment.use_yn
             );
 
-            alert("부서 정보가 수정되었습니다.");
-
             // 수정 팝업 닫기
             setEditingDepartment(null);
 
+            showAlert("부서 정보가 수정되었습니다.");
+
             // 부서 목록 새로고침
-            await fetchDepartments();
+            await fetchDepartments(searchKeyword);
 
         } catch (error) {
             console.error("부서 수정 오류:", error);
 
-            alert(
-                error instanceof Error
-                    ? error.message
-                    : "부서 수정 중 오류가 발생했습니다."
+            showAlert(
+                getErrorMessage(error, "부서 수정 중 오류가 발생했습니다."),
+                "수정 오류"
             );
         }
     }
@@ -212,6 +288,11 @@ export default function DepartmentsPage() {
      * @returns Promise<void>
      */
     async function handleDeleteDepartment(): Promise<void> {
+        if (!isAdmin) {
+            showAlert("해당 작업을 수행할 권한이 없습니다.", "권한 오류");
+            return;
+        }
+
         if (!editingDepartment) return;
 
         // 삭제 여부 확인
@@ -225,21 +306,20 @@ export default function DepartmentsPage() {
             // 부서 삭제 API 호출
             await deleteDepartmentApi(editingDepartment.department_id);
 
-            alert("부서가 삭제되었습니다.");
-
             // 수정 팝업 닫기
             setEditingDepartment(null);
 
+            showAlert("부서가 삭제되었습니다.");
+
             // 부서 목록 다시 조회
-            await fetchDepartments();
+            await fetchDepartments(searchKeyword);
 
         } catch (error) {
             console.error("부서 삭제 오류:", error);
 
-            alert(
-                error instanceof Error
-                    ? error.message
-                    : "부서 삭제 중 오류가 발생했습니다."
+            showAlert(
+                getErrorMessage(error, "부서 삭제 중 오류가 발생했습니다."),
+                "삭제 오류"
             );
         }
     }
@@ -253,13 +333,15 @@ export default function DepartmentsPage() {
                     부서 관리
                 </h1>
 
-                <button
-                    type="button"
-                    onClick={() => setIsRegisterOpen(true)}
-                    className="btn-primary"
-                >
-                    + 부서 등록
-                </button>
+                {isAdmin && (
+                    <button
+                        type="button"
+                        onClick={() => setIsRegisterOpen(true)}
+                        className="btn-primary"
+                    >
+                        + 부서 등록
+                    </button>
+                )}
             </div>
 
             {/* 부서 조건 조회 */}
@@ -275,7 +357,9 @@ export default function DepartmentsPage() {
             <DepartmentTable
                 departments={paginatedDepartments}
                 loading={loading}
+                canEdit={isAdmin}
                 onEdit={(department) => {
+                    if (!isAdmin) return;
                     setEditingDepartment(department);
                 }}
             />
@@ -334,7 +418,7 @@ export default function DepartmentsPage() {
             </div>
 
             {/* 부서 등록 팝업 */}
-            {isRegisterOpen && (
+            {isAdmin && isRegisterOpen && (
                 <DepartmentForm
                     mode="create"
                     department={newDepartment}
@@ -345,7 +429,7 @@ export default function DepartmentsPage() {
             )}
 
             {/* 부서 수정 팝업 */}
-            {editingDepartment && (
+            {isAdmin && editingDepartment && (
                 <DepartmentForm
                     mode="edit"
                     department={editingDepartment}
@@ -355,6 +439,14 @@ export default function DepartmentsPage() {
                     onDelete={handleDeleteDepartment}
                 />
             )}
+
+            {/* 공통 알림 팝업 */}
+            <AlertDialog
+                open={alertState.open}
+                title={alertState.title}
+                message={alertState.message}
+                onClose={closeAlert}
+            />
 
         </div>
     );

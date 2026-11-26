@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useAuth } from "@/components/auth/AuthProvider";
 
 import UserSearch from "@/features/users/components/UserSearch";
 import UserTable from "@/features/users/components/UserTable";
@@ -22,8 +23,13 @@ import {
  * - 사용자 등록 및 수정
  * - 사용자 활성화 및 비활성화
  * - 페이징 처리
+ * - ADMIN 권한에 따른 관리 기능 제어
  */
 export default function UsersPage() {
+
+    // 공통 인증 Context에서 관리자 권한 확인
+    const { hasRole } = useAuth();
+    const isAdmin = hasRole("ADMIN");
 
     // 사용자 목록 상태
     const [users, setUsers] = useState<User[]>([]);
@@ -54,6 +60,17 @@ export default function UsersPage() {
         (currentPage - 1) * pageSize,
         currentPage * pageSize
     );
+
+    /**
+     * 관리자 권한이 없는 경우
+     * 열려 있는 사용자 등록 및 수정 팝업 닫기
+     */
+    useEffect(() => {
+        if (!isAdmin) {
+            setIsFormOpen(false);
+            setEditingUser(null);
+        }
+    }, [isAdmin]);
 
     /**
      * 사용자 목록 조회
@@ -127,6 +144,11 @@ export default function UsersPage() {
         loginId: string,
         password: string
     ) {
+        // 관리자 권한 검사
+        if (!isAdmin) {
+            alert("해당 작업을 수행할 권한이 없습니다.");
+            return;
+        }
 
         try {
             await createUserApi({
@@ -161,6 +183,9 @@ export default function UsersPage() {
      * @param user - 수정할 사용자 정보
      */
     function handleEditUser(user: User) {
+        // 관리자 권한 검사
+        if (!isAdmin) return;
+
         setEditingUser(user);
         setIsFormOpen(true);
     }
@@ -175,6 +200,11 @@ export default function UsersPage() {
         loginId: string,
         isActive: boolean
     ) {
+        // 관리자 권한 검사
+        if (!isAdmin) {
+            alert("해당 작업을 수행할 권한이 없습니다.");
+            return;
+        }
 
         if (!editingUser) return;
 
@@ -215,6 +245,12 @@ export default function UsersPage() {
      */
     async function handleDeactivateUser(user: User) {
 
+        // 관리자 권한 검사
+        if (!isAdmin) {
+            alert("해당 작업을 수행할 권한이 없습니다.");
+            return;
+        }
+
         // 비활성화 확인
         const confirmed = window.confirm(
             `${user.login_id} 계정을 비활성화하시겠습니까?`
@@ -252,7 +288,7 @@ export default function UsersPage() {
         <div className="management-page w-full">
 
             {/* 사용자 등록 및 수정 팝업 */}
-            {isFormOpen && (
+            {isAdmin && isFormOpen && (
                 <UserForm
                     key={editingUser?.user_id ?? "new"}
                     user={editingUser}
@@ -278,16 +314,19 @@ export default function UsersPage() {
                     </p>
                 </div>
 
-                <button
-                    type="button"
-                    onClick={() => {
-                        setEditingUser(null);
-                        setIsFormOpen(true);
-                    }}
-                    className="btn-primary"
-                >
-                    사용자 등록
-                </button>
+                {/* 관리자에게만 사용자 등록 버튼 표시 */}
+                {isAdmin && (
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setEditingUser(null);
+                            setIsFormOpen(true);
+                        }}
+                        className="btn-primary"
+                    >
+                        사용자 등록
+                    </button>
+                )}
             </div>
 
             {/* 사용자 검색 */}
@@ -304,6 +343,7 @@ export default function UsersPage() {
                 loading={loading}
                 onEdit={handleEditUser}
                 onDeactivate={handleDeactivateUser}
+                canEdit={isAdmin}
             />
 
             {/* 전체 건수 및 페이지 이동 */}

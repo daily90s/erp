@@ -1,17 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-
-/**
- * 로그인 사용자 정보
- */
-interface CurrentUser {
-    userId: number;
-    loginId: string;
-    employeeId: number;
-    employeeName: string;
-}
+import { useAuth } from "@/components/auth/AuthProvider";
 
 /**
  * ERP 공통 상단 헤더
@@ -20,45 +10,8 @@ interface CurrentUser {
  * 실제 로그인 사용자 정보를 표시합니다.
  */
 export default function Header() {
-    const [user, setUser] = useState<CurrentUser | null>(null);
-
-    /**
-     * 현재 로그인 사용자 정보 조회
-     */
-    useEffect(() => {
-        const controller = new AbortController();
-
-        async function fetchCurrentUser() {
-            try {
-                const response = await fetch("/api/auth/current-user", {
-                    method: "GET",
-                    credentials: "same-origin",
-                    cache: "no-store",
-                    signal: controller.signal,
-                });
-
-                if (!response.ok) {
-                    return;
-                }
-
-                const result = await response.json();
-
-                if (result.success) {
-                    setUser(result.data);
-                }
-            } catch (error) {
-                if (!controller.signal.aborted) {
-                    console.error("사용자 정보 조회 오류:", error);
-                }
-            }
-        }
-
-        fetchCurrentUser();
-
-        return () => controller.abort();
-    },
-        []);
-
+    // 공통 인증 Context에서 현재 로그인 사용자 정보 조회
+    const { user, loading } = useAuth();
 
     const router = useRouter();
 
@@ -92,7 +45,11 @@ export default function Header() {
 
             {/* 사용자 정보 영역 */}
             <div className="flex items-center gap-3 text-sm text-slate-600">
-                <span>{user?.employeeName ?? "사용자 정보 조회 중..."}</span>
+                <span>
+                    {loading
+                        ? "사용자 정보 조회 중..."
+                        : user?.employeeName ?? "사용자 정보 없음"}
+                </span>
 
                 <div className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-200 font-semibold text-slate-700">
                     {user?.employeeName?.charAt(0) ?? "?"}
@@ -109,4 +66,3 @@ export default function Header() {
         </header>
     );
 }
-

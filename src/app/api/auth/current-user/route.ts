@@ -18,6 +18,8 @@ export async function GET(request: NextRequest) {
 
         if (!token) {
             return NextResponse.json(
+
+
                 {
                     success: false,
                     message: "로그인이 필요합니다.",
@@ -28,17 +30,7 @@ export async function GET(request: NextRequest) {
 
         // JWT 서명 및 만료 시간 검증
         const payload = await verifyAccessToken(token);
-
-        if (!payload) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    message: "인증 정보가 유효하지 않습니다.",
-                },
-                { status: 401 }
-            );
-        }
-
+wwwwwwwwwwwwwwwaw
         // DB에서 현재 사용자 상태 및 권한 목록 확인
         const user = await prisma.users.findUnique({
             where: {

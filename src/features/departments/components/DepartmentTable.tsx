@@ -7,6 +7,9 @@ interface DepartmentTableProps {
     departments: Department[];
     loading: boolean;
 
+    // 수정 버튼 표시 권한
+    canEdit: boolean;
+
     // 수정 버튼 클릭 시 선택한 부서 정보를 부모에게 전달
     onEdit: (department: Department) => void;
 }
@@ -18,13 +21,18 @@ interface DepartmentTableProps {
  *
  * @param departments - 조회된 부서 목록
  * @param loading - 부서 목록 조회 진행 여부
+ * @param canEdit - 수정 버튼 표시 권한
  * @param onEdit - 수정 버튼 클릭 시 선택한 부서를 전달하는 콜백 함수
  */
 export default function DepartmentTable({
                                             departments,
                                             loading,
+                                            canEdit,
                                             onEdit,
                                         }: DepartmentTableProps) {
+
+    // 관리 권한이 있는 경우에만 관리 열 표시
+    const columnCount = canEdit ? 6 : 5;
 
     return (
         <div className="table-container">
@@ -38,7 +46,9 @@ export default function DepartmentTable({
                     <th>사용 여부</th>
                     <th>등록일</th>
                     <th>수정일</th>
-                    <th className="text-center">관리</th>
+                    {canEdit && (
+                        <th className="text-center">관리</th>
+                    )}
                 </tr>
                 </thead>
 
@@ -46,13 +56,13 @@ export default function DepartmentTable({
                 <tbody>
                 {loading ? (
                     <tr>
-                        <td colSpan={6} className="table-empty">
+                        <td colSpan={columnCount} className="table-empty">
                             조회 중...
                         </td>
                     </tr>
                 ) : departments.length === 0 ? (
                     <tr>
-                        <td colSpan={6} className="table-empty">
+                        <td colSpan={columnCount} className="table-empty">
                             등록된 부서가 없습니다.
                         </td>
                     </tr>
@@ -90,17 +100,19 @@ export default function DepartmentTable({
                             </td>
 
                             {/* 부서별 수정 버튼 */}
-                            <td className="text-center">
-                                <div className="table-actions">
-                                    <button
-                                        type="button"
-                                        onClick={() => onEdit(department)}
-                                        className="btn-edit"
-                                    >
-                                        수정
-                                    </button>
-                                </div>
-                            </td>
+                            {canEdit && (
+                                <td className="text-center">
+                                    <div className="table-actions">
+                                        <button
+                                            type="button"
+                                            onClick={() => onEdit(department)}
+                                            className="btn-edit"
+                                        >
+                                            수정
+                                        </button>
+                                    </div>
+                                </td>
+                            )}
 
                         </tr>
                     ))

@@ -37,23 +37,8 @@ export async function GET(request: Request) {
             );
         }
 
-        /**
-         * 관리자 권한 검사
-         *
-         * ADMIN 권한이 없는 사용자는 부서 등록 불가
-         * 권한 부족 시 HTTP 403 반환
-         */
-        const isAdmin = await hasRole(user.userId, "ADMIN");
-
-        if (!isAdmin) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    message: "해당 작업에 대한 권한이 없습니다.",
-                },
-                { status: 403 }
-            );
-        }
+        // GET은 로그인 사용자 모두 조회 가능
+        // ADMIN 역할 검사는 수행하지 않음
 
         // 요청 URL에서 검색 조건 추출
         const { searchParams } = new URL(request.url);
@@ -92,7 +77,7 @@ export async function GET(request: Request) {
  * 프론트엔드에서 전달한 부서 코드와 부서명을 검증한 후
  * departments 테이블에 새로운 부서를 등록합니다.
  *
- * 로그인 인증에 성공한 사용자만 등록할 수 있습니다.
+ * 로그인 인증 및 ADMIN 권한이 있는 사용자만 등록할 수 있습니다.
  *
  * 요청 JSON 예시:
  * {
@@ -122,6 +107,24 @@ export async function POST(request: Request) {
                     message: "로그인이 필요합니다.",
                 },
                 { status: 401 }
+            );
+        }
+
+        /**
+         * 관리자 권한 검사
+         *
+         * ADMIN 권한이 없는 사용자는 부서 등록 불가
+         * 권한 부족 시 HTTP 403 반환
+         */
+        const isAdmin = await hasRole(user.userId, "ADMIN");
+
+        if (!isAdmin) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: "해당 작업에 대한 권한이 없습니다.",
+                },
+                { status: 403 }
             );
         }
 

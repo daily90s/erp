@@ -12,6 +12,8 @@ import { hasRole } from "@/lib/api-permission";
  * - 계정 활성화 / 비활성화
  * - 비밀번호 및 권한은 별도 관리
  * - 로그인 인증 및 ADMIN 권한 필요
+ * - 관리자의 자기 계정 비활성화 금지
+ * - 마지막 활성 ADMIN 계정 비활성화 금지
  */
 export async function PUT(
     request: Request,
@@ -42,7 +44,10 @@ export async function PUT(
          * ADMIN 권한이 없는 사용자는 사용자 수정 불가
          * 권한 부족 시 HTTP 403 반환
          */
-        const isAdmin = await hasRole(authenticatedUser.userId, "ADMIN");
+        const isAdmin = await hasRole(
+            authenticatedUser.userId,
+            "ADMIN"
+        );
 
         if (!isAdmin) {
             return NextResponse.json(
@@ -86,6 +91,30 @@ export async function PUT(
             );
         }
 
+        /**
+         * 관리자 자기 계정 비활성화 방지
+         *
+         * 자신의 로그인 ID 수정은 허용
+         * 자신의 계정 비활성화만 금지
+         */
+        if (
+            userId === authenticatedUser.userId &&
+            is_active === false
+        ) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: "자신의 관리자 계정은 비활성화할 수 없습니다.",
+                },
+                { status: 403 }
+            );
+        }
+
+        /**
+         * 사용자 정보 수정
+         *
+         * 서비스에서 마지막 활성 ADMIN 계정 보호
+         */
         const user = await updateUser(
             userId,
             login_id.trim(),
@@ -99,6 +128,23 @@ export async function PUT(
         });
     } catch (error) {
         console.error("사용자 수정 실패:", error);
+
+        /**
+         * 마지막 활성 ADMIN 계정 비활성화 방지
+         */
+        if (
+            error instanceof Error &&
+            error.message ===
+            "마지막 관리자 계정은 비활성화할 수 없습니다."
+        ) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: error.message,
+                },
+                { status: 403 }
+            );
+        }
 
         return NextResponse.json(
             {
