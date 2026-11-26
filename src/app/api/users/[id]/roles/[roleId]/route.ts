@@ -10,6 +10,8 @@ import { hasRole } from "@/lib/api-permission";
  *
  * - 로그인 인증 필요
  * - ADMIN 권한 필요
+ * - 자신의 ADMIN 권한 해제 금지
+ * - 마지막 ADMIN 권한 해제 금지
  */
 export async function DELETE(
     _request: Request,
@@ -65,12 +67,25 @@ export async function DELETE(
             targetRoleId <= 0
         ) {
             return NextResponse.json(
-                { success: false, message: "올바르지 않은 사용자 또는 권한 ID입니다." },
+                {
+                    success: false,
+                    message: "올바르지 않은 사용자 또는 권한 ID입니다.",
+                },
                 { status: 400 }
             );
         }
 
-        await removeUserRole(userId, targetRoleId);
+        /**
+         * 사용자 권한 해제
+         *
+         * 현재 로그인한 관리자 ID를 함께 전달하여
+         * 자신의 ADMIN 권한 해제를 방지
+         */
+        await removeUserRole(
+            userId,
+            targetRoleId,
+            user.userId
+        );
 
         return NextResponse.json({
             success: true,
@@ -79,8 +94,30 @@ export async function DELETE(
     } catch (error) {
         console.error("사용자 권한 해제 실패:", error);
 
+        /**
+         * 관리자 권한 보호 정책 위반
+         */
+        if (
+            error instanceof Error &&
+            (
+                error.message === "자신의 관리자 권한은 해제할 수 없습니다." ||
+                error.message === "마지막 관리자 권한은 해제할 수 없습니다."
+            )
+        ) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: error.message,
+                },
+                { status: 403 }
+            );
+        }
+
         return NextResponse.json(
-            { success: false, message: "권한 해제에 실패했습니다." },
+            {
+                success: false,
+                message: "권한 해제에 실패했습니다.",
+            },
             { status: 500 }
         );
     }

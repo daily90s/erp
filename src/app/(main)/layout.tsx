@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import Sidebar from "@/components/layout/Sidebar";
 import Header from "@/components/layout/Header";
+import { AuthProvider } from "@/components/auth/AuthProvider";
 import { verifyAccessToken } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
@@ -49,20 +50,22 @@ export default async function MainLayout({
 
     // 5. 인증된 사용자에게만 ERP 화면 표시
     return (
-        <div className="flex min-h-screen">
-            {/* 왼쪽 공통 메뉴 */}
-            <Sidebar />
+        <AuthProvider>
+            <div className="flex min-h-screen">
+                {/* 왼쪽 공통 메뉴 */}
+                <Sidebar />
 
-            {/* 오른쪽 전체 영역 */}
-            <div className="flex min-w-0 flex-1 flex-col">
-                {/* 상단 공통 헤더 */}
-                <Header />
+                {/* 오른쪽 전체 영역 */}
+                <div className="flex min-w-0 flex-1 flex-col">
+                    {/* 상단 공통 헤더 */}
+                    <Header />
 
-                {/* 업무별 화면 */}
-                <main className="min-w-0 flex-1 bg-slate-50 p-6">
-                    {children}
-                </main>
+                    {/* 업무별 화면 */}
+                    <main className="min-w-0 flex-1 bg-slate-50 p-6">
+                        {children}
+                    </main>
+                </div>
             </div>
-        </div>
+        </AuthProvider>
     );
 }

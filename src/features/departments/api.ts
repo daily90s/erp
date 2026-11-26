@@ -1,4 +1,5 @@
 import type { Department } from "@/features/departments/types";
+import { createApiError } from "@/lib/api-error";
 
 /**
  * 부서 목록 조회 API
@@ -24,7 +25,10 @@ export async function getDepartmentsApi(keyword: string = "") {
     const response = await fetch(url);
 
     if (!response.ok) {
-        throw new Error("부서 목록 조회에 실패했습니다.");
+        throw await createApiError(
+            response,
+            "부서 목록 조회에 실패했습니다."
+        );
     }
 
     const result = await response.json();
@@ -60,6 +64,10 @@ export async function createDepartmentApi(
     const result = await response.json();
 
     if (!response.ok || !result.success) {
+        if (!response.ok) {
+            throw await createApiError(response, "부서 등록 실패");
+        }
+
         throw new Error(result.message || "부서 등록 실패");
     }
 
@@ -96,7 +104,16 @@ export async function updateDepartmentApi(
     const result = await response.json();
 
     if (!response.ok || !result.success) {
-        throw new Error(result.message || "부서 수정에 실패했습니다.");
+        if (!response.ok) {
+            throw await createApiError(
+                response,
+                "부서 수정에 실패했습니다."
+            );
+        }
+
+        throw new Error(
+            result.message || "부서 수정에 실패했습니다."
+        );
     }
 
     return result.data;
@@ -120,6 +137,15 @@ export async function deleteDepartmentApi(
     const result = await response.json();
 
     if (!response.ok || !result.success) {
-        throw new Error(result.message || "부서 삭제에 실패했습니다.");
+        if (!response.ok) {
+            throw await createApiError(
+                response,
+                "부서 삭제에 실패했습니다."
+            );
+        }
+
+        throw new Error(
+            result.message || "부서 삭제에 실패했습니다."
+        );
     }
 }

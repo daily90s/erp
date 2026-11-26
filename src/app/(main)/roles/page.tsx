@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { useAuth } from "@/components/auth/AuthProvider";
+
 import RoleSearch from "@/features/roles/components/RoleSearch";
 import RoleTable from "@/features/roles/components/RoleTable";
 import RoleForm from "@/features/roles/components/RoleForm";
@@ -24,10 +26,14 @@ import type {
  *
  * - 권한 목록 조회
  * - 권한 코드 및 권한명 검색
- * - 권한 등록 및 수정
+ * - 권한 등록 및 수정 (ADMIN)
+ * - 권한 삭제 (ADMIN)
  * - 페이지당 10건 표시
  */
 export default function RolesPage() {
+    const { hasRole } = useAuth();
+    const isAdmin = hasRole("ADMIN");
+
     const [roles, setRoles] = useState<Role[]>([]);
     const [keyword, setKeyword] = useState("");
     const [page, setPage] = useState(1);
@@ -99,6 +105,8 @@ export default function RolesPage() {
      * 등록 모달 열기
      */
     function handleOpenCreate() {
+        if (!isAdmin) return;
+
         setSelectedRole(null);
         setFormOpen(true);
     }
@@ -107,6 +115,8 @@ export default function RolesPage() {
      * 수정 모달 열기
      */
     function handleOpenEdit(role: Role) {
+        if (!isAdmin) return;
+
         setSelectedRole(role);
         setFormOpen(true);
     }
@@ -123,9 +133,13 @@ export default function RolesPage() {
      * 권한 등록
      */
     async function handleCreate(data: CreateRoleRequest) {
+        if (!isAdmin) return;
+
         await createRoleApi(data);
         await loadRoles();
         handleCloseForm();
+
+        alert("권한이 등록되었습니다.");
     }
 
     /**
@@ -135,15 +149,21 @@ export default function RolesPage() {
         roleId: number,
         data: UpdateRoleRequest
     ) {
+        if (!isAdmin) return;
+
         await updateRoleApi(roleId, data);
         await loadRoles();
         handleCloseForm();
+
+        alert("권한이 수정되었습니다.");
     }
 
     /**
      * 권한 삭제
      */
     async function handleDelete(role: Role) {
+        if (!isAdmin) return;
+
         const confirmed = window.confirm(
             `[${role.role_name}] 권한을 삭제하시겠습니까?`
         );
@@ -170,13 +190,15 @@ export default function RolesPage() {
             <div className="page-header">
                 <h1 className="page-title">권한 관리</h1>
 
-                <button
-                    type="button"
-                    className="btn-primary"
-                    onClick={handleOpenCreate}
-                >
-                    권한 등록
-                </button>
+                {isAdmin && (
+                    <button
+                        type="button"
+                        className="btn-primary"
+                        onClick={handleOpenCreate}
+                    >
+                        권한 등록
+                    </button>
+                )}
             </div>
 
             {/* 권한 검색 */}
@@ -200,14 +222,15 @@ export default function RolesPage() {
                         roles={pagedRoles}
                         onEdit={handleOpenEdit}
                         onDelete={handleDelete}
+                        canEdit={isAdmin}
                     />
 
                     {/* 페이지네이션 */}
                     <div className="pagination">
 
-                    <span className="pagination-info">
-                        총 {filteredRoles.length}건
-                    </span>
+                        <span className="pagination-info">
+                            총 {filteredRoles.length}건
+                        </span>
 
                         <div className="pagination-controls">
 
@@ -225,8 +248,8 @@ export default function RolesPage() {
 
                             {/* 현재 페이지 */}
                             <span>
-                            {currentPage} / {totalPages}
-                        </span>
+                                {currentPage} / {totalPages}
+                            </span>
 
                             {/* 다음 페이지 */}
                             <button
@@ -246,7 +269,7 @@ export default function RolesPage() {
             )}
 
             {/* 권한 등록 및 수정 팝업 */}
-            {formOpen && (
+            {isAdmin && formOpen && (
                 <RoleForm
                     key={selectedRole?.role_id ?? "create"}
                     role={selectedRole}
