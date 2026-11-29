@@ -50,23 +50,25 @@ model departments {
 }
 
 model employees {
-  employee_id          Int                   @id @default(autoincrement())
-  employee_number      String                @unique(map: "uq_employees_number") @db.VarChar(20)
-  employee_name        String                @db.VarChar(100)
-  department_id        Int
-  email                String?               @db.VarChar(255)
-  mobile_phone         String?               @db.VarChar(20)
-  birth_date           DateTime?             @db.Date
-  hire_date            DateTime              @db.Date
-  employment_status    String                @db.VarChar(20)
-  create_user          Int?
-  create_dt            DateTime              @default(now()) @db.DateTime(0)
-  update_user          Int?
-  update_dt            DateTime?             @db.DateTime(0)
-  employee_basic_info  employee_basic_info?
-  employee_detail_info employee_detail_info?
-  departments          departments           @relation(fields: [department_id], references: [department_id], onUpdate: Restrict, map: "fk_employees_department")
-  users                users?
+  employee_id            Int                      @id @default(autoincrement())
+  employee_number        String                   @unique(map: "uq_employees_number") @db.VarChar(20)
+  employee_name          String                   @db.VarChar(100)
+  department_id          Int
+  email                  String?                  @db.VarChar(255)
+  mobile_phone           String?                  @db.VarChar(20)
+  birth_date             DateTime?                @db.Date
+  hire_date              DateTime                 @db.Date
+  employment_status      String                   @db.VarChar(20)
+  registered_yn          String                   @default("N") @db.Char(1)
+  create_user            Int?
+  create_dt              DateTime                 @default(now()) @db.DateTime(0)
+  update_user            Int?
+  update_dt              DateTime?                @db.DateTime(0)
+  employee_basic_info    employee_basic_info?
+  employee_detail_info   employee_detail_info?
+  departments            departments              @relation(fields: [department_id], references: [department_id], onUpdate: Restrict, map: "fk_employees_department")
+  identity_verifications identity_verifications[]
+  users                  users?
 
   @@index([department_id], map: "fk_employees_department")
 }
@@ -157,4 +159,24 @@ model user_consents {
   users           users     @relation(fields: [user_id], references: [user_id], onUpdate: Restrict, map: "fk_user_consents_user")
 
   @@index([user_id], map: "idx_user_consents_user")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model identity_verifications {
+  verification_id          Int        @id @default(autoincrement())
+  identity_verification_id String     @unique(map: "identity_verification_id_UNIQUE") @db.VarChar(40)
+  session_token_hash       String     @unique(map: "session_token_hash_UNIQUE") @db.VarChar(64)
+  employee_id              Int?
+  verification_status      String     @default("READY") @db.VarChar(20)
+  verified_dt              DateTime?  @db.DateTime(0)
+  expire_dt                DateTime   @db.DateTime(0)
+  used_dt                  DateTime?  @db.DateTime(0)
+  create_user              Int?
+  create_dt                DateTime   @default(now()) @db.DateTime(0)
+  update_user              Int?
+  update_dt                DateTime?  @db.DateTime(0)
+  employees                employees? @relation(fields: [employee_id], references: [employee_id], onDelete: Restrict, onUpdate: Restrict, map: "fk_identity_verifications_employee")
+
+  @@index([employee_id], map: "fk_identity_verifications_employee_idx")
+  @@index([expire_dt], map: "idx_identity_verifications_expire")
 }

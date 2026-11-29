@@ -44,6 +44,5 @@ export interface CreateUserRequest {
  * 사용자 수정 요청
  */
 export interface UpdateUserRequest {
-    login_id: string;
     is_active: boolean;
 }

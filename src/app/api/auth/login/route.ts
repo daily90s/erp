@@ -1,13 +1,21 @@
 import { NextRequest, NextResponse } from "next/server";
-import { authenticateUser } from "@/features/auth/service";
-import { createAccessToken } from "@/lib/auth";
+import {
+    authenticateUser,
+    authenticateInitialEmployee,
+} from "@/features/auth/service";
+import {
+    createAccessToken,
+    createInitialLoginToken,
+} from "@/lib/auth";
 
 /**
  * 로그인 API
  *
  * POST /api/auth/login
  *
- * 사용자 인증 후 JWT를 HttpOnly 쿠키에 저장합니다.
+ * - 기존 가입 사용자 로그인 인증
+ * - 미가입 사원 최초 로그인 인증
+ * - 인증 유형에 따른 JWT 발급 및 HttpOnly 쿠키 저장
  */
 export async function POST(request: NextRequest) {
     try {
@@ -30,37 +38,83 @@ export async function POST(request: NextRequest) {
             );
         }
 
-        // 사용자 인증
-        const user = await authenticateUser(loginId.trim(), password);
+        // 기존 가입 사용자 인증
+        const user = await authenticateUser(
+            loginId.trim(),
+            password
+        );
 
-        if (!user) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    message: "아이디 또는 비밀번호가 올바르지 않습니다.",
-                },
-                { status: 401 }
-            );
+        /**
+         * 기존 가입 사용자 로그인 처리
+         */
+        if (user) {
+            // 정식 로그인 JWT 생성
+            const token = await createAccessToken(user);
+
+            const response = NextResponse.json({
+                success: true,
+                message: "로그인에 성공했습니다.",
+                loginType: "NORMAL",
+            });
+
+            // 정식 로그인 JWT를 HttpOnly 쿠키에 저장
+            response.cookies.set("access_token", token, {
+                httpOnly: true,
+                secure: process.env.NODE_ENV === "production",
+                sameSite: "lax",
+                path: "/",
+                maxAge: 60 * 60, // 1시간
+            });
+
+            // 기존 최초 로그인 및 본인인증 쿠키 제거
+            response.cookies.delete("initial_login_token");
+            response.cookies.delete("identity_session");
+
+            return response;
         }
 
-        // JWT 생성
-        const token = await createAccessToken(user);
+        /**
+         * 미가입 사원 최초 로그인 인증
+         */
+        const employee = await authenticateInitialEmployee(
+            loginId.trim(),
+            password
+        );
 
-        const response = NextResponse.json({
-            success: true,
-            message: "로그인에 성공했습니다.",
-        });
+        if (employee) {
+            // 최초 로그인 전용 JWT 생성
+            const token = await createInitialLoginToken(employee);
 
-        // JWT를 HttpOnly 쿠키에 저장
-        response.cookies.set("access_token", token, {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === "production",
-            sameSite: "lax",
-            path: "/",
-            maxAge: 60 * 60, // 1시간
-        });
+            const response = NextResponse.json({
+                success: true,
+                message: "최초 로그인에 성공했습니다.",
+                loginType: "INITIAL_LOGIN",
+            });
 
-        return response;
+            // 최초 로그인 전용 JWT를 HttpOnly 쿠키에 저장
+            response.cookies.set("initial_login_token", token, {
+                httpOnly: true,
+                secure: process.env.NODE_ENV === "production",
+                sameSite: "lax",
+                path: "/",
+                maxAge: 60 * 10, // 10분
+            });
+
+            // 기존 정식 로그인 및 본인인증 쿠키 제거
+            response.cookies.delete("access_token");
+            response.cookies.delete("identity_session");
+
+            return response;
+        }
+
+        // 기존 사용자 및 최초 로그인 사원 인증 실패
+        return NextResponse.json(
+            {
+                success: false,
+                message: "아이디 또는 비밀번호가 올바르지 않습니다.",
+            },
+            { status: 401 }
+        );
     } catch (error) {
         console.error("로그인 API 오류:", error);
 

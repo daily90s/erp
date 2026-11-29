@@ -30,7 +30,18 @@ export async function GET(request: NextRequest) {
 
         // JWT 서명 및 만료 시간 검증
         const payload = await verifyAccessToken(token);
-wwwwwwwwwwwwwwwaw
+
+        // JWT 검증 실패 시 인증 오류 반환
+        if (!payload) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: "유효하지 않거나 만료된 인증 정보입니다.",
+                },
+                { status: 401 }
+            );
+        }
+
         // DB에서 현재 사용자 상태 및 권한 목록 확인
         const user = await prisma.users.findUnique({
             where: {
