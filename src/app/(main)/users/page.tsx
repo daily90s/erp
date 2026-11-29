@@ -193,11 +193,12 @@ export default function UsersPage() {
     /**
      * 사용자 정보 수정
      *
-     * @param loginId - 변경할 로그인 ID
+     * - 로그인 ID 변경 불가
+     * - 계정 활성화 여부만 수정
+     *
      * @param isActive - 계정 활성화 여부
      */
     async function handleUpdateUser(
-        loginId: string,
         isActive: boolean
     ) {
         // 관리자 권한 검사
@@ -212,7 +213,6 @@ export default function UsersPage() {
             await updateUserApi(
                 editingUser.user_id,
                 {
-                    login_id: loginId,
                     is_active: isActive,
                 }
             );
@@ -263,7 +263,6 @@ export default function UsersPage() {
             await updateUserApi(
                 user.user_id,
                 {
-                    login_id: user.login_id,
                     is_active: false,
                 }
             );

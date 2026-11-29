@@ -5,6 +5,13 @@ import {
 } from "@/features/users/service";
 import { getAuthenticatedUser } from "@/lib/api-auth";
 import { hasRole } from "@/lib/api-permission";
+import {
+    normalizeLoginId,
+    validateLoginId,
+    validatePassword,
+    LOGIN_ID_VALIDATION_MESSAGE,
+    PASSWORD_VALIDATION_MESSAGE,
+} from "@/features/auth/validation";
 
 /**
  * 사용자 목록 조회 API
@@ -63,6 +70,8 @@ export async function GET() {
  *
  * - 사원 ID, 로그인 ID, 비밀번호 입력
  * - 필수값 검증
+ * - 로그인 ID 정규화 및 유효성 검사
+ * - 비밀번호 유효성 검사
  * - 서비스 계층에서 비밀번호 해시 처리
  * - 로그인 인증 및 ADMIN 권한 필요
  */
@@ -104,34 +113,88 @@ export async function POST(request: Request) {
             );
         }
 
-        const body = await request.json();
+        /**
+         * 사용자 등록 요청 데이터 조회
+         */
+        const body = await request.json().catch(() => null);
 
-        const { employee_id, login_id, password } = body;
+        const employee_id = body?.employee_id;
+        const login_id = body?.login_id;
+        const password = body?.password;
 
-        // 필수값 검증
+        /**
+         * 필수값 및 데이터 타입 검증
+         */
         if (
             !Number.isInteger(employee_id) ||
             employee_id <= 0 ||
             typeof login_id !== "string" ||
-            !login_id.trim() ||
-            typeof password !== "string" ||
-            password.length < 8
+            typeof password !== "string"
         ) {
             return NextResponse.json(
                 {
                     success: false,
-                    message: "사원 ID, 로그인 ID, 8자 이상의 비밀번호를 확인해 주세요.",
+                    message: "사원 ID, 로그인 ID, 비밀번호를 확인해 주세요.",
                 },
                 { status: 400 }
             );
         }
 
+        /**
+         * 로그인 ID 정규화
+         *
+         * - 영문 대문자를 소문자로 변환
+         */
+        const normalizedLoginId = normalizeLoginId(login_id);
+
+        /**
+         * 로그인 ID 유효성 검사
+         *
+         * - 4~20자
+         * - 영문 소문자 및 숫자만 허용
+         */
+        if (!validateLoginId(normalizedLoginId)) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: LOGIN_ID_VALIDATION_MESSAGE,
+                },
+                { status: 400 }
+            );
+        }
+
+        /**
+         * 비밀번호 유효성 검사
+         *
+         * - 8~20자
+         * - 영문, 숫자, 특수문자 필수 포함
+         * - bcrypt 최대 입력 길이 제한
+         */
+        if (
+            !validatePassword(password) ||
+            Buffer.byteLength(password, "utf8") > 72
+        ) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: PASSWORD_VALIDATION_MESSAGE,
+                },
+                { status: 400 }
+            );
+        }
+
+        /**
+         * 사용자 계정 등록
+         */
         const createdUser = await createUser(
             employee_id,
-            login_id.trim(),
+            normalizedLoginId,
             password
         );
 
+        /**
+         * 사용자 등록 성공 응답
+         */
         return NextResponse.json(
             {
                 success: true,
@@ -140,15 +203,53 @@ export async function POST(request: Request) {
             },
             { status: 201 }
         );
-    } catch (error) {
-        console.error("사용자 등록 실패:", error);
 
-        return NextResponse.json(
-            {
-                success: false,
-                message: "사용자 등록 중 오류가 발생했습니다.",
-            },
-            { status: 500 }
-        );
+    } catch (error) {
+        /**
+         * Prisma UNIQUE 제약조건 위반 처리
+         *
+         * - 이미 등록된 사원 계정
+         * - 이미 사용 중인 로그인 ID
+         */
+        if (
+            typeof error === "object" &&
+            error !== null &&
+            "code" in error &&
+            error.code === "P2002"
+        ) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: "이미 등록된 계정 또는 사용 중인 아이디입니다.",
+                },
+                { status: 409 }
+            );
+        }
+
+        /**
+         * 사용자 등록 서비스 검증 오류 처리
+         */
+        if (error instanceof Error) {
+            switch (error.message) {
+                case LOGIN_ID_VALIDATION_MESSAGE:
+                case PASSWORD_VALIDATION_MESSAGE:
+                    return NextResponse.json(
+                        {
+                            success: false,
+                            message: error.message,
+                        },
+                        { status: 400 }
+                    );
+
+                case "사용할 수 없는 로그인 ID입니다.":
+                    return NextResponse.json(
+                        {
+                            success: false,
+                            message: error.message,
+                        },
+                        { status: 409 }
+                    );
+            }
+        }
     }
 }

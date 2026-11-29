@@ -8,7 +8,7 @@ import { hasRole } from "@/lib/api-permission";
  *
  * PUT /api/users/{id}
  *
- * - 로그인 ID 수정
+ * - 로그인 ID 변경 불가
  * - 계정 활성화 / 비활성화
  * - 비밀번호 및 권한은 별도 관리
  * - 로그인 인증 및 ADMIN 권한 필요
@@ -73,19 +73,35 @@ export async function PUT(
             );
         }
 
-        const body = await request.json();
-        const { login_id, is_active } = body;
+        const body = await request.json().catch(() => null);
 
-        // 입력값 검증
+        /**
+         * 로그인 ID 변경 요청 차단
+         *
+         * 최초 등록 이후 로그인 ID는 변경할 수 없음
+         */
         if (
-            typeof login_id !== "string" ||
-            !login_id.trim() ||
-            typeof is_active !== "boolean"
+            body !== null &&
+            typeof body === "object" &&
+            Object.hasOwn(body, "login_id")
         ) {
             return NextResponse.json(
                 {
                     success: false,
-                    message: "로그인 ID와 활성화 여부를 확인해 주세요.",
+                    message: "등록된 로그인 ID는 변경할 수 없습니다.",
+                },
+                { status: 400 }
+            );
+        }
+
+        const is_active = body?.is_active;
+
+        // 계정 활성화 여부 검증
+        if (typeof is_active !== "boolean") {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: "계정 활성화 여부를 확인해 주세요.",
                 },
                 { status: 400 }
             );
@@ -93,9 +109,6 @@ export async function PUT(
 
         /**
          * 관리자 자기 계정 비활성화 방지
-         *
-         * 자신의 로그인 ID 수정은 허용
-         * 자신의 계정 비활성화만 금지
          */
         if (
             userId === authenticatedUser.userId &&
@@ -111,13 +124,12 @@ export async function PUT(
         }
 
         /**
-         * 사용자 정보 수정
+         * 사용자 계정 활성화 여부 수정
          *
          * 서비스에서 마지막 활성 ADMIN 계정 보호
          */
         const user = await updateUser(
             userId,
-            login_id.trim(),
             is_active
         );
 
@@ -126,8 +138,31 @@ export async function PUT(
             message: "사용자 정보가 수정되었습니다.",
             data: user,
         });
+
     } catch (error) {
-        console.error("사용자 수정 실패:", error);
+        /**
+         * 존재하지 않는 사용자 처리
+         */
+        if (
+            (
+                error instanceof Error &&
+                error.message === "존재하지 않는 사용자입니다."
+            ) ||
+            (
+                typeof error === "object" &&
+                error !== null &&
+                "code" in error &&
+                error.code === "P2025"
+            )
+        ) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: "존재하지 않는 사용자입니다.",
+                },
+                { status: 404 }
+            );
+        }
 
         /**
          * 마지막 활성 ADMIN 계정 비활성화 방지
@@ -145,6 +180,8 @@ export async function PUT(
                 { status: 403 }
             );
         }
+
+        console.error("사용자 수정 실패:", error);
 
         return NextResponse.json(
             {

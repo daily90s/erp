@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type SubmitEvent  } from "react";
+import { useState, type SubmitEvent } from "react";
 import { useRouter } from "next/navigation";
 
 /**
@@ -16,8 +16,11 @@ export default function LoginForm() {
 
     /**
      * 로그인 처리
+     *
+     * - 기존 가입 사용자: ERP 메인 화면 이동
+     * - 미가입 사원: 최초 로그인 후 본인인증 화면 이동
      */
-    async function handleLogin(event: SubmitEvent <HTMLFormElement>) {
+    async function handleLogin(event: SubmitEvent<HTMLFormElement>) {
         event.preventDefault();
 
         if (isLoading) return;
@@ -47,8 +50,31 @@ export default function LoginForm() {
                 return;
             }
 
-            router.replace("/");
-            router.refresh();
+            // 로그인 API 응답 데이터 조회
+            const result = await response.json();
+
+            if (!result.success) {
+                setErrorMessage("로그인 처리 중 오류가 발생했습니다.");
+                return;
+            }
+
+            // 미가입 사원 최초 로그인 처리
+            if (result.loginType === "INITIAL_LOGIN") {
+                router.replace("/register");
+                router.refresh();
+                return;
+            }
+
+            // 기존 가입 사용자 로그인 처리
+            if (result.loginType === "NORMAL") {
+                router.replace("/");
+                router.refresh();
+                return;
+            }
+
+            // 유효하지 않은 로그인 유형
+            setErrorMessage("로그인 유형을 확인할 수 없습니다.");
+
         } catch {
             setErrorMessage("서버에 연결할 수 없습니다.");
         } finally {
