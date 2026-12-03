@@ -11,7 +11,7 @@ model code_groups {
   code_group_id Int       @id @default(autoincrement())
   group_code    String    @unique(map: "uk_code_groups_code") @db.VarChar(50)
   group_name    String    @db.VarChar(100)
-  is_active     Boolean   @default(true)
+  use_yn        String    @default("Y") @db.Char(1)
   remark        String?   @db.VarChar(500)
   create_user   Int?
   create_dt     DateTime  @default(now()) @db.DateTime(0)
@@ -26,7 +26,7 @@ model codes {
   code          String      @db.VarChar(50)
   code_name     String      @db.VarChar(100)
   sort_order    Int         @default(0)
-  is_active     Boolean     @default(true)
+  use_yn        String      @default("Y") @db.Char(1)
   remark        String?     @db.VarChar(500)
   create_user   Int?
   create_dt     DateTime    @default(now()) @db.DateTime(0)
@@ -74,14 +74,21 @@ model employees {
 }
 
 model roles {
-  role_id     Int          @id @default(autoincrement())
-  role_code   String       @unique(map: "uq_roles_code") @db.VarChar(50)
-  role_name   String       @db.VarChar(100)
-  create_user Int?
-  create_dt   DateTime     @default(now()) @db.DateTime(0)
-  update_user Int?
-  update_dt   DateTime?    @db.DateTime(0)
-  user_roles  user_roles[]
+  role_id                                                      Int                 @id @default(autoincrement())
+  role_code                                                    String              @unique(map: "uq_roles_code") @db.VarChar(50)
+  role_name                                                    String              @db.VarChar(100)
+  role_description                                             String?             @db.VarChar(500)
+  is_system                                                    Boolean             @default(false)
+  use_yn                                                       String              @default("Y") @db.Char(1)
+  create_user                                                  Int?
+  create_dt                                                    DateTime            @default(now()) @db.DateTime(0)
+  update_user                                                  Int?
+  update_dt                                                    DateTime?           @db.DateTime(0)
+  role_inheritances_role_inheritances_inherited_role_idToroles role_inheritances[] @relation("role_inheritances_inherited_role_idToroles")
+  role_inheritances_role_inheritances_role_idToroles           role_inheritances[] @relation("role_inheritances_role_idToroles")
+  role_menus                                                   role_menus[]
+  role_permissions                                             role_permissions[]
+  user_roles                                                   user_roles[]
 }
 
 model user_roles {
@@ -179,4 +186,85 @@ model identity_verifications {
 
   @@index([employee_id], map: "fk_identity_verifications_employee_idx")
   @@index([expire_dt], map: "idx_identity_verifications_expire")
+}
+
+model menus {
+  menu_id        Int           @id @default(autoincrement())
+  parent_menu_id Int?
+  menu_code      String        @unique(map: "uq_menus_code") @db.VarChar(50)
+  menu_name      String        @db.VarChar(100)
+  menu_path      String?       @db.VarChar(255)
+  menu_icon      String?       @db.VarChar(100)
+  sort_order     Int           @default(0)
+  use_yn         String        @default("Y") @db.Char(1)
+  create_user    Int?
+  create_dt      DateTime      @default(now()) @db.DateTime(0)
+  update_user    Int?
+  update_dt      DateTime?     @db.DateTime(0)
+  menus          menus?        @relation("menusTomenus", fields: [parent_menu_id], references: [menu_id], onDelete: Restrict, onUpdate: Restrict, map: "fk_menus_parent")
+  other_menus    menus[]       @relation("menusTomenus")
+  permissions    permissions[]
+  role_menus     role_menus[]
+
+  @@index([parent_menu_id], map: "idx_menus_parent")
+}
+
+model permissions {
+  permission_id          Int                @id @default(autoincrement())
+  menu_id                Int
+  permission_code        String             @unique(map: "uq_permissions_code") @db.VarChar(100)
+  permission_name        String             @db.VarChar(100)
+  permission_description String?            @db.VarChar(500)
+  sort_order             Int                @default(0)
+  use_yn                 String             @default("Y") @db.Char(1)
+  create_user            Int?
+  create_dt              DateTime           @default(now()) @db.DateTime(0)
+  update_user            Int?
+  update_dt              DateTime?          @db.DateTime(0)
+  menus                  menus              @relation(fields: [menu_id], references: [menu_id], onUpdate: Restrict, map: "fk_permissions_menu")
+  role_permissions       role_permissions[]
+
+  @@index([menu_id], map: "idx_permissions_menu")
+}
+
+model role_inheritances {
+  role_id                                          Int
+  inherited_role_id                                Int
+  create_user                                      Int?
+  create_dt                                        DateTime  @default(now()) @db.DateTime(0)
+  update_user                                      Int?
+  update_dt                                        DateTime? @db.DateTime(0)
+  roles_role_inheritances_inherited_role_idToroles roles     @relation("role_inheritances_inherited_role_idToroles", fields: [inherited_role_id], references: [role_id], onUpdate: Restrict, map: "fk_role_inheritances_inherited_role_id")
+  roles_role_inheritances_role_idToroles           roles     @relation("role_inheritances_role_idToroles", fields: [role_id], references: [role_id], onUpdate: Restrict, map: "fk_role_inheritances_role_id")
+
+  @@id([role_id, inherited_role_id])
+  @@index([inherited_role_id], map: "idx_role_inheritances_inherited_role_id")
+}
+
+model role_menus {
+  role_id     Int
+  menu_id     Int
+  create_user Int?
+  create_dt   DateTime  @default(now()) @db.DateTime(0)
+  update_user Int?
+  update_dt   DateTime? @db.DateTime(0)
+  menus       menus     @relation(fields: [menu_id], references: [menu_id], onUpdate: Restrict, map: "fk_role_menus_menu_id")
+  roles       roles     @relation(fields: [role_id], references: [role_id], onUpdate: Restrict, map: "fk_role_menus_role_id")
+
+  @@id([role_id, menu_id])
+  @@index([menu_id], map: "idx_role_menus_menu_id")
+}
+
+model role_permissions {
+  role_id       Int
+  permission_id Int
+  create_user   Int?
+  create_dt     DateTime    @default(now()) @db.DateTime(0)
+  update_user   Int?
+  update_dt     DateTime?   @db.DateTime(0)
+  permissions   permissions @relation(fields: [permission_id], references: [permission_id], onUpdate: Restrict, map: "fk_role_permissions_permission_id")
+  roles         roles       @relation(fields: [role_id], references: [role_id], onUpdate: Restrict, map: "fk_role_permissions_role_id")
+
+  @@id([role_id, permission_id])
+  @@index([permission_id], map: "idx_role_permissions_permission_id")
 }

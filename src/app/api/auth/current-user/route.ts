@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verifyAccessToken } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { getEffectivePermissions } from "@/features/permissions/service";
 
 /**
  * 현재 로그인 사용자 조회
@@ -57,15 +58,6 @@ export async function GET(request: NextRequest) {
                         employee_name: true,
                     },
                 },
-                user_roles: {
-                    select: {
-                        roles: {
-                            select: {
-                                role_code: true,
-                            },
-                        },
-                    },
-                },
             },
         });
 
@@ -79,19 +71,34 @@ export async function GET(request: NextRequest) {
             );
         }
 
-        // 사용자에게 부여된 권한 코드 목록 추출
-        const roleCodes = user.user_roles.map(
-            (userRole) => userRole.roles.role_code
-        );
+        // 사용자의 유효 권한 조회
+        // 직접 부여 및 상속 권한, 메뉴, 상세 기능 포함
+        const effectivePermissions =
+            await getEffectivePermissions(user.user_id);
 
         return NextResponse.json({
             success: true,
             data: {
+                // 사용자 기본 정보
                 userId: user.user_id,
                 loginId: user.login_id,
+
+                // 사용자와 연결된 사원 정보
                 employeeId: user.employee_id,
                 employeeName: user.employees.employee_name,
-                roles: roleCodes,
+
+                // 직접 부여 및 상속을 통해 획득한 유효 권한 코드 목록
+                roles: effectivePermissions.roles,
+
+                // 접근 가능한 메뉴 코드 목록
+                menus: effectivePermissions.menus,
+
+                // 실행 가능한 상세 기능 권한 코드 목록
+                permissions: effectivePermissions.permissions,
+
+                // 사이드바 구성용 메뉴 계층 정보
+                // 접근 가능한 메뉴 및 상위 메뉴의 계층 구조 반환
+                sidebarMenus: effectivePermissions.sidebarMenus,
             },
         });
     } catch (error) {

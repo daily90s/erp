@@ -65,8 +65,19 @@ export async function PUT(
         }
 
         const body = await request.json();
-        const roleCode = body.role_code?.trim();
-        const roleName = body.role_name?.trim();
+
+        /**
+         * 권한 등록 및 수정 입력값 정규화
+         */
+        const roleCode =
+            typeof body?.role_code === "string"
+                ? body.role_code.trim()
+                : "";
+
+        const roleName =
+            typeof body?.role_name === "string"
+                ? body.role_name.trim()
+                : "";
 
         if (!roleCode || !roleName) {
             return NextResponse.json(
@@ -85,6 +96,52 @@ export async function PUT(
             data: role,
         });
     } catch (error) {
+        /**
+         * Prisma 수정 대상 데이터 존재 여부 검사
+         */
+        if (
+            typeof error === "object" &&
+            error !== null &&
+            "code" in error &&
+            error.code === "P2025"
+        ) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: "존재하지 않는 권한입니다.",
+                },
+                { status: 404 }
+            );
+        }
+
+        /**
+         * 권한 수정 서비스 검증 오류 처리
+         */
+        if (error instanceof Error) {
+            switch (error.message) {
+                case "ROLE_NOT_FOUND":
+                    return NextResponse.json(
+                        {
+                            success: false,
+                            message: "존재하지 않는 권한입니다.",
+                        },
+                        { status: 404 }
+                    );
+
+                case "ROLE_CODE_IMMUTABLE":
+                    return NextResponse.json(
+                        {
+                            success: false,
+                            message: "등록된 권한 코드는 변경할 수 없습니다.",
+                        },
+                        { status: 400 }
+                    );
+            }
+        }
+
+        /**
+         * 기타 권한 수정 오류 처리
+         */
         console.error("권한 수정 실패:", error);
 
         return NextResponse.json(
@@ -165,8 +222,15 @@ export async function DELETE(
             message: "권한이 삭제되었습니다.",
         });
     } catch (error) {
-        if (error instanceof Error) {
-            if (error.message === "ROLE_NOT_FOUND") {
+        /**
+         * Prisma 데이터베이스 제약조건 오류 처리
+         */
+        if (
+            typeof error === "object" &&
+            error !== null &&
+            "code" in error
+        ) {
+            if (error.code === "P2025") {
                 return NextResponse.json(
                     {
                         success: false,
@@ -176,17 +240,63 @@ export async function DELETE(
                 );
             }
 
-            if (error.message === "ROLE_IN_USE") {
+            if (error.code === "P2003") {
                 return NextResponse.json(
                     {
                         success: false,
-                        message: "사용 중인 권한은 삭제할 수 없습니다.",
+                        message: "다른 데이터에서 사용 중인 권한은 삭제할 수 없습니다.",
                     },
                     { status: 409 }
                 );
             }
         }
 
+        /**
+         * 권한 삭제 서비스 검증 오류 처리
+         */
+        if (error instanceof Error) {
+            switch (error.message) {
+                case "ROLE_NOT_FOUND":
+                    return NextResponse.json(
+                        {
+                            success: false,
+                            message: "존재하지 않는 권한입니다.",
+                        },
+                        { status: 404 }
+                    );
+
+                case "SYSTEM_ROLE_PROTECTED":
+                    return NextResponse.json(
+                        {
+                            success: false,
+                            message: "시스템 권한은 삭제할 수 없습니다.",
+                        },
+                        { status: 403 }
+                    );
+
+                case "ROLE_IN_USE":
+                    return NextResponse.json(
+                        {
+                            success: false,
+                            message: "사용 중인 권한은 삭제할 수 없습니다.",
+                        },
+                        { status: 409 }
+                    );
+
+                case "ROLE_INHERITED":
+                    return NextResponse.json(
+                        {
+                            success: false,
+                            message: "다른 권한에서 상속 중인 권한은 삭제할 수 없습니다.",
+                        },
+                        { status: 409 }
+                    );
+            }
+        }
+
+        /**
+         * 기타 권한 삭제 오류 처리
+         */
         console.error("권한 삭제 실패:", error);
 
         return NextResponse.json(

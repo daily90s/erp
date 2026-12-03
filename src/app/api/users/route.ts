@@ -91,7 +91,7 @@ export async function POST(request: Request) {
                     success: false,
                     message: "로그인이 필요합니다.",
                 },
-                { status: 401 }
+                {status: 401}
             );
         }
 
@@ -109,7 +109,7 @@ export async function POST(request: Request) {
                     success: false,
                     message: "해당 작업에 대한 권한이 없습니다.",
                 },
-                { status: 403 }
+                {status: 403}
             );
         }
 
@@ -136,7 +136,7 @@ export async function POST(request: Request) {
                     success: false,
                     message: "사원 ID, 로그인 ID, 비밀번호를 확인해 주세요.",
                 },
-                { status: 400 }
+                {status: 400}
             );
         }
 
@@ -159,7 +159,7 @@ export async function POST(request: Request) {
                     success: false,
                     message: LOGIN_ID_VALIDATION_MESSAGE,
                 },
-                { status: 400 }
+                {status: 400}
             );
         }
 
@@ -179,7 +179,7 @@ export async function POST(request: Request) {
                     success: false,
                     message: PASSWORD_VALIDATION_MESSAGE,
                 },
-                { status: 400 }
+                {status: 400}
             );
         }
 
@@ -201,7 +201,7 @@ export async function POST(request: Request) {
                 message: "사용자가 등록되었습니다.",
                 data: createdUser,
             },
-            { status: 201 }
+            {status: 201}
         );
 
     } catch (error) {
@@ -222,7 +222,7 @@ export async function POST(request: Request) {
                     success: false,
                     message: "이미 등록된 계정 또는 사용 중인 아이디입니다.",
                 },
-                { status: 409 }
+                {status: 409}
             );
         }
 
@@ -238,7 +238,7 @@ export async function POST(request: Request) {
                             success: false,
                             message: error.message,
                         },
-                        { status: 400 }
+                        {status: 400}
                     );
 
                 case "사용할 수 없는 로그인 ID입니다.":
@@ -247,9 +247,36 @@ export async function POST(request: Request) {
                             success: false,
                             message: error.message,
                         },
-                        { status: 409 }
+                        {status: 409}
+                    );
+
+                /**
+                 * 기본 USER 권한 설정 오류
+                 */
+                case "기본 USER 권한을 사용할 수 없습니다.":
+                    console.error("기본 USER 권한 설정 오류:", error);
+
+                    return NextResponse.json(
+                        {
+                            success: false,
+                            message: "기본 권한 설정에 문제가 있습니다.",
+                        },
+                        {status: 500}
                     );
             }
         }
+
+        /**
+         * 기타 사용자 등록 오류 처리
+         */
+        console.error("사용자 등록 실패:", error);
+
+        return NextResponse.json(
+            {
+                success: false,
+                message: "사용자 등록 중 오류가 발생했습니다.",
+            },
+            {status: 500}
+        );
     }
 }
