@@ -10,8 +10,9 @@ import { hasRole } from "@/lib/api-permission";
  *
  * - 로그인 인증 필요
  * - ADMIN 권한 필요
+ * - 기본 USER 권한 해제 금지
  * - 자신의 ADMIN 권한 해제 금지
- * - 마지막 ADMIN 권한 해제 금지
+ * - 마지막 활성 ADMIN 권한 해제 금지
  */
 export async function DELETE(
     _request: Request,
@@ -92,26 +93,91 @@ export async function DELETE(
             message: "권한이 해제되었습니다.",
         });
     } catch (error) {
-        console.error("사용자 권한 해제 실패:", error);
-
         /**
-         * 관리자 권한 보호 정책 위반
+         * Prisma 삭제 대상 데이터 존재 여부 검사
          */
         if (
-            error instanceof Error &&
-            (
-                error.message === "자신의 관리자 권한은 해제할 수 없습니다." ||
-                error.message === "마지막 관리자 권한은 해제할 수 없습니다."
-            )
+            typeof error === "object" &&
+            error !== null &&
+            "code" in error &&
+            error.code === "P2025"
         ) {
             return NextResponse.json(
                 {
                     success: false,
-                    message: error.message,
+                    message: "부여되지 않은 권한입니다.",
                 },
-                { status: 403 }
+                { status: 404 }
             );
         }
+
+        /**
+         * 사용자 권한 해제 서비스 검증 오류 처리
+         */
+        if (error instanceof Error) {
+            switch (error.message) {
+                case "ROLE_NOT_FOUND":
+                    return NextResponse.json(
+                        {
+                            success: false,
+                            message: "존재하지 않는 권한입니다.",
+                        },
+                        { status: 404 }
+                    );
+
+                case "USER_ROLE_NOT_FOUND":
+                    return NextResponse.json(
+                        {
+                            success: false,
+                            message: "부여되지 않은 권한입니다.",
+                        },
+                        { status: 404 }
+                    );
+
+                case "DEFAULT_ROLE_PROTECTED":
+                    return NextResponse.json(
+                        {
+                            success: false,
+                            message: "기본 USER 권한은 해제할 수 없습니다.",
+                        },
+                        { status: 403 }
+                    );
+
+                case "CANNOT_REMOVE_OWN_ADMIN":
+                    return NextResponse.json(
+                        {
+                            success: false,
+                            message: "자신의 관리자 권한은 해제할 수 없습니다.",
+                        },
+                        { status: 403 }
+                    );
+
+                case "LAST_ADMIN_PROTECTED":
+                    return NextResponse.json(
+                        {
+                            success: false,
+                            message: "마지막 활성 관리자 권한은 해제할 수 없습니다.",
+                        },
+                        { status: 403 }
+                    );
+
+                case "ADMIN_ROLE_NOT_FOUND":
+                    console.error("ADMIN 시스템 권한 설정 오류:", error);
+
+                    return NextResponse.json(
+                        {
+                            success: false,
+                            message: "시스템 권한 설정에 문제가 있습니다.",
+                        },
+                        { status: 500 }
+                    );
+            }
+        }
+
+        /**
+         * 기타 사용자 권한 해제 오류 처리
+         */
+        console.error("사용자 권한 해제 실패:", error);
 
         return NextResponse.json(
             {

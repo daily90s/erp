@@ -17,6 +17,7 @@ import {
     LOGIN_ID_VALIDATION_MESSAGE,
     PASSWORD_VALIDATION_MESSAGE,
 } from "@/features/auth/validation";
+import { lockAdminRole } from "@/lib/db-lock";
 
 /**
  * 회원가입 사원 기본정보 입력 타입
@@ -73,6 +74,7 @@ export async function getUsers() {
  * - 사원 ID와 로그인 ID를 연결
  * - 해시 처리된 비밀번호 저장
  * - 기본 활성화 상태로 생성
+ * - 기본 USER 권한 자동 부여
  * - 회원가입 여부 변경은 호출하는 함수에서 처리
  *
  * @param tx Prisma 트랜잭션 객체
@@ -80,6 +82,7 @@ export async function getUsers() {
  * @param loginId 로그인 ID
  * @param passwordHash 비밀번호 해시
  * @param createUserId 등록자 사원 ID
+ * @returns 생성된 사용자 정보
  */
 async function createUserWithTransaction(
     tx: Prisma.TransactionClient,
@@ -89,9 +92,40 @@ async function createUserWithTransaction(
     createUserId?: number
 ) {
     /**
-     * 사용자 계정 생성 및 생성된 사용자 정보 반환
+     * 기본 USER 권한 조회
+     *
+     * - 시스템 권한 여부 확인
+     * - 권한 사용 여부 확인
      */
-    return tx.users.create({
+    const defaultRole = await tx.roles.findUnique({
+        where: {
+            role_code: "USER",
+        },
+        select: {
+            role_id: true,
+            is_system: true,
+            use_yn: true,
+        },
+    });
+
+    /**
+     * 기본 USER 권한 유효성 검사
+     *
+     * 기본 권한이 없거나 사용할 수 없는 경우
+     * 사용자 계정 생성 중단
+     */
+    if (
+        !defaultRole ||
+        !defaultRole.is_system ||
+        defaultRole.use_yn !== "Y"
+    ) {
+        throw new Error("기본 USER 권한을 사용할 수 없습니다.");
+    }
+
+    /**
+     * 사용자 계정 생성
+     */
+    const user = await tx.users.create({
         data: {
             employee_id: employeeId,
             login_id: loginId,
@@ -107,6 +141,25 @@ async function createUserWithTransaction(
             create_dt: true,
         },
     });
+
+    /**
+     * 기본 USER 권한 자동 부여
+     *
+     * - 생성된 사용자 ID와 USER 권한 ID 연결
+     * - 사용자 계정 생성과 동일한 트랜잭션 사용
+     */
+    await tx.user_roles.create({
+        data: {
+            user_id: user.user_id,
+            role_id: defaultRole.role_id,
+            create_user: createUserId ?? null,
+        },
+    });
+
+    /**
+     * 생성된 사용자 정보 반환
+     */
+    return user;
 }
 
 /**
@@ -623,18 +676,11 @@ export async function registerUser(
 /**
  * 사용자 계정 수정
  *
- * - 로그인 ID 변경
- * - 계정 활성화 여부 변경
- * - 비밀번호 및 권한은 별도 관리
- * - 마지막 활성 ADMIN 계정 비활성화 방지
- */
-/**
- * 사용자 계정 수정
- *
  * - 로그인 ID 변경 불가
  * - 계정 활성화 여부 변경
  * - 비밀번호 및 권한은 별도 관리
  * - 마지막 활성 ADMIN 계정 비활성화 방지
+ * - 관리자 권한 해제와 동일한 DB 잠금 사용
  *
  * @param userId 수정할 사용자 ID
  * @param isActive 계정 활성화 여부
@@ -644,63 +690,92 @@ export async function updateUser(
     isActive: boolean
 ) {
     return prisma.$transaction(async (tx) => {
+
         /**
-         * 계정 비활성화 요청 시 관리자 보호 검사
+         * ADMIN 시스템 권한 행 잠금
+         *
+         * - 관리자 권한 해제와 동일한 잠금 사용
+         * - 동시 요청에 의한 마지막 활성 관리자 상실 방지
          */
-        if (!isActive) {
-            const targetUser = await tx.users.findUnique({
-                where: {
-                    user_id: userId,
-                },
-                select: {
-                    is_active: true,
-                    user_roles: {
-                        select: {
-                            roles: {
-                                select: {
-                                    role_code: true,
-                                },
+        await lockAdminRole(tx);
+
+        /**
+         * 수정 대상 사용자 조회
+         */
+        const targetUser = await tx.users.findUnique({
+            where: {
+                user_id: userId,
+            },
+            select: {
+                is_active: true,
+                user_roles: {
+                    select: {
+                        roles: {
+                            select: {
+                                role_code: true,
+                                is_system: true,
+                                use_yn: true,
                             },
                         },
                     },
                 },
-            });
+            },
+        });
 
-            if (!targetUser) {
-                throw new Error(
-                    "존재하지 않는 사용자입니다."
-                );
-            }
+        /**
+         * 사용자 존재 여부 확인
+         */
+        if (!targetUser) {
+            throw new Error(
+                "존재하지 않는 사용자입니다."
+            );
+        }
 
-            const isTargetAdmin =
-                targetUser.user_roles.some(
-                    (userRole) =>
-                        userRole.roles.role_code === "ADMIN"
-                );
+        /**
+         * 활성 ADMIN 권한 보유 여부 확인
+         */
+        const isTargetAdmin =
+            targetUser.user_roles.some(
+                (userRole) =>
+                    userRole.roles.role_code === "ADMIN" &&
+                    userRole.roles.is_system &&
+                    userRole.roles.use_yn === "Y"
+            );
 
+        /**
+         * 활성 관리자 계정 비활성화 요청 검사
+         */
+        if (
+            !isActive &&
+            targetUser.is_active &&
+            isTargetAdmin
+        ) {
             /**
-             * 활성 ADMIN 계정을 비활성화하는 경우
+             * 현재 활성 관리자 계정 수 조회
              */
-            if (targetUser.is_active && isTargetAdmin) {
-                const activeAdminCount =
-                    await tx.users.count({
-                        where: {
-                            is_active: true,
-                            user_roles: {
-                                some: {
-                                    roles: {
-                                        role_code: "ADMIN",
-                                    },
+            const activeAdminCount =
+                await tx.users.count({
+                    where: {
+                        is_active: true,
+                        user_roles: {
+                            some: {
+                                roles: {
+                                    role_code: "ADMIN",
+                                    is_system: true,
+                                    use_yn: "Y",
                                 },
                             },
                         },
-                    });
+                    },
+                });
 
-                if (activeAdminCount <= 1) {
-                    throw new Error(
-                        "마지막 관리자 계정은 비활성화할 수 없습니다."
-                    );
-                }
+            /**
+             * 마지막 활성 관리자 계정 보호
+             */
+            if (activeAdminCount <= 1) {
+                throw new Error(
+                    "마지막 관리자 계정은 비활성화할 수 없습니다."
+                );
             }
         }
 

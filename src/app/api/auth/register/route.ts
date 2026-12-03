@@ -365,6 +365,19 @@ export async function POST(request: NextRequest) {
                         },
                         { status: 409 }
                     );
+                /**
+                 * 기본 USER 권한 설정 오류
+                 */
+                case "기본 USER 권한을 사용할 수 없습니다.":
+                    console.error("기본 USER 권한 설정 오류:", error);
+
+                    return NextResponse.json(
+                        {
+                            success: false,
+                            message: "기본 권한 설정에 문제가 있습니다.",
+                        },
+                        { status: 500 }
+                    );
             }
         }
 

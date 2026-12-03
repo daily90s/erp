@@ -11,6 +11,7 @@ import {
 } from "react";
 
 import { useRouter } from "next/navigation";
+import type { SidebarMenu } from "@/features/permissions/types";
 
 /**
  * 현재 로그인 사용자 정보
@@ -21,7 +22,18 @@ export interface CurrentUser {
     loginId: string;
     employeeId: number;
     employeeName: string;
+
+    // 사용자의 유효 권한 코드 목록
     roles: string[];
+
+    // 접근 가능한 메뉴 코드 목록
+    menus: string[];
+
+    // 실행 가능한 상세 기능 권한 코드 목록
+    permissions: string[];
+
+    // 사이드바 구성용 메뉴 계층 정보
+    sidebarMenus: SidebarMenu[];
 }
 
 /**
@@ -31,6 +43,9 @@ interface AuthContextType {
     user: CurrentUser | null;
     loading: boolean;
     hasRole: (roleCode: string) => boolean;
+    hasMenu: (menuCode: string) => boolean;
+    hasPermission: (permissionCode: string) => boolean;
+    hasPermissions: (permissionCodes: string[]) => boolean;
     refreshUser: () => Promise<void>;
 }
 
@@ -40,7 +55,7 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | null>(null);
 
 /**
- * 로그인 사용자 정보 및 역할을
+ * 로그인 사용자 정보 및 접근 권한을
  * 하위 컴포넌트에 공유하는 Provider
  */
 export function AuthProvider({
@@ -166,17 +181,65 @@ export function AuthProvider({
      * 로그인 사용자의 역할 보유 여부 확인
      *
      * @param roleCode - 확인할 역할 코드
+     * @returns 역할 보유 여부
      */
     function hasRole(roleCode: string): boolean {
         return user?.roles.includes(roleCode) ?? false;
     }
 
+    /**
+     * 로그인 사용자의 메뉴 접근 권한 확인
+     *
+     * @param menuCode - 확인할 메뉴 코드
+     * @returns 메뉴 접근 가능 여부
+     */
+    function hasMenu(menuCode: string): boolean {
+        return user?.menus.includes(menuCode) ?? false;
+    }
+
+    /**
+     * 로그인 사용자의 상세 기능 권한 확인
+     *
+     * @param permissionCode - 확인할 상세 기능 권한 코드
+     * @returns 상세 기능 실행 가능 여부
+     */
+    function hasPermission(permissionCode: string): boolean {
+        return user?.permissions.includes(permissionCode) ?? false;
+    }
+
+    /**
+     * 로그인 사용자의 복수 상세 기능 권한 확인
+     *
+     * - 요청한 모든 권한을 보유해야 허용
+     *
+     * @param permissionCodes - 확인할 상세 기능 권한 코드 목록
+     * @returns 모든 상세 기능 권한 보유 여부
+     */
+    function hasPermissions(permissionCodes: string[]): boolean {
+
+        // 사용자 정보 또는 검사 대상이 없는 경우 접근 거부
+        if (!user || permissionCodes.length === 0) {
+            return false;
+        }
+
+        return permissionCodes.every(
+            (permissionCode) =>
+                user.permissions.includes(permissionCode)
+        );
+    }
+
+    /**
+     * 하위 컴포넌트에 인증 정보 및 권한 검사 함수 제공
+     */
     return (
         <AuthContext.Provider
             value={{
                 user,
                 loading,
                 hasRole,
+                hasMenu,
+                hasPermission,
+                hasPermissions,
                 refreshUser,
             }}
         >

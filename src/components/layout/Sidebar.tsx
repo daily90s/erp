@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -10,153 +10,296 @@ import {
     UserRound,
     ShieldCheck,
     ChevronDown,
+    Folder,
     type LucideIcon,
 } from "lucide-react";
 
-/**
- * 사이드바 하위 메뉴 타입
- */
-type SidebarMenuItem = {
-    title: string;
-    href: string;
-    icon: LucideIcon;
-};
+import { useAuth } from "@/components/auth/AuthProvider";
+import type { SidebarMenu } from "@/features/permissions/types";
 
 /**
- * 사이드바 카테고리 타입
- */
-type SidebarCategory = {
-    id: string;
-    title: string;
-    icon: LucideIcon;
-    items: SidebarMenuItem[];
-};
-
-/**
- * 업무별 카테고리 및 하위 메뉴
+ * 사이드바 메뉴 아이콘 매핑
  *
- * 기존 페이지 경로는 변경하지 않습니다.
+ * DB에 저장된 menu_icon 값을
+ * lucide-react 아이콘 컴포넌트로 변환합니다.
  */
-const categories: SidebarCategory[] = [
-    {
-        id: "hr",
-        title: "인사 관리",
-        icon: Users,
-        items: [
-            {
-                title: "사원 관리",
-                href: "/employees",
-                icon: UserRound,
-            },
-        ],
-    },
-    {
-        id: "organization",
-        title: "조직 관리",
-        icon: Building2,
-        items: [
-            {
-                title: "부서 관리",
-                href: "/departments",
-                icon: Building2,
-            },
-        ],
-    },
-    {
-        id: "system",
-        title: "시스템 관리",
-        icon: ShieldCheck,
-        items: [
-            {
-                title: "사용자 관리",
-                href: "/users",
-                icon: UserRound,
-            },
-            {
-                title: "권한 관리",
-                href: "/roles",
-                icon: ShieldCheck,
-            },
-        ],
-    },
-];
+const MENU_ICONS: Record<string, LucideIcon> = {
+    House,
+    Building2,
+    Users,
+    UserRound,
+    ShieldCheck,
+};
+
+/**
+ * 메뉴 아이콘 반환
+ *
+ * 등록되지 않은 아이콘은 기본 Folder 아이콘을 사용합니다.
+ */
+function getMenuIcon(iconName: string | null): LucideIcon {
+    if (
+        iconName &&
+        Object.prototype.hasOwnProperty.call(MENU_ICONS, iconName)
+    ) {
+        return MENU_ICONS[iconName];
+    }
+
+    return Folder;
+}
 
 /**
  * 현재 URL과 메뉴 경로가 일치하는지 확인합니다.
  *
  * 하위 경로도 해당 메뉴에 포함합니다.
  */
-function isMenuActive(pathname: string, href: string) {
+function isMenuActive(
+    pathname: string,
+    href: string | null
+): boolean {
+    if (!href) {
+        return false;
+    }
+
     return href === "/"
         ? pathname === "/"
-        : pathname === href || pathname.startsWith(`${href}/`);
+        : pathname === href ||
+        pathname.startsWith(`${href}/`);
 }
 
 /**
- * 현재 페이지가 속한 카테고리를 반환합니다.
+ * 현재 페이지가 해당 메뉴 또는
+ * 하위 메뉴에 포함되어 있는지 확인합니다.
  */
-function findCurrentCategory(pathname: string): string | null {
-    const category = categories.find((category) =>
-        category.items.some((item) =>
-            isMenuActive(pathname, item.href)
+function containsActiveMenu(
+    menu: SidebarMenu,
+    pathname: string
+): boolean {
+    return (
+        isMenuActive(pathname, menu.menuPath) ||
+        menu.children.some((child) =>
+            containsActiveMenu(child, pathname)
         )
     );
+}
 
-    return category?.id ?? null;
+/**
+ * 메뉴별 CSS 클래스 반환
+ *
+ * 기존 사이드바 디자인을 유지합니다.
+ */
+function getMenuClassName(
+    pathname: string,
+    href: string | null
+): string {
+    const active = isMenuActive(pathname, href);
+
+    return `flex items-center gap-3 rounded-lg px-4 py-3 text-sm font-medium transition-colors ${
+        active
+            ? "bg-blue-600 text-white"
+            : "text-slate-300 hover:bg-slate-700 hover:text-white"
+    }`;
+}
+
+/**
+ * 사이드바 메뉴 목록 컴포넌트
+ *
+ * - DB에서 조회한 메뉴 목록 출력
+ * - 동일 계층에서 하나의 카테고리만 펼침
+ * - 현재 페이지가 포함된 카테고리 자동 펼침
+ * - 하위 메뉴 재귀 출력
+ */
+function SidebarMenuList({
+                             menus,
+                             pathname,
+                             visible = true,
+                         }: {
+    menus: SidebarMenu[];
+    pathname: string;
+    visible?: boolean;
+}) {
+    /**
+     * 사용자가 직접 변경한 카테고리 상태
+     *
+     * undefined: 현재 페이지 기준 자동 펼침
+     * null: 모든 카테고리 접힘
+     * number: 해당 메뉴 ID의 카테고리 펼침
+     */
+    const [selectedMenuId, setSelectedMenuId] =
+        useState<number | null | undefined>(undefined);
+
+    // 현재 페이지가 포함된 카테고리 조회
+    const activeCategoryId =
+        menus.find(
+            (menu) =>
+                menu.children.length > 0 &&
+                containsActiveMenu(menu, pathname)
+        )?.menuId ?? null;
+
+    // 현재 펼쳐진 카테고리 결정
+    const openCategoryId =
+        selectedMenuId === undefined
+            ? activeCategoryId
+            : selectedMenuId;
+
+    /**
+     * 카테고리 펼침 / 접힘
+     */
+    function toggleCategory(menuId: number) {
+        setSelectedMenuId(
+            openCategoryId === menuId
+                ? null
+                : menuId
+        );
+    }
+
+    return (
+        <>
+            {menus.map((menu) => {
+                const MenuIcon = getMenuIcon(menu.menuIcon);
+                const hasChildren = menu.children.length > 0;
+                const isOpen = openCategoryId === menu.menuId;
+
+                /**
+                 * 하위 메뉴가 없는 일반 화면 메뉴
+                 */
+                if (!hasChildren) {
+                    if (!menu.menuPath) {
+                        return null;
+                    }
+
+                    return (
+                        <Link
+                            key={menu.menuId}
+                            href={menu.menuPath}
+                            className={getMenuClassName(
+                                pathname,
+                                menu.menuPath
+                            )}
+                            tabIndex={visible ? 0 : -1}
+                            aria-hidden={!visible}
+                        >
+                            <MenuIcon size={18} />
+                            <span>{menu.menuName}</span>
+                        </Link>
+                    );
+                }
+
+                /**
+                 * 하위 메뉴가 존재하는 카테고리
+                 */
+                return (
+                    <div key={menu.menuId}>
+
+                        {/* 카테고리 버튼 */}
+                        <div className="flex items-center">
+
+                            {menu.menuPath ? (
+                                <>
+                                    {/* 자체 화면 경로가 있는 상위 메뉴 */}
+                                    <Link
+                                        href={menu.menuPath}
+                                        className={`${getMenuClassName(
+                                            pathname,
+                                            menu.menuPath
+                                        )} flex-1`}
+                                        tabIndex={visible ? 0 : -1}
+                                    >
+                                        <MenuIcon size={18} />
+                                        <span>{menu.menuName}</span>
+                                    </Link>
+
+                                    {/* 하위 메뉴 펼침 버튼 */}
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            toggleCategory(menu.menuId)
+                                        }
+                                        aria-label={`${menu.menuName} 하위 메뉴`}
+                                        aria-expanded={isOpen}
+                                        aria-controls={`sidebar-${menu.menuId}`}
+                                        tabIndex={visible ? 0 : -1}
+                                        className="rounded-lg p-3 text-slate-300 transition-colors hover:bg-slate-700 hover:text-white"
+                                    >
+                                        <ChevronDown
+                                            size={16}
+                                            className={`transition-transform duration-300 ${
+                                                isOpen ? "rotate-180" : ""
+                                            }`}
+                                        />
+                                    </button>
+                                </>
+                            ) : (
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        toggleCategory(menu.menuId)
+                                    }
+                                    aria-expanded={isOpen}
+                                    aria-controls={`sidebar-${menu.menuId}`}
+                                    tabIndex={visible ? 0 : -1}
+                                    className="flex w-full items-center gap-3 rounded-lg px-4 py-3 text-left text-sm font-medium text-slate-300 transition-colors hover:bg-slate-700 hover:text-white"
+                                >
+                                    <MenuIcon size={18} />
+
+                                    <span className="flex-1">
+                                        {menu.menuName}
+                                    </span>
+
+                                    <ChevronDown
+                                        size={16}
+                                        className={`transition-transform duration-300 ${
+                                            isOpen ? "rotate-180" : ""
+                                        }`}
+                                    />
+                                </button>
+                            )}
+
+                        </div>
+
+                        {/* 하위 메뉴 슬라이드 영역 */}
+                        <div
+                            id={`sidebar-${menu.menuId}`}
+                            aria-hidden={!visible || !isOpen}
+                            className={`grid transition-[grid-template-rows] duration-300 ease-in-out ${
+                                isOpen
+                                    ? "grid-rows-[1fr]"
+                                    : "grid-rows-[0fr]"
+                            }`}
+                        >
+                            <div className="min-h-0 overflow-hidden">
+
+                                <div className="flex flex-col gap-1 pb-2 pl-4">
+
+                                    {/* 하위 메뉴 재귀 출력 */}
+                                    <SidebarMenuList
+                                        menus={menu.children}
+                                        pathname={pathname}
+                                        visible={visible && isOpen}
+                                    />
+
+                                </div>
+
+                            </div>
+                        </div>
+
+                    </div>
+                );
+            })}
+        </>
+    );
 }
 
 /**
  * ERP 공통 사이드바
  *
- * - 기존 디자인 및 lucide-react 아이콘 유지
- * - 인사 / 조직 / 시스템 관리 카테고리 구분
- * - 카테고리 클릭 시 하위 메뉴 슬라이드
- * - 현재 페이지의 카테고리 자동 펼침
- * - 현재 선택된 메뉴 강조
+ * - AuthProvider의 사용자별 메뉴 계층 정보 사용
+ * - 접근 가능한 메뉴만 출력
+ * - DB 메뉴명, 아이콘, 계층 및 정렬 순서 반영
+ * - 기존 아코디언 및 메뉴 강조 디자인 유지
  */
 export default function Sidebar() {
     const pathname = usePathname();
-
-    /**
-     * 현재 펼쳐진 카테고리
-     *
-     * 최초 렌더링 시 현재 페이지의
-     * 카테고리를 기본으로 펼칩니다.
-     */
-    const [openCategory, setOpenCategory] = useState<string | null>(
-        () => findCurrentCategory(pathname)
-    );
-
-    /**
-     * 페이지 이동 시 해당 카테고리를 펼칩니다.
-     */
-    useEffect(() => {
-        setOpenCategory(findCurrentCategory(pathname));
-    }, [pathname]);
-
-    /**
-     * 카테고리 펼침 / 접힘
-     *
-     * 한 번에 하나의 카테고리만 펼칩니다.
-     */
-    const toggleCategory = (categoryId: string) => {
-        setOpenCategory((current) =>
-            current === categoryId ? null : categoryId
-        );
-    };
-
-    /**
-     * 메뉴별 CSS 클래스 반환
-     */
-    const getMenuClassName = (href: string) => {
-        const active = isMenuActive(pathname, href);
-
-        return `flex items-center gap-3 rounded-lg px-4 py-3 text-sm font-medium transition-colors ${
-            active
-                ? "bg-blue-600 text-white"
-                : "text-slate-300 hover:bg-slate-700 hover:text-white"
-        }`;
-    };
+    const { user, loading } = useAuth();
 
     return (
         <aside className="min-h-screen w-[230px] shrink-0 bg-slate-800 text-white">
@@ -168,86 +311,19 @@ export default function Sidebar() {
                 </h1>
             </div>
 
-            {/* 업무 메뉴 */}
+            {/* 사용자별 접근 가능 메뉴 */}
             <nav className="flex flex-col gap-1 p-3">
 
-                {/* 홈 */}
-                <Link href="/" className={getMenuClassName("/")}>
-                    <House size={18} />
-                    <span>대시보드</span>
-                </Link>
-
-                {/* 업무 카테고리 */}
-                {categories.map((category) => {
-                    const isOpen = openCategory === category.id;
-
-                    const CategoryIcon = category.icon;
-
-                    return (
-                        <div key={category.id}>
-
-                            {/* 카테고리 버튼 */}
-                            <button
-                                type="button"
-                                onClick={() => toggleCategory(category.id)}
-                                aria-expanded={isOpen}
-                                aria-controls={`sidebar-${category.id}`}
-                                className="flex w-full items-center gap-3 rounded-lg px-4 py-3 text-left text-sm font-medium text-slate-300 transition-colors hover:bg-slate-700 hover:text-white"
-                            >
-                                <CategoryIcon size={18} />
-
-                                <span className="flex-1">
-                  {category.title}
-                </span>
-
-                                <ChevronDown
-                                    size={16}
-                                    className={`transition-transform duration-300 ${
-                                        isOpen ? "rotate-180" : ""
-                                    }`}
-                                />
-                            </button>
-
-                            {/* 하위 메뉴 슬라이드 영역 */}
-                            <div
-                                id={`sidebar-${category.id}`}
-                                className={`grid transition-[grid-template-rows] duration-300 ease-in-out ${
-                                    isOpen
-                                        ? "grid-rows-[1fr]"
-                                        : "grid-rows-[0fr]"
-                                }`}
-                            >
-                                <div className="min-h-0 overflow-hidden">
-
-                                    <div className="flex flex-col gap-1 pb-2 pl-4">
-
-                                        {category.items.map((item) => {
-                                            const ItemIcon = item.icon;
-
-                                            return (
-                                                <Link
-                                                    key={item.href}
-                                                    href={item.href}
-                                                    className={getMenuClassName(item.href)}
-                                                    tabIndex={isOpen ? 0 : -1}
-                                                    aria-hidden={!isOpen}
-                                                >
-                                                    <ItemIcon size={18} />
-                                                    <span>{item.title}</span>
-                                                </Link>
-                                            );
-                                        })}
-
-                                    </div>
-
-                                </div>
-                            </div>
-
-                        </div>
-                    );
-                })}
+                {!loading && user && (
+                    <SidebarMenuList
+                        key={pathname}
+                        menus={user.sidebarMenus}
+                        pathname={pathname}
+                    />
+                )}
 
             </nav>
+
         </aside>
     );
 }

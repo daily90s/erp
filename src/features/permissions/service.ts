@@ -1,0 +1,394 @@
+import { prisma } from "@/lib/prisma";
+import type { SidebarMenu } from "@/features/permissions/types";
+
+/**
+ * 사용자의 유효 권한 목록 조회
+ *
+ * - 직접 부여된 권한 조회
+ * - 상속받은 권한 조회
+ * - 사용 중인 권한만 포함
+ * - 중복 권한 제거
+ * - 순환 참조로 인한 무한 탐색 방지
+ *
+ * @param userId - 사용자 ID
+ * @returns 사용자의 유효 권한 목록
+ */
+export async function getEffectiveRoles(userId: number) {
+
+    // 사용자에게 직접 부여된 권한 조회
+    const userRoles = await prisma.user_roles.findMany({
+        where: {
+            user_id: userId,
+        },
+        select: {
+            role_id: true,
+        },
+    });
+
+    // 사용 중인 전체 권한 조회
+    const roles = await prisma.roles.findMany({
+        where: {
+            use_yn: "Y",
+        },
+        select: {
+            role_id: true,
+            role_code: true,
+            is_system: true,
+        },
+    });
+
+    // 전체 권한 상속 관계 조회
+    const inheritances = await prisma.role_inheritances.findMany({
+        select: {
+            role_id: true,
+            inherited_role_id: true,
+        },
+    });
+
+    // 권한 ID 기준 조회 Map 구성
+    const roleMap = new Map(
+        roles.map((role) => [role.role_id, role])
+    );
+
+    // 권한별 상속 관계 Map 구성
+    const inheritanceMap = new Map<number, number[]>();
+
+    for (const inheritance of inheritances) {
+        const inheritedIds =
+            inheritanceMap.get(inheritance.role_id) ?? [];
+
+        inheritedIds.push(inheritance.inherited_role_id);
+
+        inheritanceMap.set(
+            inheritance.role_id,
+            inheritedIds
+        );
+    }
+
+    // 유효 권한 ID 저장 및 중복 탐색 방지
+    const effectiveRoleIds = new Set<number>();
+
+    /**
+     * 권한 및 상속 관계 재귀 탐색
+     *
+     * @param roleId - 탐색할 권한 ID
+     */
+    function collectRole(roleId: number): void {
+
+        // 비활성 권한 및 이미 탐색한 권한 제외
+        if (
+            !roleMap.has(roleId) ||
+            effectiveRoleIds.has(roleId)
+        ) {
+            return;
+        }
+
+        // 유효 권한 추가
+        effectiveRoleIds.add(roleId);
+
+        // 현재 권한이 상속받는 권한 목록 조회
+        const inheritedIds =
+            inheritanceMap.get(roleId) ?? [];
+
+        // 상속 권한 재귀 탐색
+        for (const inheritedId of inheritedIds) {
+            collectRole(inheritedId);
+        }
+    }
+
+    // 직접 부여된 권한부터 상속 관계 탐색
+    for (const userRole of userRoles) {
+        collectRole(userRole.role_id);
+    }
+
+    // 최종 유효 권한 목록 반환
+    return roles.filter((role) =>
+        effectiveRoleIds.has(role.role_id)
+    );
+}
+
+/**
+ * 사용자의 최종 접근 권한 정보
+ */
+export interface EffectivePermissions {
+    roles: string[];
+    menus: string[];
+    permissions: string[];
+
+    // 사이드바 화면 구성용 메뉴 계층
+    sidebarMenus: SidebarMenu[];
+}
+
+/**
+ * 사용자의 유효 메뉴 및 상세 기능 권한 조회
+ *
+ * - 직접 부여 및 상속 권한 합산
+ * - ADMIN은 사용 중인 전체 메뉴 및 기능 허용
+ * - 비활성 메뉴 및 하위 메뉴 제외
+ * - 접근 가능한 메뉴의 상세 기능만 허용
+ *
+ * @param userId - 사용자 ID
+ * @returns 사용자의 최종 접근 권한 정보
+ */
+export async function getEffectivePermissions(
+    userId: number
+): Promise<EffectivePermissions> {
+
+    // 사용자의 유효 권한 조회
+    const roles = await getEffectiveRoles(userId);
+
+    const roleIds = roles.map((role) => role.role_id);
+    const roleCodes = roles.map((role) => role.role_code);
+
+    // 시스템 관리자 권한 확인
+    const isAdmin = roles.some(
+        (role) =>
+            role.role_code === "ADMIN" &&
+            role.is_system
+    );
+
+    // 유효 권한이 없는 경우 접근 불가
+    if (roleIds.length === 0) {
+        return {
+            roles: [],
+            menus: [],
+            permissions: [],
+            sidebarMenus: [],
+        };
+    }
+
+    // 전체 메뉴 조회
+    const menus = await prisma.menus.findMany({
+        select: {
+            menu_id: true,
+            parent_menu_id: true,
+            menu_code: true,
+            menu_name: true,
+            menu_path: true,
+            menu_icon: true,
+            sort_order: true,
+            use_yn: true,
+        },
+        orderBy: [
+            { sort_order: "asc" },
+            { menu_id: "asc" },
+        ],
+    });
+
+    // 메뉴 ID 기준 조회 Map 구성
+    const menuMap = new Map(
+        menus.map((menu) => [menu.menu_id, menu])
+    );
+
+    /**
+     * 메뉴 및 상위 메뉴 사용 여부 확인
+     *
+     * - 상위 메뉴가 비활성 상태이면 접근 불가
+     * - 순환 참조 및 잘못된 메뉴 관계 차단
+     */
+    function isMenuAvailable(menuId: number): boolean {
+
+        const visited = new Set<number>();
+
+        let currentId: number | null = menuId;
+
+        while (currentId !== null) {
+
+            // 순환 참조 방지
+            if (visited.has(currentId)) {
+                return false;
+            }
+
+            visited.add(currentId);
+
+            const menu = menuMap.get(currentId);
+
+            // 존재하지 않거나 비활성화된 메뉴 제외
+            if (!menu || menu.use_yn !== "Y") {
+                return false;
+            }
+
+            currentId = menu.parent_menu_id;
+        }
+
+        return true;
+    }
+
+    // 접근 가능한 메뉴 ID 목록
+    const accessibleMenuIds = new Set<number>();
+
+    if (isAdmin) {
+
+        // ADMIN은 사용 가능한 전체 화면 메뉴 허용
+        for (const menu of menus) {
+            if (
+                menu.menu_path &&
+                isMenuAvailable(menu.menu_id)
+            ) {
+                accessibleMenuIds.add(menu.menu_id);
+            }
+        }
+
+    } else {
+
+        // 사용자 권한에 연결된 메뉴 조회
+        const roleMenus = await prisma.role_menus.findMany({
+            where: {
+                role_id: {
+                    in: roleIds,
+                },
+            },
+            select: {
+                menu_id: true,
+            },
+        });
+
+        // 사용 가능한 화면 메뉴만 포함
+        for (const roleMenu of roleMenus) {
+
+            const menu = menuMap.get(roleMenu.menu_id);
+
+            if (
+                menu?.menu_path &&
+                isMenuAvailable(roleMenu.menu_id)
+            ) {
+                accessibleMenuIds.add(roleMenu.menu_id);
+            }
+        }
+    }
+
+    // 접근 가능한 메뉴 코드 목록
+    const menuCodes = menus
+        .filter((menu) =>
+            accessibleMenuIds.has(menu.menu_id)
+        )
+        .map((menu) => menu.menu_code);
+
+    /**
+     * 사이드바에 표시할 메뉴 ID 목록
+     *
+     * 접근 가능한 화면 메뉴와 해당 메뉴의
+     * 모든 상위 메뉴를 포함합니다.
+     */
+    const sidebarMenuIds = new Set<number>();
+
+    for (const menuId of accessibleMenuIds) {
+
+        let currentId: number | null = menuId;
+
+        // 현재 메뉴부터 최상위 메뉴까지 탐색
+        while (currentId !== null) {
+
+            // 이미 처리한 메뉴는 중복 탐색하지 않음
+            if (sidebarMenuIds.has(currentId)) {
+                break;
+            }
+
+            const menu = menuMap.get(currentId);
+
+            // 존재하지 않는 메뉴 제외
+            if (!menu) {
+                break;
+            }
+
+            sidebarMenuIds.add(currentId);
+
+            currentId = menu.parent_menu_id;
+        }
+    }
+
+    /**
+     * 사이드바 메뉴 객체 Map 구성
+     */
+    const sidebarMenuMap = new Map<number, SidebarMenu>();
+
+    for (const menu of menus) {
+
+        // 접근 가능한 메뉴 및 상위 메뉴만 포함
+        if (!sidebarMenuIds.has(menu.menu_id)) {
+            continue;
+        }
+
+        sidebarMenuMap.set(menu.menu_id, {
+            menuId: menu.menu_id,
+            menuCode: menu.menu_code,
+            menuName: menu.menu_name,
+
+            // 직접 접근 권한이 있는 메뉴만 이동 경로 제공
+            menuPath: accessibleMenuIds.has(menu.menu_id)
+                ? menu.menu_path
+                : null,
+
+            menuIcon: menu.menu_icon,
+            sortOrder: menu.sort_order,
+            children: [],
+        });
+    }
+
+    /**
+     * 상위 및 하위 메뉴 계층 구성
+     */
+    const sidebarMenus: SidebarMenu[] = [];
+
+    for (const menu of menus) {
+
+        const sidebarMenu = sidebarMenuMap.get(menu.menu_id);
+
+        if (!sidebarMenu) {
+            continue;
+        }
+
+        // 최상위 메뉴
+        if (menu.parent_menu_id === null) {
+
+            sidebarMenus.push(sidebarMenu);
+
+        } else {
+
+            // 상위 메뉴의 하위 메뉴 목록에 추가
+            const parentMenu = sidebarMenuMap.get(
+                menu.parent_menu_id
+            );
+
+            if (parentMenu) {
+                parentMenu.children.push(sidebarMenu);
+            }
+        }
+    }
+
+    // 사용 가능한 상세 기능 권한 조회
+    const permissions = await prisma.permissions.findMany({
+        where: {
+            use_yn: "Y",
+            menu_id: {
+                in: [...accessibleMenuIds],
+            },
+
+            // 일반 권한은 부여된 상세 기능만 조회
+            ...(isAdmin
+                ? {}
+                : {
+                    role_permissions: {
+                        some: {
+                            role_id: {
+                                in: roleIds,
+                            },
+                        },
+                    },
+                }),
+        },
+        select: {
+            permission_code: true,
+        },
+    });
+
+    // 최종 접근 권한 반환
+    return {
+        roles: roleCodes,
+        menus: menuCodes,
+        permissions: permissions.map(
+            (permission) => permission.permission_code
+        ),
+        sidebarMenus,
+    };
+}

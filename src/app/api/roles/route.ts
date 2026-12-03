@@ -122,6 +122,54 @@ export async function POST(request: Request) {
             { status: 201 }
         );
     } catch (error) {
+        /**
+         * 권한 코드 중복 검사
+         */
+        if (
+            typeof error === "object" &&
+            error !== null &&
+            "code" in error &&
+            error.code === "P2002"
+        ) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: "이미 사용 중인 권한 코드입니다.",
+                },
+                { status: 409 }
+            );
+        }
+
+        /**
+         * 권한 등록 서비스 검증 오류 처리
+         */
+        if (error instanceof Error) {
+            switch (error.message) {
+                case "SYSTEM_ROLE_CODE":
+                    return NextResponse.json(
+                        {
+                            success: false,
+                            message: "시스템 권한 코드는 사용할 수 없습니다.",
+                        },
+                        { status: 400 }
+                    );
+
+                case "DEFAULT_ROLE_NOT_AVAILABLE":
+                    console.error("기본 USER 권한 설정 오류:", error);
+
+                    return NextResponse.json(
+                        {
+                            success: false,
+                            message: "기본 권한 설정에 문제가 있습니다.",
+                        },
+                        { status: 500 }
+                    );
+            }
+        }
+
+        /**
+         * 기타 권한 등록 오류 처리
+         */
         console.error("권한 등록 실패:", error);
 
         return NextResponse.json(
