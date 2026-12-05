@@ -6,6 +6,9 @@ import type { Employee } from "../types";
 interface EmployeeTableProps {
     employees: Employee[];
     loading: boolean;
+    canReadPersonal: boolean;
+    canUpdate: boolean;
+    canDelete: boolean;
     onEdit: (employee: Employee) => void;
     onDelete: (employee: Employee) => void;
 }
@@ -13,15 +16,35 @@ interface EmployeeTableProps {
 /**
  * 사원 목록 테이블
  *
- * 사번, 사원명, 생년월일, 부서명, 이메일, 연락처,
- * 입사일, 재직 상태를 표시합니다.
+ * 기본 사원 정보를 표시하고,
+ * 개인정보 조회 권한에 따라 개인정보 컬럼을 표시합니다.
+ *
+ * 수정 및 삭제 권한에 따라 관리 버튼을 제어합니다.
  */
 export default function EmployeeTable({
                                           employees,
                                           loading,
+                                          canReadPersonal,
+                                          canUpdate,
+                                          canDelete,
                                           onEdit,
                                           onDelete,
                                       }: EmployeeTableProps) {
+
+    // 수정 또는 삭제 권한 보유 시 관리 컬럼 표시
+    const canManage = canUpdate || canDelete;
+
+    /**
+     * 권한에 따른 테이블 전체 컬럼 수 계산
+     *
+     * 기본 정보: 5개
+     * 개인정보: 3개
+     * 관리: 1개
+     */
+    const columnCount =
+        5 +
+        (canReadPersonal ? 3 : 0) +
+        (canManage ? 1 : 0);
 
     return (
         <div className="table-container">
@@ -33,13 +56,29 @@ export default function EmployeeTable({
                 <tr>
                     <th>사번</th>
                     <th>사원명</th>
-                    <th>생년월일</th>
+
+                    {/* 개인정보 조회 권한 */}
+                    {canReadPersonal && (
+                        <th>생년월일</th>
+                    )}
+
                     <th>부서명</th>
-                    <th>이메일</th>
-                    <th>연락처</th>
+
+                    {/* 개인정보 조회 권한 */}
+                    {canReadPersonal && (
+                        <>
+                            <th>이메일</th>
+                            <th>연락처</th>
+                        </>
+                    )}
+
                     <th>입사일</th>
                     <th>재직 상태</th>
-                    <th className="text-center">관리</th>
+
+                    {/* 수정 또는 삭제 권한 */}
+                    {canManage && (
+                        <th className="text-center">관리</th>
+                    )}
                 </tr>
                 </thead>
 
@@ -47,67 +86,97 @@ export default function EmployeeTable({
                 <tbody>
                 {loading ? (
                     <tr>
-                        <td colSpan={9} className="table-empty">
+                        <td
+                            colSpan={columnCount}
+                            className="table-empty"
+                        >
                             조회 중입니다.
                         </td>
                     </tr>
                 ) : employees.length === 0 ? (
                     <tr>
-                        <td colSpan={9} className="table-empty">
+                        <td
+                            colSpan={columnCount}
+                            className="table-empty"
+                        >
                             조회된 사원이 없습니다.
                         </td>
                     </tr>
                 ) : (
                     employees.map((employee) => (
                         <tr key={employee.employee_id}>
+
+                            {/* 사번 */}
                             <td>{employee.employee_number}</td>
 
+                            {/* 사원명 */}
                             <td>{employee.employee_name}</td>
 
                             {/* 생년월일 */}
-                            <td>
-                                {employee.birth_date
-                                    ? new Date(`${employee.birth_date.slice(0, 10)}T00:00:00`).toLocaleDateString("ko-KR")
-                                    : "-"}
-                            </td>
+                            {canReadPersonal && (
+                                <td>
+                                    {employee.birth_date
+                                        ? new Date(
+                                            `${employee.birth_date.slice(0, 10)}T00:00:00`
+                                        ).toLocaleDateString("ko-KR")
+                                        : "-"}
+                                </td>
+                            )}
 
+                            {/* 소속 부서 */}
                             <td>
                                 {employee.departments?.department_name ?? "-"}
                             </td>
 
-                            <td>{employee.email ?? "-"}</td>
+                            {/* 이메일 및 연락처 */}
+                            {canReadPersonal && (
+                                <>
+                                    <td>{employee.email ?? "-"}</td>
 
-                            <td>{employee.mobile_phone ?? "-"}</td>
+                                    <td>{employee.mobile_phone ?? "-"}</td>
+                                </>
+                            )}
 
+                            {/* 입사일 */}
                             <td>
-                                {new Date(employee.hire_date).toLocaleDateString("ko-KR")}
+                                {new Date(
+                                    employee.hire_date
+                                ).toLocaleDateString("ko-KR")}
                             </td>
 
+                            {/* 재직 상태 */}
                             <td>{employee.employment_status}</td>
 
-                            <td className="text-center">
-                                <div className="table-actions">
+                            {/* 관리 버튼 */}
+                            {canManage && (
+                                <td className="text-center">
+                                    <div className="table-actions">
 
-                                    {/* 수정 버튼 */}
-                                    <button
-                                        type="button"
-                                        onClick={() => onEdit(employee)}
-                                        className="btn-edit"
-                                    >
-                                        수정
-                                    </button>
+                                        {/* 수정 권한 보유 시 표시 */}
+                                        {canUpdate && (
+                                            <button
+                                                type="button"
+                                                onClick={() => onEdit(employee)}
+                                                className="btn-edit"
+                                            >
+                                                수정
+                                            </button>
+                                        )}
 
-                                    {/* 삭제 버튼 */}
-                                    <button
-                                        type="button"
-                                        onClick={() => onDelete(employee)}
-                                        className="btn-danger"
-                                    >
-                                        삭제
-                                    </button>
+                                        {/* 삭제 권한 보유 시 표시 */}
+                                        {canDelete && (
+                                            <button
+                                                type="button"
+                                                onClick={() => onDelete(employee)}
+                                                className="btn-danger"
+                                            >
+                                                삭제
+                                            </button>
+                                        )}
 
-                                </div>
-                            </td>
+                                    </div>
+                                </td>
+                            )}
                         </tr>
                     ))
                 )}

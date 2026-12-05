@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 import type { User } from "../types";
-import type { Employee } from "@/features/employees/types";
-import { getEmployeesApi } from "@/features/employees/api";
+import type { EmployeeReference } from "@/features/employees/types";
+import { getUnregisteredEmployeeReferencesApi } from "@/features/employees/api";
 import {
     sanitizeLoginId,
     validateLoginId,
@@ -21,7 +21,9 @@ import {
  */
 interface UserFormProps {
     user: User | null;
-    users: User[];
+    canCreate: boolean;
+    canUpdate: boolean;
+    currentUserId: number | null;
     onClose: () => void;
     onCreate: (
         employeeId: number,
@@ -41,27 +43,52 @@ interface UserFormProps {
  * - 로그인 ID 및 비밀번호 공통 유효성 검사
  * - 등록된 로그인 ID 변경 불가
  * - 계정 활성화 여부 관리
+ * - 상세 기능 권한에 따른 등록 및 수정 제어
+ * - 자신의 계정 비활성화 방지
  */
 export default function UserForm({
                                      user,
-                                     users,
+                                     canCreate,
+                                     canUpdate,
+                                     currentUserId,
                                      onClose,
                                      onCreate,
                                      onUpdate,
                                  }: UserFormProps) {
 
+    // 사용자 등록 모드 여부
+    const isCreate = !user;
+
+    // 현재 작업에 대한 저장 권한
+    const canSave = isCreate ? canCreate : canUpdate;
+
+    // 자신의 계정 수정 여부
+    const isSelf =
+        user !== null &&
+        user.user_id === currentUserId;
+
+    // 계정 활성화 상태 변경 가능 여부
+    const canChangeActive =
+        !isCreate &&
+        canUpdate &&
+        currentUserId !== null &&
+        !isSelf;
+
     // 사용자 입력 상태
     const [employeeId, setEmployeeId] = useState(
         user ? String(user.employee_id) : ""
     );
+
     const [loginId, setLoginId] = useState("");
+
     const [password, setPassword] = useState("");
+
     const [isActive, setIsActive] = useState(
         user?.is_active ?? true
     );
 
     // 사원 목록 상태
-    const [employees, setEmployees] = useState<Employee[]>([]);
+    const [employees, setEmployees] = useState<EmployeeReference[]>([]);
 
     // 조회 및 저장 상태
     const [loading, setLoading] = useState(true);
@@ -70,30 +97,46 @@ export default function UserForm({
     /**
      * 등록 가능한 사원 목록 조회
      *
-     * 이미 사용자 계정이 연결된 사원은 제외합니다.
-     * 사용자 수정 시에는 사원 목록을 조회하지 않습니다.
+     * - 사용자 등록 권한이 있는 경우에만 조회
+     * - 서버에서 사용자 계정 미등록 사원만 반환
+     * - 사용자 수정 시에는 사원 목록을 조회하지 않음
+     * - 팝업 종료 및 권한 변경 시 이전 응답 반영 방지
      */
     useEffect(() => {
-        if (user) {
+
+        // 사용자 수정 모드 또는 등록 권한이 없는 경우
+        if (user || !canCreate) {
+            setEmployees([]);
             setLoading(false);
             return;
         }
 
+        let cancelled = false;
+
         async function loadEmployees() {
+
+            setLoading(true);
+            setEmployees([]);
+
             try {
-                const data = await getEmployeesApi();
 
-                const availableEmployees = data.filter(
-                    (employee) =>
-                        !users.some(
-                            (item) =>
-                                item.employee_id === employee.employee_id
-                        )
-                );
+                // 서버에서 필터링된 미등록 사원 목록 조회
+                const data =
+                    await getUnregisteredEmployeeReferencesApi();
 
-                setEmployees(availableEmployees);
+                if (cancelled) {
+                    return;
+                }
+
+                // 별도의 사용자 목록 비교 없이 조회 결과 사용
+                setEmployees(data);
 
             } catch (error) {
+
+                if (cancelled) {
+                    return;
+                }
+
                 console.error("사원 목록 조회 오류:", error);
 
                 alert(
@@ -103,12 +146,30 @@ export default function UserForm({
                 );
 
             } finally {
-                setLoading(false);
+
+                if (!cancelled) {
+                    setLoading(false);
+                }
             }
         }
 
         void loadEmployees();
-    }, [users, user]);
+
+        return () => {
+            cancelled = true;
+        };
+
+    }, [user, canCreate]);
+
+    /**
+     * 계정 상태 변경 권한이 없는 경우
+     * 기존 계정 상태로 복원
+     */
+    useEffect(() => {
+        if (user && !canChangeActive) {
+            setIsActive(user.is_active);
+        }
+    }, [user, canChangeActive]);
 
     /**
      * 로그인 ID 입력값 처리
@@ -129,7 +190,24 @@ export default function UserForm({
     ) {
         e.preventDefault();
 
-        if (saving) return;
+        if (saving || loading) return;
+
+        // 등록 또는 수정 권한 확인
+        if (!canSave) {
+            alert("해당 작업을 수행할 권한이 없습니다.");
+            return;
+        }
+
+        // 자신의 계정 비활성화 방지
+        if (isSelf && !isActive) {
+            alert("자신의 계정은 비활성화할 수 없습니다.");
+            return;
+        }
+
+        // 계정 상태 변경 권한 확인
+        if (user && !canChangeActive) {
+            return;
+        }
 
         /**
          * 사용자 등록 시에만 입력값 유효성 검사
@@ -165,6 +243,8 @@ export default function UserForm({
                 );
             }
 
+        } catch {
+            // API 오류 안내는 부모 페이지에서 처리합니다.
         } finally {
             setSaving(false);
         }
@@ -200,7 +280,11 @@ export default function UserForm({
                         <select
                             required
                             value={employeeId}
-                            disabled={!!user || loading}
+                            disabled={
+                                !!user ||
+                                loading ||
+                                !canCreate
+                            }
                             onChange={(e) =>
                                 setEmployeeId(e.target.value)
                             }
@@ -260,6 +344,7 @@ export default function UserForm({
                                     autoCapitalize="none"
                                     spellCheck={false}
                                     value={loginId}
+                                    readOnly={!canCreate}
                                     onChange={(e) =>
                                         handleLoginIdChange(e.target.value)
                                     }
@@ -286,6 +371,7 @@ export default function UserForm({
                                 minLength={PASSWORD_MIN_LENGTH}
                                 maxLength={PASSWORD_MAX_LENGTH}
                                 value={password}
+                                readOnly={!canCreate}
                                 onChange={(e) =>
                                     setPassword(e.target.value)
                                 }
@@ -308,7 +394,12 @@ export default function UserForm({
                             <label className="flex items-center gap-2">
                                 <input
                                     type="checkbox"
-                                    checked={isActive}
+                                    checked={
+                                        canChangeActive
+                                            ? isActive
+                                            : user.is_active
+                                    }
+                                    disabled={!canChangeActive}
                                     onChange={(e) =>
                                         setIsActive(e.target.checked)
                                     }
@@ -333,17 +424,21 @@ export default function UserForm({
                             취소
                         </button>
 
-                        <button
-                            type="submit"
-                            disabled={saving || loading}
-                            className="btn-primary disabled:opacity-50"
-                        >
-                            {saving
-                                ? "처리 중..."
-                                : user
-                                    ? "수정"
-                                    : "등록"}
-                        </button>
+                        {/* 저장 권한 및 수정 가능 여부 확인 */}
+                        {canSave &&
+                            (isCreate || canChangeActive) && (
+                                <button
+                                    type="submit"
+                                    disabled={saving || loading}
+                                    className="btn-primary disabled:opacity-50"
+                                >
+                                    {saving
+                                        ? "처리 중..."
+                                        : user
+                                            ? "수정"
+                                            : "등록"}
+                                </button>
+                            )}
 
                     </div>
 

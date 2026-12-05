@@ -5,6 +5,7 @@ import Header from "@/components/layout/Header";
 import { AuthProvider } from "@/components/auth/AuthProvider";
 import { verifyAccessToken } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import PagePermissionGuard from "@/components/auth/PagePermissionGuard";
 
 /**
  * ERP 업무 화면 공통 레이아웃
@@ -62,7 +63,9 @@ export default async function MainLayout({
 
                     {/* 업무별 화면 */}
                     <main className="min-w-0 flex-1 bg-slate-50 p-6">
-                        {children}
+                        <PagePermissionGuard>
+                            {children}
+                        </PagePermissionGuard>
                     </main>
                 </div>
             </div>

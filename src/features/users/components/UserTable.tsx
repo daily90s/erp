@@ -8,7 +8,9 @@ import type { User } from "../types";
 interface UserTableProps {
     users: User[];
     loading: boolean;
-    canEdit: boolean;
+    canUpdate: boolean;
+    isAdmin: boolean;
+    currentUserId: number | null;
     onEdit: (user: User) => void;
     onDeactivate: (user: User) => void;
 }
@@ -17,18 +19,65 @@ interface UserTableProps {
  * 사용자 목록 컴포넌트
  *
  * 사용자 계정 및 소속 사원 정보를 표시합니다.
- * ADMIN 권한이 있는 경우에만 관리 기능을 표시합니다.
+ *
+ * 상세 기능 권한 및 관리자 계정 보호 정책에 따라
+ * 사용자 수정 및 비활성화 버튼을 제어합니다.
  */
 export default function UserTable({
                                       users,
                                       loading,
-                                      canEdit,
+                                      canUpdate,
+                                      isAdmin,
+                                      currentUserId,
                                       onEdit,
                                       onDeactivate,
                                   }: UserTableProps) {
 
     // 관리 권한에 따라 테이블 컬럼 수 결정
-    const columnCount = canEdit ? 7 : 6;
+    const columnCount = canUpdate ? 7 : 6;
+
+    /**
+     * 대상 사용자 계정의 수정 가능 여부 확인
+     *
+     * ADMIN 계정은 ADMIN만 수정할 수 있습니다.
+     *
+     * @param user - 수정 대상 사용자
+     */
+    function canEditUser(user: User): boolean {
+
+        if (!canUpdate) {
+            return false;
+        }
+
+        // 대상 사용자의 ADMIN 권한 보유 여부
+        const isTargetAdmin = user.user_roles.some(
+            (item) => item.roles.role_code === "ADMIN"
+        );
+
+        // ADMIN 계정 보호
+        if (isTargetAdmin && !isAdmin) {
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * 대상 사용자 계정의 비활성화 가능 여부 확인
+     *
+     * 자신의 계정은 비활성화할 수 없습니다.
+     *
+     * @param user - 비활성화 대상 사용자
+     */
+    function canDeactivateUser(user: User): boolean {
+
+        return (
+            canEditUser(user) &&
+            user.is_active &&
+            currentUserId !== null &&
+            user.user_id !== currentUserId
+        );
+    }
 
     return (
         <div className="table-container">
@@ -44,8 +93,8 @@ export default function UserTable({
                     <th>권한</th>
                     <th className="text-center">계정 상태</th>
 
-                    {/* 관리자에게만 관리 컬럼 표시 */}
-                    {canEdit && (
+                    {/* 사용자 수정 권한 보유 시 관리 컬럼 표시 */}
+                    {canUpdate && (
                         <th className="text-center">관리</th>
                     )}
                 </tr>
@@ -109,31 +158,33 @@ export default function UserTable({
                             <td className="text-center">
                                 {user.is_active ? (
                                     <span className="rounded-full bg-green-100 px-3 py-1 text-xs font-medium text-green-700">
-                                            활성
-                                        </span>
+                                        활성
+                                    </span>
                                 ) : (
                                     <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-500">
-                                            비활성
-                                        </span>
+                                        비활성
+                                    </span>
                                 )}
                             </td>
 
-                            {/* 관리자에게만 관리 버튼 표시 */}
-                            {canEdit && (
+                            {/* 사용자 관리 버튼 */}
+                            {canUpdate && (
                                 <td className="text-center">
                                     <div className="table-actions">
 
-                                        {/* 수정 버튼 */}
-                                        <button
-                                            type="button"
-                                            onClick={() => onEdit(user)}
-                                            className="btn-edit"
-                                        >
-                                            수정
-                                        </button>
+                                        {/* 수정 가능한 계정만 수정 버튼 표시 */}
+                                        {canEditUser(user) && (
+                                            <button
+                                                type="button"
+                                                onClick={() => onEdit(user)}
+                                                className="btn-edit"
+                                            >
+                                                수정
+                                            </button>
+                                        )}
 
-                                        {/* 활성 계정만 비활성화 가능 */}
-                                        {user.is_active && (
+                                        {/* 비활성화 가능한 계정만 버튼 표시 */}
+                                        {canDeactivateUser(user) && (
                                             <button
                                                 type="button"
                                                 onClick={() =>

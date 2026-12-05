@@ -29,3 +29,15 @@ export interface SidebarMenu {
     // 하위 메뉴 목록
     children: SidebarMenu[];
 }
+
+/**
+ * 데이터 조회 권한 보안 등급
+ *
+ * GENERAL    : 기본 USER 조회 허용
+ * PERSONAL   : 개인정보 조회 권한
+ * RESTRICTED : 업무 및 시스템 제한 조회 권한
+ */
+export type SecurityLevel =
+    | "GENERAL"
+    | "PERSONAL"
+    | "RESTRICTED";

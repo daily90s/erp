@@ -3,15 +3,16 @@ import {
     updateRole,
     deleteRole,
 } from "@/features/roles/service";
-import { getAuthenticatedUser } from "@/lib/api-auth";
-import { hasRole } from "@/lib/api-permission";
+import { requirePermission } from "@/lib/api-permission";
 
 /**
  * 권한 수정
  *
  * PUT /api/roles/{id}
  *
- * - 로그인 인증 및 ADMIN 권한 필요
+ * - 로그인 인증 필요
+ * - 권한 수정 권한 필요
+ * - 등록된 권한 코드 변경 불가
  */
 export async function PUT(
     request: Request,
@@ -19,47 +20,31 @@ export async function PUT(
 ) {
     try {
         /**
-         * 공통 로그인 인증 검사
+         * 공통 인증 및 권한 수정 검사
          *
-         * JWT 유효성 및 DB 사용자 활성 상태 확인
-         * 인증 실패 시 HTTP 401 반환
+         * 1. JWT 및 DB 사용자 활성 상태 검증
+         * 2. ROLE_UPDATE 권한 확인
+         * 3. 인증 실패 시 HTTP 401 반환
+         * 4. 권한 부족 시 HTTP 403 반환
          */
-        const user = await getAuthenticatedUser();
+        const auth = await requirePermission("ROLE_UPDATE");
 
-        if (!user) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    message: "로그인이 필요합니다.",
-                },
-                { status: 401 }
-            );
-        }
-
-        /**
-         * 관리자 권한 검사
-         *
-         * ADMIN 권한이 없는 사용자는 권한 수정 불가
-         * 권한 부족 시 HTTP 403 반환
-         */
-        const isAdmin = await hasRole(user.userId, "ADMIN");
-
-        if (!isAdmin) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    message: "해당 작업에 대한 권한이 없습니다.",
-                },
-                { status: 403 }
-            );
+        if (!auth.success) {
+            return auth.response;
         }
 
         const { id } = await context.params;
         const roleId = Number(id);
 
+        /**
+         * 권한 ID 검증
+         */
         if (!Number.isInteger(roleId) || roleId <= 0) {
             return NextResponse.json(
-                { success: false, message: "올바르지 않은 권한 ID입니다." },
+                {
+                    success: false,
+                    message: "올바르지 않은 권한 ID입니다.",
+                },
                 { status: 400 }
             );
         }
@@ -67,7 +52,7 @@ export async function PUT(
         const body = await request.json();
 
         /**
-         * 권한 등록 및 수정 입력값 정규화
+         * 권한 수정 입력값 정규화
          */
         const roleCode =
             typeof body?.role_code === "string"
@@ -79,6 +64,9 @@ export async function PUT(
                 ? body.role_name.trim()
                 : "";
 
+        /**
+         * 필수 입력값 검증
+         */
         if (!roleCode || !roleName) {
             return NextResponse.json(
                 {
@@ -89,7 +77,16 @@ export async function PUT(
             );
         }
 
-        const role = await updateRole(roleId, roleCode, roleName);
+        /**
+         * 권한 정보 수정
+         *
+         * 등록된 권한 코드 변경은 서비스에서 차단
+         */
+        const role = await updateRole(
+            roleId,
+            roleCode,
+            roleName
+        );
 
         return NextResponse.json({
             success: true,
@@ -159,62 +156,55 @@ export async function PUT(
  *
  * DELETE /api/roles/{id}
  *
- * - 로그인 인증 및 ADMIN 권한 필요
+ * - 로그인 인증 필요
+ * - 권한 삭제 권한 필요
+ * - 시스템 권한 삭제 금지
+ * - 사용 중인 권한 삭제 금지
+ * - 다른 권한에서 상속 중인 권한 삭제 금지
  */
 export async function DELETE(
     _request: Request,
     context: { params: Promise<{ id: string }> }
 ) {
-    /**
-     * 공통 로그인 인증 검사
-     *
-     * JWT 유효성 및 DB 사용자 활성 상태 확인
-     * 인증 실패 시 HTTP 401 반환
-     */
-    const user = await getAuthenticatedUser();
-
-    if (!user) {
-        return NextResponse.json(
-            {
-                success: false,
-                message: "로그인이 필요합니다.",
-            },
-            { status: 401 }
-        );
-    }
-
-    /**
-     * 관리자 권한 검사
-     *
-     * ADMIN 권한이 없는 사용자는 권한 삭제 불가
-     * 권한 부족 시 HTTP 403 반환
-     */
-    const isAdmin = await hasRole(user.userId, "ADMIN");
-
-    if (!isAdmin) {
-        return NextResponse.json(
-            {
-                success: false,
-                message: "해당 작업에 대한 권한이 없습니다.",
-            },
-            { status: 403 }
-        );
-    }
-
-    const { id } = await context.params;
-    const roleId = Number(id);
-
-    if (!Number.isInteger(roleId) || roleId <= 0) {
-        return NextResponse.json(
-            {
-                success: false,
-                message: "올바르지 않은 권한 ID입니다.",
-            },
-            { status: 400 }
-        );
-    }
-
     try {
+        /**
+         * 공통 인증 및 권한 삭제 검사
+         *
+         * 1. JWT 및 DB 사용자 활성 상태 검증
+         * 2. ROLE_DELETE 권한 확인
+         * 3. 인증 실패 시 HTTP 401 반환
+         * 4. 권한 부족 시 HTTP 403 반환
+         */
+        const auth = await requirePermission("ROLE_DELETE");
+
+        if (!auth.success) {
+            return auth.response;
+        }
+
+        const { id } = await context.params;
+        const roleId = Number(id);
+
+        /**
+         * 권한 ID 검증
+         */
+        if (!Number.isInteger(roleId) || roleId <= 0) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: "올바르지 않은 권한 ID입니다.",
+                },
+                { status: 400 }
+            );
+        }
+
+        /**
+         * 권한 삭제
+         *
+         * - 시스템 권한 보호
+         * - 사용자에게 부여된 권한 보호
+         * - 다른 권한에서 상속 중인 권한 보호
+         * - 서비스 내부 트랜잭션 처리
+         */
         await deleteRole(roleId);
 
         return NextResponse.json({

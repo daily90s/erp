@@ -3,8 +3,7 @@ import {
     getUsers,
     createUser,
 } from "@/features/users/service";
-import { getAuthenticatedUser } from "@/lib/api-auth";
-import { hasRole } from "@/lib/api-permission";
+import { requirePermission } from "@/lib/api-permission";
 import {
     normalizeLoginId,
     validateLoginId,
@@ -22,26 +21,22 @@ import {
  * - 연결된 사원 정보 포함
  * - 사용자별 권한 정보 포함
  * - 비밀번호 해시는 반환하지 않음
- * - 로그인 인증된 사용자만 조회 가능
+ * - 로그인 인증 및 사용자 조회 권한 필요
  */
 export async function GET() {
     try {
         /**
-         * 공통 로그인 인증 검사
+         * 공통 인증 및 사용자 조회 권한 검사
          *
-         * JWT 유효성 및 DB 사용자 활성 상태 확인
-         * 인증 실패 시 HTTP 401 반환
+         * 1. JWT 및 DB 사용자 활성 상태 검증
+         * 2. USER_READ 권한 확인
+         * 3. 인증 실패 시 HTTP 401 반환
+         * 4. 권한 부족 시 HTTP 403 반환
          */
-        const user = await getAuthenticatedUser();
+        const auth = await requirePermission("USER_READ");
 
-        if (!user) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    message: "로그인이 필요합니다.",
-                },
-                { status: 401 }
-            );
+        if (!auth.success) {
+            return auth.response;
         }
 
         const users = await getUsers();
@@ -73,44 +68,23 @@ export async function GET() {
  * - 로그인 ID 정규화 및 유효성 검사
  * - 비밀번호 유효성 검사
  * - 서비스 계층에서 비밀번호 해시 처리
- * - 로그인 인증 및 ADMIN 권한 필요
+ * - 기본 USER 권한 자동 부여
+ * - 로그인 인증 및 사용자 등록 권한 필요
  */
 export async function POST(request: Request) {
     try {
         /**
-         * 공통 로그인 인증 검사
+         * 공통 인증 및 사용자 등록 권한 검사
          *
-         * JWT 유효성 및 DB 사용자 활성 상태 확인
-         * 인증 실패 시 HTTP 401 반환
+         * 1. JWT 및 DB 사용자 활성 상태 검증
+         * 2. USER_CREATE 권한 확인
+         * 3. 인증 실패 시 HTTP 401 반환
+         * 4. 권한 부족 시 HTTP 403 반환
          */
-        const user = await getAuthenticatedUser();
+        const auth = await requirePermission("USER_CREATE");
 
-        if (!user) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    message: "로그인이 필요합니다.",
-                },
-                {status: 401}
-            );
-        }
-
-        /**
-         * 관리자 권한 검사
-         *
-         * ADMIN 권한이 없는 사용자는 사용자 등록 불가
-         * 권한 부족 시 HTTP 403 반환
-         */
-        const isAdmin = await hasRole(user.userId, "ADMIN");
-
-        if (!isAdmin) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    message: "해당 작업에 대한 권한이 없습니다.",
-                },
-                {status: 403}
-            );
+        if (!auth.success) {
+            return auth.response;
         }
 
         /**
@@ -136,7 +110,7 @@ export async function POST(request: Request) {
                     success: false,
                     message: "사원 ID, 로그인 ID, 비밀번호를 확인해 주세요.",
                 },
-                {status: 400}
+                { status: 400 }
             );
         }
 
@@ -159,7 +133,7 @@ export async function POST(request: Request) {
                     success: false,
                     message: LOGIN_ID_VALIDATION_MESSAGE,
                 },
-                {status: 400}
+                { status: 400 }
             );
         }
 
@@ -179,7 +153,7 @@ export async function POST(request: Request) {
                     success: false,
                     message: PASSWORD_VALIDATION_MESSAGE,
                 },
-                {status: 400}
+                { status: 400 }
             );
         }
 
@@ -201,7 +175,7 @@ export async function POST(request: Request) {
                 message: "사용자가 등록되었습니다.",
                 data: createdUser,
             },
-            {status: 201}
+            { status: 201 }
         );
 
     } catch (error) {
@@ -222,7 +196,7 @@ export async function POST(request: Request) {
                     success: false,
                     message: "이미 등록된 계정 또는 사용 중인 아이디입니다.",
                 },
-                {status: 409}
+                { status: 409 }
             );
         }
 
@@ -238,7 +212,7 @@ export async function POST(request: Request) {
                             success: false,
                             message: error.message,
                         },
-                        {status: 400}
+                        { status: 400 }
                     );
 
                 case "사용할 수 없는 로그인 ID입니다.":
@@ -247,7 +221,7 @@ export async function POST(request: Request) {
                             success: false,
                             message: error.message,
                         },
-                        {status: 409}
+                        { status: 409 }
                     );
 
                 /**
@@ -261,7 +235,7 @@ export async function POST(request: Request) {
                             success: false,
                             message: "기본 권한 설정에 문제가 있습니다.",
                         },
-                        {status: 500}
+                        { status: 500 }
                     );
             }
         }
@@ -276,7 +250,7 @@ export async function POST(request: Request) {
                 success: false,
                 message: "사용자 등록 중 오류가 발생했습니다.",
             },
-            {status: 500}
+            { status: 500 }
         );
     }
 }

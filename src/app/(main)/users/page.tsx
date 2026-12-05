@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import {
+    useCallback,
+    useEffect,
+    useRef,
+    useState,
+} from "react";
+
 import { useAuth } from "@/components/auth/AuthProvider";
 
 import UserSearch from "@/features/users/components/UserSearch";
@@ -23,19 +29,33 @@ import {
  * - 사용자 등록 및 수정
  * - 사용자 활성화 및 비활성화
  * - 페이징 처리
- * - ADMIN 권한에 따른 관리 기능 제어
+ * - 상세 기능 권한에 따른 접근 제어
+ * - 관리자 계정 보호
  */
 export default function UsersPage() {
 
-    // 공통 인증 Context에서 관리자 권한 확인
-    const { hasRole } = useAuth();
+    // 공통 인증 Context
+    const { user, hasRole, hasPermission } = useAuth();
+
+    // 현재 로그인 사용자 ID
+    const currentUserId = user?.userId ?? null;
+
+    // 상세 기능 권한
+    const canRead = hasPermission("USER_READ");
+    const canCreate = hasPermission("USER_CREATE");
+    const canUpdate = hasPermission("USER_UPDATE");
+
+    // ADMIN 계정 보호 정책에만 사용
     const isAdmin = hasRole("ADMIN");
 
-    // 사용자 목록 상태
+    // 전체 사용자 목록 상태
     const [users, setUsers] = useState<User[]>([]);
 
     // 목록 조회 진행 여부
     const [loading, setLoading] = useState(true);
+
+    // 이전 조회 요청의 응답 반영 방지
+    const requestIdRef = useRef(0);
 
     // 현재 페이지
     const [currentPage, setCurrentPage] = useState(1);
@@ -47,62 +67,131 @@ export default function UsersPage() {
     const [isFormOpen, setIsFormOpen] = useState(false);
 
     // 수정할 사용자 정보
-    const [editingUser, setEditingUser] = useState<User | null>(null);
+    const [editingUser, setEditingUser] =
+        useState<User | null>(null);
 
     // 현재 검색어
     const [searchKeyword, setSearchKeyword] = useState("");
 
+    /**
+     * 조회 권한이 있는 경우에만 사용자 목록 사용
+     */
+    const visibleUsers = canRead ? users : [];
+
+    /**
+     * 검색 조건에 따른 사용자 목록 필터링
+     *
+     * 전체 사용자 목록과 검색 결과를 분리하여
+     * 사용자 등록 시 기존 계정 연결 여부를 확인합니다.
+     */
+    const filteredUsers = searchKeyword
+        ? visibleUsers.filter((item) =>
+            item.login_id
+                .toLowerCase()
+                .includes(searchKeyword.toLowerCase()) ||
+            item.employees.employee_name
+                .includes(searchKeyword)
+        )
+        : visibleUsers;
+
     // 전체 페이지 수
-    const totalPages = Math.ceil(users.length / pageSize);
+    const totalPages = Math.ceil(
+        filteredUsers.length / pageSize
+    );
 
     // 현재 페이지에 표시할 사용자 목록
-    const paginatedUsers = users.slice(
+    const paginatedUsers = filteredUsers.slice(
         (currentPage - 1) * pageSize,
         currentPage * pageSize
     );
 
     /**
-     * 관리자 권한이 없는 경우
-     * 열려 있는 사용자 등록 및 수정 팝업 닫기
+     * 대상 사용자 계정의 수정 가능 여부 확인
+     *
+     * ADMIN 계정은 ADMIN만 수정할 수 있습니다.
+     *
+     * @param targetUser - 수정 대상 사용자
      */
-    useEffect(() => {
-        if (!isAdmin) {
-            setIsFormOpen(false);
-            setEditingUser(null);
-        }
-    }, [isAdmin]);
+    const canEditUser = useCallback(
+        (targetUser: User): boolean => {
+
+            if (!canRead || !canUpdate) {
+                return false;
+            }
+
+            // 대상 사용자의 ADMIN 권한 보유 여부
+            const isTargetAdmin = targetUser.user_roles.some(
+                (item) => item.roles.role_code === "ADMIN"
+            );
+
+            // ADMIN 계정 보호
+            if (isTargetAdmin && !isAdmin) {
+                return false;
+            }
+
+            return true;
+        },
+        [canRead, canUpdate, isAdmin]
+    );
+
+    /**
+     * 대상 사용자 계정의 비활성화 가능 여부 확인
+     *
+     * 자신의 계정은 비활성화할 수 없습니다.
+     *
+     * @param targetUser - 비활성화 대상 사용자
+     */
+    function canDeactivateUser(
+        targetUser: User
+    ): boolean {
+
+        return (
+            canEditUser(targetUser) &&
+            targetUser.is_active &&
+            currentUserId !== null &&
+            targetUser.user_id !== currentUserId
+        );
+    }
 
     /**
      * 사용자 목록 조회
      *
-     * @param keyword - 로그인 ID 또는 사원명 검색어
+     * 전체 사용자 목록을 조회하고
+     * 검색 조건은 화면에서 별도로 적용합니다.
      */
-    async function loadUsers(keyword: string = "") {
+    const loadUsers = useCallback(async () => {
+
+        // 새로운 조회 요청 번호 생성
+        const requestId = ++requestIdRef.current;
+
+        // 조회 권한이 없는 경우 API 호출 차단
+        if (!canRead) {
+            setUsers([]);
+            setLoading(false);
+            return;
+        }
 
         try {
             setLoading(true);
 
-            // 사용자 목록 API 호출
+            // 전체 사용자 목록 API 호출
             const data = await getUsersApi();
 
-            // 검색 조건에 따른 사용자 목록 필터링
-            const filteredUsers = keyword
-                ? data.filter((user) =>
-                    user.login_id
-                        .toLowerCase()
-                        .includes(keyword.toLowerCase()) ||
-                    user.employees.employee_name
-                        .includes(keyword)
-                )
-                : data;
+            // 이전 조회 요청의 응답은 반영하지 않음
+            if (requestId !== requestIdRef.current) {
+                return;
+            }
 
-            // 조회 결과 저장
-            setUsers(filteredUsers);
-
-            // 검색 후 첫 페이지로 이동
-            setCurrentPage(1);
+            setUsers(data);
 
         } catch (error) {
+
+            if (requestId !== requestIdRef.current) {
+                return;
+            }
+
+            setUsers([]);
+
             console.error("사용자 목록 조회 오류:", error);
 
             alert(
@@ -112,24 +201,82 @@ export default function UsersPage() {
             );
 
         } finally {
-            setLoading(false);
+
+            if (requestId === requestIdRef.current) {
+                setLoading(false);
+            }
         }
-    }
+
+    }, [canRead]);
 
     /**
-     * 페이지 최초 진입 시 사용자 목록 조회
+     * 페이지 최초 진입 및 조회 권한 변경 처리
      */
     useEffect(() => {
+
+        // 이전 조회 요청 무효화
+        requestIdRef.current += 1;
+
+        // 기존 사용자 목록 초기화
+        setUsers([]);
+        setCurrentPage(1);
+
+        if (!canRead) {
+            setLoading(false);
+            return;
+        }
+
         void loadUsers();
-    }, []);
+
+        return () => {
+            // 컴포넌트 종료 또는 권한 변경 시
+            // 이전 조회 요청의 응답 반영 방지
+            requestIdRef.current += 1;
+        };
+
+    }, [canRead, loadUsers]);
+
+    /**
+     * 등록 및 수정 권한 변경 시 팝업 접근 제어
+     */
+    useEffect(() => {
+
+        if (!isFormOpen) {
+            return;
+        }
+
+        // 수정 팝업 접근 권한 확인
+        if (editingUser) {
+
+            if (!canEditUser(editingUser)) {
+                setIsFormOpen(false);
+                setEditingUser(null);
+            }
+
+            return;
+        }
+
+        // 등록 팝업 접근 권한 확인
+        if (!canCreate) {
+            setIsFormOpen(false);
+        }
+
+    }, [
+        isFormOpen,
+        editingUser,
+        canCreate,
+        canEditUser,
+    ]);
 
     /**
      * 데이터 변경으로 현재 페이지가 범위를 벗어난 경우 보정
      */
     useEffect(() => {
+
         if (currentPage > totalPages) {
             setCurrentPage(Math.max(1, totalPages));
         }
+
     }, [currentPage, totalPages]);
 
     /**
@@ -144,9 +291,10 @@ export default function UsersPage() {
         loginId: string,
         password: string
     ) {
-        // 관리자 권한 검사
-        if (!isAdmin) {
-            alert("해당 작업을 수행할 권한이 없습니다.");
+
+        // 사용자 등록 권한 확인
+        if (!canCreate) {
+            alert("사용자 등록 권한이 없습니다.");
             return;
         }
 
@@ -160,11 +308,13 @@ export default function UsersPage() {
             alert("사용자가 등록되었습니다.");
 
             setIsFormOpen(false);
+            setEditingUser(null);
 
             // 등록 후 사용자 목록 새로고침
-            await loadUsers(searchKeyword);
+            await loadUsers();
 
         } catch (error) {
+
             console.error("사용자 등록 오류:", error);
 
             alert(
@@ -180,13 +330,16 @@ export default function UsersPage() {
     /**
      * 사용자 수정 팝업 열기
      *
-     * @param user - 수정할 사용자 정보
+     * @param targetUser - 수정할 사용자 정보
      */
-    function handleEditUser(user: User) {
-        // 관리자 권한 검사
-        if (!isAdmin) return;
+    function handleEditUser(targetUser: User) {
 
-        setEditingUser(user);
+        // 사용자 수정 권한 및 ADMIN 계정 보호 확인
+        if (!canEditUser(targetUser)) {
+            return;
+        }
+
+        setEditingUser(targetUser);
         setIsFormOpen(true);
     }
 
@@ -201,13 +354,29 @@ export default function UsersPage() {
     async function handleUpdateUser(
         isActive: boolean
     ) {
-        // 관리자 권한 검사
-        if (!isAdmin) {
-            alert("해당 작업을 수행할 권한이 없습니다.");
+
+        if (!editingUser) return;
+
+        // 사용자 수정 권한 및 ADMIN 계정 보호 확인
+        if (!canEditUser(editingUser)) {
+            alert("사용자 수정 권한이 없습니다.");
             return;
         }
 
-        if (!editingUser) return;
+        // 현재 로그인 사용자 확인
+        if (currentUserId === null) {
+            alert("로그인 사용자 정보를 확인할 수 없습니다.");
+            return;
+        }
+
+        // 자신의 계정 비활성화 방지
+        if (
+            editingUser.user_id === currentUserId &&
+            !isActive
+        ) {
+            alert("자신의 계정은 비활성화할 수 없습니다.");
+            return;
+        }
 
         try {
             await updateUserApi(
@@ -223,9 +392,10 @@ export default function UsersPage() {
             setEditingUser(null);
 
             // 수정 후 사용자 목록 새로고침
-            await loadUsers(searchKeyword);
+            await loadUsers();
 
         } catch (error) {
+
             console.error("사용자 수정 오류:", error);
 
             alert(
@@ -241,27 +411,41 @@ export default function UsersPage() {
     /**
      * 사용자 계정 비활성화
      *
-     * @param user - 비활성화할 사용자 정보
+     * @param targetUser - 비활성화할 사용자 정보
      */
-    async function handleDeactivateUser(user: User) {
+    async function handleDeactivateUser(
+        targetUser: User
+    ) {
 
-        // 관리자 권한 검사
-        if (!isAdmin) {
-            alert("해당 작업을 수행할 권한이 없습니다.");
+        // 사용자 수정 권한 확인
+        if (!canEditUser(targetUser)) {
+            alert("사용자 수정 권한이 없습니다.");
+            return;
+        }
+
+        // 자신의 계정 비활성화 방지
+        if (targetUser.user_id === currentUserId) {
+            alert("자신의 계정은 비활성화할 수 없습니다.");
+            return;
+        }
+
+        // 대상 계정 비활성화 가능 여부 확인
+        if (!canDeactivateUser(targetUser)) {
             return;
         }
 
         // 비활성화 확인
         const confirmed = window.confirm(
-            `${user.login_id} 계정을 비활성화하시겠습니까?`
+            `${targetUser.login_id} 계정을 비활성화하시겠습니까?`
         );
 
         if (!confirmed) return;
 
         try {
+
             // 기존 사용자 수정 API 활용
             await updateUserApi(
-                user.user_id,
+                targetUser.user_id,
                 {
                     is_active: false,
                 }
@@ -270,9 +454,10 @@ export default function UsersPage() {
             alert("사용자 계정이 비활성화되었습니다.");
 
             // 비활성화 후 목록 새로고침
-            await loadUsers(searchKeyword);
+            await loadUsers();
 
         } catch (error) {
+
             console.error("사용자 비활성화 오류:", error);
 
             alert(
@@ -287,19 +472,30 @@ export default function UsersPage() {
         <div className="management-page w-full">
 
             {/* 사용자 등록 및 수정 팝업 */}
-            {isAdmin && isFormOpen && (
-                <UserForm
-                    key={editingUser?.user_id ?? "new"}
-                    user={editingUser}
-                    users={users}
-                    onClose={() => {
-                        setIsFormOpen(false);
-                        setEditingUser(null);
-                    }}
-                    onCreate={handleCreateUser}
-                    onUpdate={handleUpdateUser}
-                />
-            )}
+            {isFormOpen &&
+                (
+                    editingUser
+                        ? canEditUser(editingUser)
+                        : canCreate
+                ) && (
+                    <UserForm
+                        key={editingUser?.user_id ?? "new"}
+                        user={editingUser}
+                        canCreate={canCreate}
+                        canUpdate={
+                            editingUser
+                                ? canEditUser(editingUser)
+                                : canUpdate
+                        }
+                        currentUserId={currentUserId}
+                        onClose={() => {
+                            setIsFormOpen(false);
+                            setEditingUser(null);
+                        }}
+                        onCreate={handleCreateUser}
+                        onUpdate={handleUpdateUser}
+                    />
+                )}
 
             {/* 페이지 제목 및 등록 버튼 */}
             <div className="page-header">
@@ -313,8 +509,8 @@ export default function UsersPage() {
                     </p>
                 </div>
 
-                {/* 관리자에게만 사용자 등록 버튼 표시 */}
-                {isAdmin && (
+                {/* 사용자 등록 권한 보유 시 표시 */}
+                {canCreate && (
                     <button
                         type="button"
                         onClick={() => {
@@ -329,77 +525,83 @@ export default function UsersPage() {
             </div>
 
             {/* 사용자 검색 */}
-            <UserSearch
-                onSearch={(keyword) => {
-                    setSearchKeyword(keyword);
-                    void loadUsers(keyword);
-                }}
-            />
+            {canRead && (
+                <UserSearch
+                    onSearch={(keyword) => {
+                        setSearchKeyword(keyword);
+                        setCurrentPage(1);
+                    }}
+                />
+            )}
 
             {/* 사용자 목록 */}
             <UserTable
                 users={paginatedUsers}
-                loading={loading}
+                loading={canRead && loading}
+                canUpdate={canRead && canUpdate}
+                isAdmin={isAdmin}
+                currentUserId={currentUserId}
                 onEdit={handleEditUser}
                 onDeactivate={handleDeactivateUser}
-                canEdit={isAdmin}
             />
 
             {/* 전체 건수 및 페이지 이동 */}
-            <div className="pagination">
+            {canRead && (
+                <div className="pagination">
 
-                {/* 전체 사용자 수 */}
-                <div className="pagination-info">
-                    전체 {users.length}건
-                </div>
+                    {/* 전체 사용자 수 */}
+                    <div className="pagination-info">
+                        전체 {filteredUsers.length}건
+                    </div>
 
-                {/* 페이지 이동 */}
-                <div className="pagination-controls">
+                    {/* 페이지 이동 */}
+                    <div className="pagination-controls">
 
-                    {/* 이전 페이지 */}
-                    <button
-                        type="button"
-                        disabled={currentPage === 1}
-                        onClick={() => setCurrentPage(currentPage - 1)}
-                        className="pagination-button"
-                    >
-                        이전
-                    </button>
-
-                    {/* 페이지 번호 */}
-                    {Array.from(
-                        { length: totalPages },
-                        (_, index) => index + 1
-                    ).map((page) => (
+                        {/* 이전 페이지 */}
                         <button
-                            key={page}
                             type="button"
-                            onClick={() => setCurrentPage(page)}
-                            className={`pagination-button ${
-                                currentPage === page
-                                    ? "pagination-button-active"
-                                    : ""
-                            }`}
+                            disabled={currentPage === 1}
+                            onClick={() => setCurrentPage(currentPage - 1)}
+                            className="pagination-button"
                         >
-                            {page}
+                            이전
                         </button>
-                    ))}
 
-                    {/* 다음 페이지 */}
-                    <button
-                        type="button"
-                        disabled={
-                            totalPages === 0 ||
-                            currentPage >= totalPages
-                        }
-                        onClick={() => setCurrentPage(currentPage + 1)}
-                        className="pagination-button"
-                    >
-                        다음
-                    </button>
+                        {/* 페이지 번호 */}
+                        {Array.from(
+                            { length: totalPages },
+                            (_, index) => index + 1
+                        ).map((page) => (
+                            <button
+                                key={page}
+                                type="button"
+                                onClick={() => setCurrentPage(page)}
+                                className={`pagination-button ${
+                                    currentPage === page
+                                        ? "pagination-button-active"
+                                        : ""
+                                }`}
+                            >
+                                {page}
+                            </button>
+                        ))}
 
+                        {/* 다음 페이지 */}
+                        <button
+                            type="button"
+                            disabled={
+                                totalPages === 0 ||
+                                currentPage >= totalPages
+                            }
+                            onClick={() => setCurrentPage(currentPage + 1)}
+                            className="pagination-button"
+                        >
+                            다음
+                        </button>
+
+                    </div>
                 </div>
-            </div>
+            )}
         </div>
     );
 }

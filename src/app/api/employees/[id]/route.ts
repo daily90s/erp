@@ -4,13 +4,18 @@ import {
     updateEmployee,
     deleteEmployee,
 } from "@/features/employees/service";
-import { getAuthenticatedUser } from "@/lib/api-auth";
-import { hasRole } from "@/lib/api-permission";
+import {
+    requirePermission,
+    requireAnyPermission,
+} from "@/lib/api-permission";
 
 /**
  * 사원 수정 API
  *
  * PUT /api/employees/{id}
+ *
+ * - EMPLOYEE_UPDATE_BASIC: 기본 사원 정보 수정
+ * - EMPLOYEE_UPDATE_ALL: 개인정보를 포함한 전체 사원 정보 수정
  *
  * @param request - HTTP 요청 객체
  * @param context - 사원 ID를 포함한 경로 파라미터
@@ -21,40 +26,27 @@ export async function PUT(
 ) {
     try {
         /**
-         * 공통 로그인 인증 검사
+         * 공통 인증 및 사원 수정 권한 검사
          *
-         * JWT 유효성 및 DB 사용자 활성 상태 확인
-         * 인증 실패 시 HTTP 401 반환
+         * 1. JWT 및 DB 사용자 활성 상태 검증
+         * 2. 기본 수정 또는 전체 수정 권한 확인
+         * 3. 인증 실패 시 HTTP 401 반환
+         * 4. 권한 부족 시 HTTP 403 반환
          */
-        const user = await getAuthenticatedUser();
+        const auth = await requireAnyPermission([
+            "EMPLOYEE_UPDATE_BASIC",
+            "EMPLOYEE_UPDATE_ALL",
+        ]);
 
-        if (!user) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    message: "로그인이 필요합니다.",
-                },
-                { status: 401 }
-            );
+        if (!auth.success) {
+            return auth.response;
         }
 
-        /**
-         * 관리자 권한 검사
-         *
-         * ADMIN 권한이 없는 사용자는 사원 수정 불가
-         * 권한 부족 시 HTTP 403 반환
-         */
-        const isAdmin = await hasRole(user.userId, "ADMIN");
-
-        if (!isAdmin) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    message: "해당 작업에 대한 권한이 없습니다.",
-                },
-                { status: 403 }
+        // 개인정보 수정 권한 확인
+        const canUpdatePersonal =
+            auth.effectivePermissions.permissions.includes(
+                "EMPLOYEE_UPDATE_ALL"
             );
-        }
 
         // 수정할 사원 ID 추출
         const { id } = await context.params;
@@ -72,7 +64,22 @@ export async function PUT(
         }
 
         // 요청 데이터 추출
-        const body = await request.json();
+        const body = await request.json().catch(() => null);
+
+        // 요청 데이터 형식 검사
+        if (
+            !body ||
+            typeof body !== "object" ||
+            Array.isArray(body)
+        ) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: "올바르지 않은 요청 데이터입니다.",
+                },
+                { status: 400 }
+            );
+        }
 
         const employeeNumber = body.employee_number;
         const employeeName = body.employee_name;
@@ -82,6 +89,29 @@ export async function PUT(
         const birthDate = body.birth_date;
         const hireDate = body.hire_date;
         const employmentStatus = body.employment_status;
+
+        /**
+         * 개인정보 수정 권한 검사
+         *
+         * 기본 수정 권한만 보유한 사용자가
+         * 개인정보를 전달한 경우 전체 수정 요청을 차단합니다.
+         */
+        if (
+            !canUpdatePersonal &&
+            (
+                email !== undefined ||
+                mobilePhone !== undefined ||
+                birthDate !== undefined
+            )
+        ) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: "개인정보 수정 권한이 없습니다.",
+                },
+                { status: 403 }
+            );
+        }
 
         // 필수 입력값 및 데이터 유효성 검사
         if (
@@ -125,17 +155,29 @@ export async function PUT(
             );
         }
 
-        // Service 호출
+        /**
+         * Service 호출
+         *
+         * 개인정보가 전달되지 않은 경우 undefined를 유지하여
+         * 기존 DB 값이 변경되지 않도록 처리합니다.
+         */
         const employee = await updateEmployee(
             employeeId,
             employeeNumber.trim(),
             employeeName.trim(),
             departmentId,
-            email?.trim() || null,
-            mobilePhone?.trim() || null,
-            birthDate || null,
+            email === undefined
+                ? undefined
+                : email?.trim() || null,
+            mobilePhone === undefined
+                ? undefined
+                : mobilePhone?.trim() || null,
+            birthDate === undefined
+                ? undefined
+                : birthDate || null,
             hireDate,
-            employmentStatus.trim()
+            employmentStatus.trim(),
+            canUpdatePersonal
         );
 
         return NextResponse.json({
@@ -145,6 +187,20 @@ export async function PUT(
 
     } catch (error) {
         console.error("사원 수정 오류:", error);
+
+        // Service 개인정보 수정 권한 위반 처리
+        if (
+            error instanceof Error &&
+            error.message === "PERSONAL_UPDATE_FORBIDDEN"
+        ) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: "개인정보 수정 권한이 없습니다.",
+                },
+                { status: 403 }
+            );
+        }
 
         // Prisma 오류 처리
         if (error instanceof Prisma.PrismaClientKnownRequestError) {
@@ -193,6 +249,8 @@ export async function PUT(
  *
  * DELETE /api/employees/{id}
  *
+ * 로그인 인증 및 사원 삭제 권한이 있는 사용자만 삭제할 수 있습니다.
+ *
  * @param request - HTTP 요청 객체
  * @param context - URL에서 전달된 사원 ID
  * @returns 삭제 결과
@@ -203,39 +261,17 @@ export async function DELETE(
 ) {
     try {
         /**
-         * 공통 로그인 인증 검사
+         * 공통 인증 및 사원 삭제 권한 검사
          *
-         * JWT 유효성 및 DB 사용자 활성 상태 확인
-         * 인증 실패 시 HTTP 401 반환
+         * 1. JWT 및 DB 사용자 활성 상태 검증
+         * 2. EMPLOYEE_DELETE 권한 확인
+         * 3. 인증 실패 시 HTTP 401 반환
+         * 4. 권한 부족 시 HTTP 403 반환
          */
-        const user = await getAuthenticatedUser();
+        const auth = await requirePermission("EMPLOYEE_DELETE");
 
-        if (!user) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    message: "로그인이 필요합니다.",
-                },
-                { status: 401 }
-            );
-        }
-
-        /**
-         * 관리자 권한 검사
-         *
-         * ADMIN 권한이 없는 사용자는 사원 삭제 불가
-         * 권한 부족 시 HTTP 403 반환
-         */
-        const isAdmin = await hasRole(user.userId, "ADMIN");
-
-        if (!isAdmin) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    message: "해당 작업에 대한 권한이 없습니다.",
-                },
-                { status: 403 }
-            );
+        if (!auth.success) {
+            return auth.response;
         }
 
         // URL에서 사원 ID 추출

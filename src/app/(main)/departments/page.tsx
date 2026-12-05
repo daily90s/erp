@@ -2,11 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
-import type { Department } from "@/features/departments/types"; // 부서 정보 타입
-import DepartmentTable from "@/features/departments/components/DepartmentTable"; //부서 목록 테이블
-import DepartmentForm from "@/features/departments/components/DepartmentForm"; // 부서 CRUD
-import DepartmentSearch from "@/features/departments/components/DepartmentSearch"; // 부서 조건 검색
-import AlertDialog from "@/components/common/AlertDialog"; // 공통 알림 팝업
+import type { Department } from "@/features/departments/types";
+import DepartmentTable from "@/features/departments/components/DepartmentTable";
+import DepartmentForm from "@/features/departments/components/DepartmentForm";
+import DepartmentSearch from "@/features/departments/components/DepartmentSearch";
+import AlertDialog from "@/components/common/AlertDialog";
 import {
     getDepartmentsApi,
     createDepartmentApi,
@@ -18,11 +18,19 @@ import {
  * 부서 관리 화면
  *
  * 부서 목록 API를 호출하고 조회 결과를 테이블에 표시합니다.
+ * 상세 기능 권한에 따라 조회, 등록, 수정, 삭제 기능을 제어합니다.
  */
 export default function DepartmentsPage() {
-    // 공통 인증 Context에서 사용자 권한 확인
-    const { hasRole } = useAuth();
-    const isAdmin = hasRole("ADMIN");
+    // 공통 인증 Context에서 상세 기능 권한 확인
+    const { hasPermission } = useAuth();
+
+    const canRead = hasPermission("DEPARTMENT_READ");
+    const canCreate = hasPermission("DEPARTMENT_CREATE");
+    const canUpdate = hasPermission("DEPARTMENT_UPDATE");
+    const canDelete = hasPermission("DEPARTMENT_DELETE");
+
+    // 수정 또는 삭제를 위한 상세 팝업 접근 권한
+    const canEdit = canRead && (canUpdate || canDelete);
 
     // 조회된 부서 목록을 저장하는 상태
     const [departments, setDepartments] = useState<Department[]>([]);
@@ -30,17 +38,10 @@ export default function DepartmentsPage() {
     // 부서 등록창 표시 여부
     const [isRegisterOpen, setIsRegisterOpen] = useState(false);
 
-    // 등록할 부서 코드
-    const [departmentCode, setDepartmentCode] = useState("");
-
-    // 등록할 부서명
-    const [departmentName, setDepartmentName] = useState("");
-
     // API 호출 중 여부
     const [loading, setLoading] = useState(true);
 
     // 수정 버튼을 클릭했을 때 선택한 부서 정보 저장
-    // null은 현재 선택된 부서가 없다는 의미
     const [editingDepartment, setEditingDepartment] =
         useState<Department | null>(null);
 
@@ -127,25 +128,36 @@ export default function DepartmentsPage() {
     );
 
     /**
-     * 전체 페이지 수가 줄어들었을 때
-     * 현재 페이지를 유효한 범위로 보정
+     * 상세 기능 권한 변경 시
+     * 접근 권한이 없는 팝업 닫기
      */
     useEffect(() => {
-        if (!isAdmin) {
+        if (!canCreate) {
             setIsRegisterOpen(false);
+        }
+
+        if (!canEdit) {
             setEditingDepartment(null);
         }
-    }, [isAdmin]);
+    }, [canCreate, canEdit]);
 
     /**
      * 부서 목록 조회 및 화면 상태 갱신
      *
-     * api.ts에서 부서 목록을 가져와
-     * departments 상태에 저장합니다.
-     *
+     * @param keyword - 부서 검색 조건
      * @returns Promise<void>
      */
-    async function fetchDepartments(keyword: string = ""): Promise<void> {
+    async function fetchDepartments(
+        keyword: string = ""
+    ): Promise<void> {
+
+        // 조회 권한이 없는 경우 API 호출 차단
+        if (!canRead) {
+            setDepartments([]);
+            setLoading(false);
+            return;
+        }
+
         try {
             setLoading(true);
 
@@ -168,10 +180,19 @@ export default function DepartmentsPage() {
         }
     }
 
-    // 화면이 처음 표시될 때 부서 목록 조회
+    /**
+     * 최초 화면 진입 및 조회 권한 변경 시
+     * 부서 목록 조회
+     */
     useEffect(() => {
+        if (!canRead) {
+            setDepartments([]);
+            setLoading(false);
+            return;
+        }
+
         void fetchDepartments();
-    }, []);
+    }, [canRead]);
 
     /**
      * 부서 등록 처리
@@ -182,7 +203,7 @@ export default function DepartmentsPage() {
      * @returns Promise<void>
      */
     async function handleRegisterDepartment(): Promise<void> {
-        if (!isAdmin) {
+        if (!canCreate) {
             showAlert("해당 작업을 수행할 권한이 없습니다.", "권한 오류");
             return;
         }
@@ -197,6 +218,7 @@ export default function DepartmentsPage() {
         }
 
         try {
+
             // 부서 등록 API 호출
             await createDepartmentApi(code, name, newDepartment.use_yn);
 
@@ -235,7 +257,7 @@ export default function DepartmentsPage() {
      * @returns Promise<void>
      */
     async function handleUpdateDepartment(): Promise<void> {
-        if (!isAdmin) {
+        if (!canUpdate) {
             showAlert("해당 작업을 수행할 권한이 없습니다.", "권한 오류");
             return;
         }
@@ -252,6 +274,7 @@ export default function DepartmentsPage() {
         }
 
         try {
+
             // 수정 API 호출
             await updateDepartmentApi(
                 editingDepartment.department_id,
@@ -288,7 +311,7 @@ export default function DepartmentsPage() {
      * @returns Promise<void>
      */
     async function handleDeleteDepartment(): Promise<void> {
-        if (!isAdmin) {
+        if (!canDelete) {
             showAlert("해당 작업을 수행할 권한이 없습니다.", "권한 오류");
             return;
         }
@@ -303,7 +326,8 @@ export default function DepartmentsPage() {
         if (!confirmed) return;
 
         try {
-            // 부서 삭제 API 호출
+
+            // 삭제 API 호출
             await deleteDepartmentApi(editingDepartment.department_id);
 
             // 수정 팝업 닫기
@@ -333,7 +357,7 @@ export default function DepartmentsPage() {
                     부서 관리
                 </h1>
 
-                {isAdmin && (
+                {canCreate && (
                     <button
                         type="button"
                         onClick={() => setIsRegisterOpen(true)}
@@ -345,83 +369,89 @@ export default function DepartmentsPage() {
             </div>
 
             {/* 부서 조건 조회 */}
-            <DepartmentSearch
-                onSearch={(keyword) => {
-                    setSearchKeyword(keyword);
-                    setCurrentPage(1);
-                    void fetchDepartments(keyword);
-                }}
-            />
+            {canRead && (
+                <DepartmentSearch
+                    onSearch={(keyword) => {
+                        setSearchKeyword(keyword);
+                        setCurrentPage(1);
+                        void fetchDepartments(keyword);
+                    }}
+                />
+            )}
 
             {/* 부서 목록 테이블 */}
             <DepartmentTable
-                departments={paginatedDepartments}
-                loading={loading}
-                canEdit={isAdmin}
+                departments={canRead ? paginatedDepartments : []}
+                loading={canRead && loading}
+                canEdit={canEdit}
                 onEdit={(department) => {
-                    if (!isAdmin) return;
+                    if (!canEdit) return;
                     setEditingDepartment(department);
                 }}
             />
 
             {/* 전체 건수 및 페이지 이동 */}
-            <div className="pagination">
+            {canRead && (
+                <div className="pagination">
 
-                {/* 전체 부서 건수 */}
-                <div className="pagination-info">
-                    전체 {departments.length}건
-                </div>
+                    {/* 전체 부서 건수 */}
+                    <div className="pagination-info">
+                        전체 {departments.length}건
+                    </div>
 
-                {/* 페이지 이동 */}
-                <div className="pagination-controls">
+                    {/* 페이지 이동 */}
+                    <div className="pagination-controls">
 
-                    {/* 이전 페이지 */}
-                    <button
-                        type="button"
-                        onClick={() => setCurrentPage(currentPage - 1)}
-                        disabled={currentPage === 1}
-                        className="pagination-button"
-                    >
-                        이전
-                    </button>
-
-                    {/* 페이지 번호 */}
-                    {Array.from(
-                        { length: totalPages },
-                        (_, index) => index + 1
-                    ).map((page) => (
+                        {/* 이전 페이지 */}
                         <button
-                            key={page}
                             type="button"
-                            onClick={() => setCurrentPage(page)}
-                            className={`pagination-button ${
-                                currentPage === page
-                                    ? "pagination-button-active"
-                                    : ""
-                            }`}
+                            onClick={() => setCurrentPage(currentPage - 1)}
+                            disabled={currentPage === 1}
+                            className="pagination-button"
                         >
-                            {page}
+                            이전
                         </button>
-                    ))}
 
-                    {/* 다음 페이지 */}
-                    <button
-                        type="button"
-                        onClick={() => setCurrentPage(currentPage + 1)}
-                        disabled={currentPage >= totalPages}
-                        className="pagination-button"
-                    >
-                        다음
-                    </button>
+                        {/* 페이지 번호 */}
+                        {Array.from(
+                            { length: totalPages },
+                            (_, index) => index + 1
+                        ).map((page) => (
+                            <button
+                                key={page}
+                                type="button"
+                                onClick={() => setCurrentPage(page)}
+                                className={`pagination-button ${
+                                    currentPage === page
+                                        ? "pagination-button-active"
+                                        : ""
+                                }`}
+                            >
+                                {page}
+                            </button>
+                        ))}
 
+                        {/* 다음 페이지 */}
+                        <button
+                            type="button"
+                            onClick={() => setCurrentPage(currentPage + 1)}
+                            disabled={currentPage >= totalPages}
+                            className="pagination-button"
+                        >
+                            다음
+                        </button>
+
+                    </div>
                 </div>
-            </div>
+            )}
 
             {/* 부서 등록 팝업 */}
-            {isAdmin && isRegisterOpen && (
+            {canCreate && isRegisterOpen && (
                 <DepartmentForm
                     mode="create"
                     department={newDepartment}
+                    canUpdate={canUpdate}
+                    canDelete={false}
                     onChange={setNewDepartment}
                     onClose={() => setIsRegisterOpen(false)}
                     onSave={handleRegisterDepartment}
@@ -429,10 +459,12 @@ export default function DepartmentsPage() {
             )}
 
             {/* 부서 수정 팝업 */}
-            {isAdmin && editingDepartment && (
+            {canEdit && editingDepartment && (
                 <DepartmentForm
                     mode="edit"
                     department={editingDepartment}
+                    canUpdate={canUpdate}
+                    canDelete={canDelete}
                     onChange={setEditingDepartment}
                     onClose={() => setEditingDepartment(null)}
                     onSave={handleUpdateDepartment}

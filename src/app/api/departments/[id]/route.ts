@@ -4,13 +4,14 @@ import {
     deleteDepartment,
 } from "@/features/departments/service";
 import { Prisma } from "@/generated/prisma/client";
-import { getAuthenticatedUser } from "@/lib/api-auth";
-import { hasRole } from "@/lib/api-permission";
+import { requirePermission } from "@/lib/api-permission";
 
 /**
  * 부서 정보 수정 API
  *
  * PUT /api/departments/{id}
+ *
+ * 로그인 인증 및 부서 수정 권한이 있는 사용자만 수정할 수 있습니다.
  *
  * @param request - HTTP 요청 객체
  * @param context - URL에서 전달된 부서 ID
@@ -22,39 +23,17 @@ export async function PUT(
 ) {
     try {
         /**
-         * 공통 로그인 인증 검사
+         * 공통 인증 및 부서 수정 권한 검사
          *
-         * JWT 유효성 및 DB 사용자 활성 상태 확인
-         * 인증 실패 시 HTTP 401 반환
+         * 1. JWT 및 DB 사용자 활성 상태 검증
+         * 2. DEPARTMENT_UPDATE 권한 확인
+         * 3. 인증 실패 시 HTTP 401 반환
+         * 4. 권한 부족 시 HTTP 403 반환
          */
-        const user = await getAuthenticatedUser();
+        const auth = await requirePermission("DEPARTMENT_UPDATE");
 
-        if (!user) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    message: "로그인이 필요합니다.",
-                },
-                { status: 401 }
-            );
-        }
-
-        /**
-         * 관리자 권한 검사
-         *
-         * ADMIN 권한이 없는 사용자는 수정 및 삭제 불가
-         * 권한 부족 시 HTTP 403 반환
-         */
-        const isAdmin = await hasRole(user.userId, "ADMIN");
-
-        if (!isAdmin) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    message: "해당 작업에 대한 권한이 없습니다.",
-                },
-                { status: 403 }
-            );
+        if (!auth.success) {
+            return auth.response;
         }
 
         // URL에서 부서 ID 추출
@@ -114,6 +93,7 @@ export async function PUT(
             success: true,
             data: department,
         });
+
     } catch (error) {
         // 부서 수정 오류 기록
         console.error("부서 수정 오류:", error);
@@ -165,6 +145,8 @@ export async function PUT(
  *
  * DELETE /api/departments/{id}
  *
+ * 로그인 인증 및 부서 삭제 권한이 있는 사용자만 삭제할 수 있습니다.
+ *
  * @param request - HTTP 요청 객체
  * @param context - URL에서 전달된 부서 ID
  * @returns 삭제된 부서 정보
@@ -175,39 +157,17 @@ export async function DELETE(
 ) {
     try {
         /**
-         * 공통 로그인 인증 검사
+         * 공통 인증 및 부서 삭제 권한 검사
          *
-         * JWT 유효성 및 DB 사용자 활성 상태 확인
-         * 인증 실패 시 HTTP 401 반환
+         * 1. JWT 및 DB 사용자 활성 상태 검증
+         * 2. DEPARTMENT_DELETE 권한 확인
+         * 3. 인증 실패 시 HTTP 401 반환
+         * 4. 권한 부족 시 HTTP 403 반환
          */
-        const user = await getAuthenticatedUser();
+        const auth = await requirePermission("DEPARTMENT_DELETE");
 
-        if (!user) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    message: "로그인이 필요합니다.",
-                },
-                { status: 401 }
-            );
-        }
-
-        /**
-         * 관리자 권한 검사
-         *
-         * ADMIN 권한이 없는 사용자는 수정 및 삭제 불가
-         * 권한 부족 시 HTTP 403 반환
-         */
-        const isAdmin = await hasRole(user.userId, "ADMIN");
-
-        if (!isAdmin) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    message: "해당 작업에 대한 권한이 없습니다.",
-                },
-                { status: 403 }
-            );
+        if (!auth.success) {
+            return auth.response;
         }
 
         // URL에서 삭제할 부서 ID 추출

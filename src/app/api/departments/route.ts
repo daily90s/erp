@@ -2,52 +2,96 @@ import { NextResponse } from "next/server";
 import {
     getDepartments,
     createDepartment,
+    getDepartmentReferences,
 } from "@/features/departments/service";
 import { Prisma } from "@/generated/prisma/client";
-import { getAuthenticatedUser } from "@/lib/api-auth";
-import { hasRole } from "@/lib/api-permission";
+import {
+    requirePermission,
+    requireBasicReadPermission,
+} from "@/lib/api-permission";
 
 /**
  * 부서 목록 조회 API
  *
  * 요청 URL에서 검색어를 추출하여 서비스 계층에 전달합니다.
- * 로그인 인증에 성공한 사용자만 조회할 수 있습니다.
+ * 로그인 인증 및 부서 조회 권한이 있는 사용자만 조회할 수 있습니다.
+ *
+ * @param request - HTTP 요청 객체
+ * @returns 부서 목록 조회 결과
+ */
+/**
+ * 부서 목록 조회 API
+ *
+ * GET /api/departments
+ * - 부서 관리용 목록 조회
+ * - 메뉴 접근 권한 및 상세 조회 권한 필요
+ *
+ * GET /api/departments?mode=reference
+ * - 기본 참조 목록 조회
+ * - 기본 조회 권한 필요
+ * - 업무에 필요한 기본 컬럼만 반환
  *
  * @param request - HTTP 요청 객체
  * @returns 부서 목록 조회 결과
  */
 export async function GET(request: Request) {
     try {
-        /**
-         * 로그인 인증 검사
-         *
-         * 1. 공통 인증 함수 호출
-         * 2. JWT 및 DB 사용자 활성 상태 검증
-         * 3. 인증 실패 시 HTTP 401 반환
-         */
-        const user = await getAuthenticatedUser();
+        // 요청 URL에서 조회 모드 및 검색 조건 추출
+        const { searchParams } = new URL(request.url);
+        const mode = searchParams.get("mode");
+        const keyword = searchParams.get("keyword")?.trim() ?? "";
 
-        if (!user) {
+        // 지원하지 않는 조회 모드 차단
+        if (mode !== null && mode !== "reference") {
             return NextResponse.json(
                 {
                     success: false,
-                    message: "로그인이 필요합니다.",
+                    message: "지원하지 않는 조회 방식입니다.",
                 },
-                { status: 401 }
+                { status: 400 }
             );
         }
 
-        // GET은 로그인 사용자 모두 조회 가능
-        // ADMIN 역할 검사는 수행하지 않음
+        /**
+         * 기본 참조 조회
+         *
+         * 메뉴 접근 권한과 독립적으로
+         * 기본 조회 권한을 검사합니다.
+         */
+        if (mode === "reference") {
+            const auth =
+                await requireBasicReadPermission("DEPARTMENT_READ");
 
-        // 요청 URL에서 검색 조건 추출
-        const { searchParams } = new URL(request.url);
-        const keyword = searchParams.get("keyword")?.trim() ?? "";
+            if (!auth.success) {
+                return auth.response;
+            }
 
-        // 서비스 계층을 호출하여 부서 목록 조회
+            // 기본 참조 컬럼만 조회
+            const departments =
+                await getDepartmentReferences();
+
+            return NextResponse.json({
+                success: true,
+                data: departments,
+            });
+        }
+
+        /**
+         * 관리용 부서 조회
+         *
+         * 기존 메뉴 접근 권한 및
+         * 상세 기능 권한 검사 방식을 유지합니다.
+         */
+        const auth =
+            await requirePermission("DEPARTMENT_READ");
+
+        if (!auth.success) {
+            return auth.response;
+        }
+
+        // 관리용 부서 목록 조회
         const departments = await getDepartments(keyword);
 
-        // 조회 성공 시 부서 목록 반환
         return NextResponse.json({
             success: true,
             data: departments,
@@ -57,7 +101,6 @@ export async function GET(request: Request) {
         // 서버 콘솔에 오류 기록
         console.error("부서 목록 조회 오류:", error);
 
-        // 조회 실패 시 HTTP 500 응답
         return NextResponse.json(
             {
                 success: false,
@@ -77,7 +120,7 @@ export async function GET(request: Request) {
  * 프론트엔드에서 전달한 부서 코드와 부서명을 검증한 후
  * departments 테이블에 새로운 부서를 등록합니다.
  *
- * 로그인 인증 및 ADMIN 권한이 있는 사용자만 등록할 수 있습니다.
+ * 로그인 인증 및 부서 등록 권한이 있는 사용자만 등록할 수 있습니다.
  *
  * 요청 JSON 예시:
  * {
@@ -92,40 +135,17 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
     try {
         /**
-         * 로그인 인증 검사
+         * 공통 인증 및 부서 등록 권한 검사
          *
-         * 1. 공통 인증 함수 호출
-         * 2. JWT 및 DB 사용자 활성 상태 검증
+         * 1. JWT 및 DB 사용자 활성 상태 검증
+         * 2. DEPARTMENT_CREATE 권한 확인
          * 3. 인증 실패 시 HTTP 401 반환
+         * 4. 권한 부족 시 HTTP 403 반환
          */
-        const user = await getAuthenticatedUser();
+        const auth = await requirePermission("DEPARTMENT_CREATE");
 
-        if (!user) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    message: "로그인이 필요합니다.",
-                },
-                { status: 401 }
-            );
-        }
-
-        /**
-         * 관리자 권한 검사
-         *
-         * ADMIN 권한이 없는 사용자는 부서 등록 불가
-         * 권한 부족 시 HTTP 403 반환
-         */
-        const isAdmin = await hasRole(user.userId, "ADMIN");
-
-        if (!isAdmin) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    message: "해당 작업에 대한 권한이 없습니다.",
-                },
-                { status: 403 }
-            );
+        if (!auth.success) {
+            return auth.response;
         }
 
         // 클라이언트에서 전달한 JSON 요청 본문 읽기

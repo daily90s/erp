@@ -110,3 +110,27 @@ export async function deleteDepartment(departmentId: number) {
         },
     });
 }
+
+/**
+ * 사원 관리용 부서 참조 목록 조회
+ *
+ * - 사원 등록 및 수정 시 소속 부서 선택에 사용
+ * - 부서 관리용 전체 조회와 분리
+ * - 업무에 필요한 최소 데이터만 반환
+ *
+ * @returns 부서 참조 목록
+ */
+export async function getDepartmentReferences() {
+    return prisma.departments.findMany({
+        select: {
+            department_id: true,
+            department_code: true,
+            department_name: true,
+            use_yn: true,
+        },
+
+        orderBy: {
+            department_id: "asc",
+        },
+    });
+}

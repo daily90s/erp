@@ -1,5 +1,8 @@
+import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getAuthenticatedUser } from "@/lib/api-auth";
 import { getEffectivePermissions } from "@/features/permissions/service";
+import type { EffectivePermissions } from "@/features/permissions/service";
 
 /**
  * API 공통 사용자 권한 검사
@@ -79,7 +82,7 @@ export async function hasPermission(
 }
 
 /**
- * 사용자의 복수 상세 기능 권한 확인
+ * 사용자의 복수 상세 기능 권한 확인 (AND)
  *
  * - 권한 정보를 한 번만 조회
  * - 요청한 모든 상세 기능 권한을 보유해야 허용
@@ -109,4 +112,188 @@ export async function hasPermissions(
         (permissionCode) =>
             permissionSet.has(permissionCode)
     );
+}
+
+/**
+ * API 접근 권한 검사 결과 타입
+ *
+ * - 인증 및 권한 검사 성공 시 사용자 정보와 유효 권한 반환
+ * - 검사 실패 시 HTTP 오류 응답 반환
+ */
+export type PermissionCheckResult =
+    | {
+    success: true;
+    user: NonNullable<
+        Awaited<ReturnType<typeof getAuthenticatedUser>>
+    >;
+    effectivePermissions: EffectivePermissions;
+}
+    | {
+    success: false;
+    response: NextResponse;
+};
+
+/**
+ * API 공통 인증 및 단일 상세 기능 권한 검사
+ *
+ * - 공통 복수 권한 검사 함수 재사용
+ * - 기존 단일 권한 검사 방식 유지
+ *
+ * @param permissionCode - 필요한 상세 기능 권한 코드
+ * @returns 인증 및 권한 검사 결과
+ */
+export async function requirePermission(
+    permissionCode: string
+): Promise<PermissionCheckResult> {
+
+    return requireAnyPermission([permissionCode]);
+}
+
+/**
+ * API 공통 인증 및 복수 상세 기능 권한 검사 (OR)
+ *
+ * 1. JWT 및 사용자 활성 상태 확인
+ * 2. 사용자 유효 권한 조회
+ * 3. 요청한 상세 기능 권한 중 하나 이상 보유 여부 확인
+ * 4. 인증된 사용자 정보 및 유효 권한 반환
+ *
+ * 상세 기능 권한 산출 시 메뉴 접근 권한도 함께
+ * 반영되므로 별도의 메뉴 권한 검사는 수행하지 않습니다.
+ *
+ * 검사 대상 권한이 없는 경우 접근을 거부합니다.
+ *
+ * @param permissionCodes - 허용할 상세 기능 권한 코드 목록
+ * @returns 인증 및 권한 검사 결과
+ */
+export async function requireAnyPermission(
+    permissionCodes: string[]
+): Promise<PermissionCheckResult> {
+
+    // 1. 로그인 인증 및 계정 활성 상태 확인
+    const user = await getAuthenticatedUser();
+
+    if (!user) {
+        return {
+            success: false,
+            response: NextResponse.json(
+                {
+                    success: false,
+                    message: "로그인이 필요합니다.",
+                },
+                {
+                    status: 401,
+                }
+            ),
+        };
+    }
+
+    // 2. 사용자의 유효 권한 조회
+    const effectivePermissions =
+        await getEffectivePermissions(user.userId);
+
+    // 3. 유효 상세 권한을 Set으로 변환
+    const permissionSet = new Set(
+        effectivePermissions.permissions
+    );
+
+    // 4. 요청한 권한 중 하나 이상 보유 여부 확인
+    const hasRequiredPermission = permissionCodes.some(
+        (permissionCode) =>
+            permissionSet.has(permissionCode)
+    );
+
+    // 권한 미보유 또는 검사 대상이 없는 경우 접근 거부
+    if (!hasRequiredPermission) {
+        return {
+            success: false,
+            response: NextResponse.json(
+                {
+                    success: false,
+                    message: "접근 권한이 없습니다.",
+                },
+                {
+                    status: 403,
+                }
+            ),
+        };
+    }
+
+    // 5. 인증 및 권한 검사 성공
+    return {
+        success: true,
+        user,
+        effectivePermissions,
+    };
+}
+
+/**
+ * API 공통 인증 및 기본 조회 권한 검사
+ *
+ * 1. JWT 및 사용자 활성 상태 확인
+ * 2. 사용자 유효 권한 조회
+ * 3. 기본 조회 권한 보유 여부 확인
+ * 4. 인증된 사용자 정보 및 유효 권한 반환
+ *
+ * - GENERAL 등급의 조회 권한만 허용
+ * - 메뉴 접근 권한 보유 여부와 독립적으로 검사
+ * - 비활성 메뉴 및 상세 기능 권한 제외
+ * - 개인정보 및 업무 제한 조회 권한 제외
+ *
+ * @param permissionCode - 필요한 기본 조회 권한 코드
+ * @returns 인증 및 권한 검사 결과
+ */
+export async function requireBasicReadPermission(
+    permissionCode: string
+): Promise<PermissionCheckResult> {
+
+    // 1. 로그인 인증 및 계정 활성 상태 확인
+    const user = await getAuthenticatedUser();
+
+    if (!user) {
+        return {
+            success: false,
+            response: NextResponse.json(
+                {
+                    success: false,
+                    message: "로그인이 필요합니다.",
+                },
+                {
+                    status: 401,
+                }
+            ),
+        };
+    }
+
+    // 2. 사용자의 유효 권한 조회
+    const effectivePermissions =
+        await getEffectivePermissions(user.userId);
+
+    // 3. 기본 조회 권한 보유 여부 확인
+    const hasRequiredPermission =
+        effectivePermissions.basicReadPermissions.includes(
+            permissionCode
+        );
+
+    // 4. 기본 조회 권한 미보유 시 접근 거부
+    if (!hasRequiredPermission) {
+        return {
+            success: false,
+            response: NextResponse.json(
+                {
+                    success: false,
+                    message: "조회 권한이 없습니다.",
+                },
+                {
+                    status: 403,
+                }
+            ),
+        };
+    }
+
+    // 5. 인증 및 권한 검사 성공
+    return {
+        success: true,
+        user,
+        effectivePermissions,
+    };
 }

@@ -12,3 +12,16 @@ export interface Department {
     create_dt?: string;
     update_dt?: string | null;
 }
+
+/**
+ * 부서 기본 참조 조회 타입
+ *
+ * 다른 업무 화면에서 부서를 선택하거나
+ * 참조할 때 사용하는 최소한의 부서 정보입니다.
+ */
+export interface DepartmentReference {
+    department_id: number;
+    department_code: string;
+    department_name: string;
+    use_yn: "Y" | "N";
+}

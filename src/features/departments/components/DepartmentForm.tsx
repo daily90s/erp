@@ -6,6 +6,8 @@ import type { Department } from "@/features/departments/types";
 interface DepartmentFormProps {
     mode: "create" | "edit";
     department: Department;
+    canUpdate: boolean;
+    canDelete: boolean;
     onChange: (department: Department) => void;
     onClose: () => void;
     onSave: () => void;
@@ -18,8 +20,12 @@ interface DepartmentFormProps {
  * 선택한 부서 정보를 입력창에 표시하고,
  * 변경된 값을 부모 컴포넌트에 전달합니다.
  *
+ * 상세 기능 권한에 따라 입력 필드 및 버튼을 제어합니다.
+ *
  * @param mode - 폼 동작 모드 (create: 등록, edit: 수정)
  * @param department - 등록 또는 수정할 부서 정보
+ * @param canUpdate - 부서 수정 권한 보유 여부
+ * @param canDelete - 부서 삭제 권한 보유 여부
  * @param onChange - 부서 정보 변경 처리 함수
  * @param onClose - 폼 닫기 처리 함수
  * @param onSave - 부서 등록 또는 수정 처리 함수
@@ -28,11 +34,16 @@ interface DepartmentFormProps {
 export default function DepartmentForm({
                                            mode,
                                            department,
+                                           canUpdate,
+                                           canDelete,
                                            onChange,
                                            onClose,
                                            onSave,
                                            onDelete,
                                        }: DepartmentFormProps) {
+
+    // 등록 모드 또는 수정 권한 보유 시 입력 및 저장 허용
+    const canEditFields = mode === "create" || canUpdate;
 
     return (
         <div className="modal-overlay">
@@ -41,7 +52,11 @@ export default function DepartmentForm({
                 {/* 팝업 제목 */}
                 <div className="modal-header">
                     <h2 className="modal-title">
-                        {mode === "create" ? "부서 등록" : "부서 수정"}
+                        {mode === "create"
+                            ? "부서 등록"
+                            : canUpdate
+                                ? "부서 수정"
+                                : "부서 상세"}
                     </h2>
                 </div>
 
@@ -57,6 +72,7 @@ export default function DepartmentForm({
                         <input
                             type="text"
                             value={department.department_code}
+                            readOnly={!canEditFields}
                             onChange={(e) =>
                                 onChange({
                                     ...department,
@@ -76,6 +92,7 @@ export default function DepartmentForm({
                         <input
                             type="text"
                             value={department.department_name}
+                            readOnly={!canEditFields}
                             onChange={(e) =>
                                 onChange({
                                     ...department,
@@ -100,6 +117,7 @@ export default function DepartmentForm({
                                     name="use_yn"
                                     value="Y"
                                     checked={department.use_yn === "Y"}
+                                    disabled={!canEditFields}
                                     onChange={() =>
                                         onChange({
                                             ...department,
@@ -116,6 +134,7 @@ export default function DepartmentForm({
                                     name="use_yn"
                                     value="N"
                                     checked={department.use_yn === "N"}
+                                    disabled={!canEditFields}
                                     onChange={() =>
                                         onChange({
                                             ...department,
@@ -132,9 +151,9 @@ export default function DepartmentForm({
                     {/* 팝업 버튼 */}
                     <div className="form-actions justify-between">
 
-                        {/* 수정 모드에서만 삭제 버튼 표시 */}
+                        {/* 수정 모드 및 삭제 권한 보유 시 삭제 버튼 표시 */}
                         <div>
-                            {mode === "edit" && onDelete && (
+                            {mode === "edit" && canDelete && onDelete && (
                                 <button
                                     type="button"
                                     onClick={onDelete}
@@ -156,13 +175,16 @@ export default function DepartmentForm({
                                 취소
                             </button>
 
-                            <button
-                                type="button"
-                                onClick={onSave}
-                                className="btn-primary"
-                            >
-                                저장
-                            </button>
+                            {/* 등록 모드 또는 수정 권한 보유 시 저장 버튼 표시 */}
+                            {canEditFields && (
+                                <button
+                                    type="button"
+                                    onClick={onSave}
+                                    className="btn-primary"
+                                >
+                                    저장
+                                </button>
+                            )}
 
                         </div>
                     </div>

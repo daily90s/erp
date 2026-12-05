@@ -3,8 +3,7 @@ import {
     getRoles,
     createRole,
 } from "@/features/roles/service";
-import { getAuthenticatedUser } from "@/lib/api-auth";
-import { hasRole } from "@/lib/api-permission";
+import { requirePermission } from "@/lib/api-permission";
 
 /**
  * 권한 목록 조회
@@ -12,27 +11,27 @@ import { hasRole } from "@/lib/api-permission";
  * GET /api/roles
  *
  * - 로그인 인증 필요
+ * - 권한 목록 조회 권한 필요
  */
 export async function GET() {
     try {
         /**
-         * 공통 로그인 인증 검사
+         * 공통 인증 및 권한 목록 조회 검사
          *
-         * JWT 유효성 및 DB 사용자 활성 상태 확인
-         * 인증 실패 시 HTTP 401 반환
+         * 1. JWT 및 DB 사용자 활성 상태 검증
+         * 2. ROLE_READ 권한 확인
+         * 3. 인증 실패 시 HTTP 401 반환
+         * 4. 권한 부족 시 HTTP 403 반환
          */
-        const user = await getAuthenticatedUser();
+        const auth = await requirePermission("ROLE_READ");
 
-        if (!user) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    message: "로그인이 필요합니다.",
-                },
-                { status: 401 }
-            );
+        if (!auth.success) {
+            return auth.response;
         }
 
+        /**
+         * 권한 목록 조회
+         */
         const roles = await getRoles();
 
         return NextResponse.json({
@@ -58,50 +57,34 @@ export async function GET() {
  * POST /api/roles
  *
  * - 로그인 인증 필요
- * - ADMIN 권한 필요
+ * - 권한 등록 권한 필요
+ * - 시스템 권한 코드 사용 금지
+ * - 기본 USER 권한 자동 상속
  */
 export async function POST(request: Request) {
     try {
         /**
-         * 공통 로그인 인증 검사
+         * 공통 인증 및 권한 등록 검사
          *
-         * JWT 유효성 및 DB 사용자 활성 상태 확인
-         * 인증 실패 시 HTTP 401 반환
+         * 1. JWT 및 DB 사용자 활성 상태 검증
+         * 2. ROLE_CREATE 권한 확인
+         * 3. 인증 실패 시 HTTP 401 반환
+         * 4. 권한 부족 시 HTTP 403 반환
          */
-        const user = await getAuthenticatedUser();
+        const auth = await requirePermission("ROLE_CREATE");
 
-        if (!user) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    message: "로그인이 필요합니다.",
-                },
-                { status: 401 }
-            );
-        }
-
-        /**
-         * 관리자 권한 검사
-         *
-         * ADMIN 권한이 없는 사용자는 권한 등록 불가
-         * 권한 부족 시 HTTP 403 반환
-         */
-        const isAdmin = await hasRole(user.userId, "ADMIN");
-
-        if (!isAdmin) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    message: "해당 작업에 대한 권한이 없습니다.",
-                },
-                { status: 403 }
-            );
+        if (!auth.success) {
+            return auth.response;
         }
 
         const body = await request.json();
+
         const roleCode = body.role_code?.trim();
         const roleName = body.role_name?.trim();
 
+        /**
+         * 필수 입력값 검증
+         */
         if (!roleCode || !roleName) {
             return NextResponse.json(
                 {
@@ -112,6 +95,13 @@ export async function POST(request: Request) {
             );
         }
 
+        /**
+         * 신규 권한 등록
+         *
+         * - 시스템 권한 코드 사용 방지
+         * - 기본 USER 권한 자동 상속
+         * - 서비스 내부 트랜잭션 처리
+         */
         const role = await createRole(roleCode, roleName);
 
         return NextResponse.json(
