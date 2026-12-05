@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { updateUser } from "@/features/users/service";
-import { getAuthenticatedUser } from "@/lib/api-auth";
-import { hasRole } from "@/lib/api-permission";
+import { requirePermission } from "@/lib/api-permission";
 
 /**
  * 사용자 수정 API
@@ -11,8 +10,9 @@ import { hasRole } from "@/lib/api-permission";
  * - 로그인 ID 변경 불가
  * - 계정 활성화 / 비활성화
  * - 비밀번호 및 권한은 별도 관리
- * - 로그인 인증 및 ADMIN 권한 필요
- * - 관리자의 자기 계정 비활성화 금지
+ * - 로그인 인증 및 사용자 수정 권한 필요
+ * - 자기 계정 비활성화 금지
+ * - 일반 권한 보유자의 ADMIN 계정 수정 금지
  * - 마지막 활성 ADMIN 계정 비활성화 금지
  */
 export async function PUT(
@@ -21,43 +21,21 @@ export async function PUT(
 ) {
     try {
         /**
-         * 공통 로그인 인증 검사
+         * 공통 인증 및 사용자 수정 권한 검사
          *
-         * JWT 유효성 및 DB 사용자 활성 상태 확인
-         * 인증 실패 시 HTTP 401 반환
+         * 1. JWT 및 DB 사용자 활성 상태 검증
+         * 2. USER_UPDATE 권한 확인
+         * 3. 인증 실패 시 HTTP 401 반환
+         * 4. 권한 부족 시 HTTP 403 반환
          */
-        const authenticatedUser = await getAuthenticatedUser();
+        const auth = await requirePermission("USER_UPDATE");
 
-        if (!authenticatedUser) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    message: "로그인이 필요합니다.",
-                },
-                { status: 401 }
-            );
+        if (!auth.success) {
+            return auth.response;
         }
 
-        /**
-         * 관리자 권한 검사
-         *
-         * ADMIN 권한이 없는 사용자는 사용자 수정 불가
-         * 권한 부족 시 HTTP 403 반환
-         */
-        const isAdmin = await hasRole(
-            authenticatedUser.userId,
-            "ADMIN"
-        );
-
-        if (!isAdmin) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    message: "해당 작업에 대한 권한이 없습니다.",
-                },
-                { status: 403 }
-            );
-        }
+        // 인증된 사용자 정보
+        const authenticatedUser = auth.user;
 
         const { id } = await context.params;
         const userId = Number(id);
@@ -108,7 +86,9 @@ export async function PUT(
         }
 
         /**
-         * 관리자 자기 계정 비활성화 방지
+         * 자기 계정 비활성화 방지
+         *
+         * 사용자 수정 권한을 가진 모든 사용자에게 적용
          */
         if (
             userId === authenticatedUser.userId &&
@@ -117,7 +97,7 @@ export async function PUT(
             return NextResponse.json(
                 {
                     success: false,
-                    message: "자신의 관리자 계정은 비활성화할 수 없습니다.",
+                    message: "자신의 계정은 비활성화할 수 없습니다.",
                 },
                 { status: 403 }
             );
@@ -126,11 +106,16 @@ export async function PUT(
         /**
          * 사용자 계정 활성화 여부 수정
          *
-         * 서비스에서 마지막 활성 ADMIN 계정 보호
+         * - 인증된 요청자의 사용자 ID 전달
+         * - 서비스에서 요청자 계정 활성 상태 재검증
+         * - 서비스에서 자기 계정 비활성화 방지
+         * - 일반 권한 보유자의 ADMIN 계정 수정 방지
+         * - 마지막 활성 ADMIN 계정 보호
          */
         const user = await updateUser(
             userId,
-            is_active
+            is_active,
+            authenticatedUser.userId
         );
 
         return NextResponse.json({
@@ -140,6 +125,22 @@ export async function PUT(
         });
 
     } catch (error) {
+        /**
+         * 요청자 계정 유효성 재검증 실패
+         */
+        if (
+            error instanceof Error &&
+            error.message === "유효하지 않은 사용자 계정입니다."
+        ) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: error.message,
+                },
+                { status: 401 }
+            );
+        }
+
         /**
          * 존재하지 않는 사용자 처리
          */
@@ -165,12 +166,22 @@ export async function PUT(
         }
 
         /**
-         * 마지막 활성 ADMIN 계정 비활성화 방지
+         * 사용자 계정 보호 정책 위반
+         *
+         * - 자기 계정 비활성화 방지
+         * - 일반 권한 보유자의 ADMIN 계정 수정 방지
+         * - 마지막 활성 ADMIN 계정 비활성화 방지
          */
         if (
             error instanceof Error &&
-            error.message ===
-            "마지막 관리자 계정은 비활성화할 수 없습니다."
+            (
+                error.message ===
+                "자신의 계정은 비활성화할 수 없습니다." ||
+                error.message ===
+                "관리자 계정은 관리자만 수정할 수 있습니다." ||
+                error.message ===
+                "마지막 관리자 계정은 비활성화할 수 없습니다."
+            )
         ) {
             return NextResponse.json(
                 {
@@ -181,6 +192,9 @@ export async function PUT(
             );
         }
 
+        /**
+         * 기타 사용자 수정 오류 처리
+         */
         console.error("사용자 수정 실패:", error);
 
         return NextResponse.json(

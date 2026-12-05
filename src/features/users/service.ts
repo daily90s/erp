@@ -679,15 +679,20 @@ export async function registerUser(
  * - 로그인 ID 변경 불가
  * - 계정 활성화 여부 변경
  * - 비밀번호 및 권한은 별도 관리
+ * - 요청자 계정 활성 상태 재검증
+ * - 자기 계정 비활성화 방지
+ * - 일반 권한 보유자의 ADMIN 계정 수정 방지
  * - 마지막 활성 ADMIN 계정 비활성화 방지
  * - 관리자 권한 해제와 동일한 DB 잠금 사용
  *
  * @param userId 수정할 사용자 ID
  * @param isActive 계정 활성화 여부
+ * @param authenticatedUserId 요청자 사용자 ID
  */
 export async function updateUser(
     userId: number,
-    isActive: boolean
+    isActive: boolean,
+    authenticatedUserId: number
 ) {
     return prisma.$transaction(async (tx) => {
 
@@ -696,8 +701,71 @@ export async function updateUser(
          *
          * - 관리자 권한 해제와 동일한 잠금 사용
          * - 동시 요청에 의한 마지막 활성 관리자 상실 방지
+         * - 관리자 권한 검사와 계정 상태 변경을
+         *   동일한 트랜잭션에서 처리
          */
         await lockAdminRole(tx);
+
+        /**
+         * 요청자 정보 조회
+         *
+         * - 계정 활성 상태 재검증
+         * - ADMIN 시스템 권한 보유 여부 확인
+         */
+        const authenticatedUser = await tx.users.findUnique({
+            where: {
+                user_id: authenticatedUserId,
+            },
+            select: {
+                is_active: true,
+                user_roles: {
+                    select: {
+                        roles: {
+                            select: {
+                                role_code: true,
+                                is_system: true,
+                                use_yn: true,
+                            },
+                        },
+                    },
+                },
+            },
+        });
+
+        /**
+         * 요청자 계정 유효성 재검증
+         */
+        if (!authenticatedUser || !authenticatedUser.is_active) {
+            throw new Error(
+                "유효하지 않은 사용자 계정입니다."
+            );
+        }
+
+        /**
+         * 요청자의 활성 ADMIN 권한 보유 여부 확인
+         */
+        const isAuthenticatedUserAdmin =
+            authenticatedUser.user_roles.some(
+                (userRole) =>
+                    userRole.roles.role_code === "ADMIN" &&
+                    userRole.roles.is_system &&
+                    userRole.roles.use_yn === "Y"
+            );
+
+        /**
+         * 자기 계정 비활성화 방지
+         *
+         * API 이외의 경로에서 서비스를 호출하더라도
+         * 동일한 보호 정책 적용
+         */
+        if (
+            userId === authenticatedUserId &&
+            !isActive
+        ) {
+            throw new Error(
+                "자신의 계정은 비활성화할 수 없습니다."
+            );
+        }
 
         /**
          * 수정 대상 사용자 조회
@@ -732,9 +800,36 @@ export async function updateUser(
         }
 
         /**
-         * 활성 ADMIN 권한 보유 여부 확인
+         * ADMIN 시스템 권한 보유 여부 확인
+         *
+         * 관리자 계정 보호는 권한 사용 여부와 관계없이 적용
          */
         const isTargetAdmin =
+            targetUser.user_roles.some(
+                (userRole) =>
+                    userRole.roles.role_code === "ADMIN" &&
+                    userRole.roles.is_system
+            );
+
+        /**
+         * 일반 권한 보유자의 ADMIN 계정 수정 방지
+         *
+         * USER_UPDATE 권한이 있더라도
+         * ADMIN 계정은 활성 ADMIN 권한 보유자만 수정 가능
+         */
+        if (
+            isTargetAdmin &&
+            !isAuthenticatedUserAdmin
+        ) {
+            throw new Error(
+                "관리자 계정은 관리자만 수정할 수 있습니다."
+            );
+        }
+
+        /**
+         * 수정 대상자의 활성 ADMIN 권한 보유 여부 확인
+         */
+        const isTargetActiveAdmin =
             targetUser.user_roles.some(
                 (userRole) =>
                     userRole.roles.role_code === "ADMIN" &&
@@ -748,7 +843,7 @@ export async function updateUser(
         if (
             !isActive &&
             targetUser.is_active &&
-            isTargetAdmin
+            isTargetActiveAdmin
         ) {
             /**
              * 현재 활성 관리자 계정 수 조회

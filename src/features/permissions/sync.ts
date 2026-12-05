@@ -192,13 +192,18 @@ export async function syncPermissionRegistry() {
         }
 
         /**
-         * 5. 기본 USER 상세 기능 권한 등록
+         * 5. 기본 USER 상세 기능 권한 동기화
+         *
+         * - GENERAL 등급의 기본 조회 권한 자동 부여
+         * - 기본 부여 대상에서 제외된 권한 회수
+         * - 다른 ROLE의 권한 부여 정보는 유지
          */
+        const defaultPermissionIds: number[] = [];
+
         for (
             const permissionCode of
             DEFAULT_USER_ACCESS.permissionCodes
             ) {
-
             const permissionId =
                 permissionIds.get(permissionCode);
 
@@ -208,6 +213,25 @@ export async function syncPermissionRegistry() {
                 );
             }
 
+            defaultPermissionIds.push(permissionId);
+        }
+
+        /**
+         * 기본 USER 부여 대상에서 제외된 권한 회수
+         */
+        await tx.role_permissions.deleteMany({
+            where: {
+                role_id: defaultRole.role_id,
+                permission_id: {
+                    notIn: defaultPermissionIds,
+                },
+            },
+        });
+
+        /**
+         * 기본 USER 상세 기능 권한 등록
+         */
+        for (const permissionId of defaultPermissionIds) {
             await tx.role_permissions.upsert({
                 where: {
                     role_id_permission_id: {

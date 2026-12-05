@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import type { SidebarMenu } from "@/features/permissions/types";
+import { DEFAULT_USER_ACCESS } from "@/features/permissions/registry";
 
 /**
  * 사용자의 유효 권한 목록 조회
@@ -113,7 +114,12 @@ export async function getEffectiveRoles(userId: number) {
 export interface EffectivePermissions {
     roles: string[];
     menus: string[];
+
+    // 메뉴 접근 권한이 반영된 상세 기능 권한
     permissions: string[];
+
+    // 메뉴 접근 권한과 독립적인 기본 조회 권한
+    basicReadPermissions: string[];
 
     // 사이드바 화면 구성용 메뉴 계층
     sidebarMenus: SidebarMenu[];
@@ -126,6 +132,7 @@ export interface EffectivePermissions {
  * - ADMIN은 사용 중인 전체 메뉴 및 기능 허용
  * - 비활성 메뉴 및 하위 메뉴 제외
  * - 접근 가능한 메뉴의 상세 기능만 허용
+ * - 기본 조회 권한은 메뉴 접근 권한과 독립적으로 산출
  *
  * @param userId - 사용자 ID
  * @returns 사용자의 최종 접근 권한 정보
@@ -153,6 +160,7 @@ export async function getEffectivePermissions(
             roles: [],
             menus: [],
             permissions: [],
+            basicReadPermissions: [],
             sidebarMenus: [],
         };
     }
@@ -356,7 +364,13 @@ export async function getEffectivePermissions(
         }
     }
 
-    // 사용 가능한 상세 기능 권한 조회
+    /**
+     * 사용 가능한 상세 기능 권한 조회
+     *
+     * - 메뉴 접근 권한이 있는 경우에만 허용
+     * - 비활성 상세 기능 권한 제외
+     * - 직접 부여 및 상속 권한 반영
+     */
     const permissions = await prisma.permissions.findMany({
         where: {
             use_yn: "Y",
@@ -382,13 +396,68 @@ export async function getEffectivePermissions(
         },
     });
 
+    /**
+     * 기본 조회 권한 산출
+     *
+     * - GENERAL 등급으로 정의된 권한만 허용
+     * - 메뉴 접근 권한 보유 여부와 독립적으로 조회
+     * - 비활성 메뉴 및 상위 메뉴 제외
+     * - 비활성 상세 기능 권한 제외
+     * - 직접 부여 및 상속 권한 반영
+     */
+    const basicReadPermissions =
+        await prisma.permissions.findMany({
+            where: {
+                use_yn: "Y",
+
+                permission_code: {
+                    in: DEFAULT_USER_ACCESS.permissionCodes,
+                },
+
+                menu_id: {
+                    in: menus
+                        .filter(
+                            (menu) =>
+                                menu.menu_path !== null &&
+                                isMenuAvailable(menu.menu_id)
+                        )
+                        .map((menu) => menu.menu_id),
+                },
+
+                // 일반 권한은 부여된 기본 조회 권한만 허용
+                ...(isAdmin
+                    ? {}
+                    : {
+                        role_permissions: {
+                            some: {
+                                role_id: {
+                                    in: roleIds,
+                                },
+                            },
+                        },
+                    }),
+            },
+
+            select: {
+                permission_code: true,
+            },
+        });
+
     // 최종 접근 권한 반환
     return {
         roles: roleCodes,
         menus: menuCodes,
+
+        // 메뉴 접근 권한이 반영된 상세 기능 권한
         permissions: permissions.map(
             (permission) => permission.permission_code
         ),
+
+        // 메뉴 접근 권한과 독립적인 기본 조회 권한
+        basicReadPermissions: basicReadPermissions.map(
+            (permission) => permission.permission_code
+        ),
+
         sidebarMenus,
     };
 }

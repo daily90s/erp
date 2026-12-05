@@ -1,3 +1,5 @@
+import type { SecurityLevel } from "./types";
+
 /**
  * 메뉴 상세 기능 권한 정의 타입
  */
@@ -6,6 +8,10 @@ export type PermissionDefinition = {
     name: string;
     description?: string;
     sortOrder: number;
+
+    // 조회 권한 보안 등급
+    // 미지정 시 기본 USER 자동 부여 대상에서 제외
+    securityLevel?: SecurityLevel;
 };
 
 /**
@@ -50,6 +56,7 @@ export const MENU_REGISTRY: MenuDefinition[] = [
                 name: "조회",
                 description: "대시보드 조회",
                 sortOrder: 10,
+                securityLevel: "GENERAL",
             },
         ],
     },
@@ -75,10 +82,18 @@ export const MENU_REGISTRY: MenuDefinition[] = [
         sortOrder: 10,
         permissions: [
             {
+                code: "EMPLOYEE_READ_BASIC",
+                name: "기본 조회",
+                description: "일반 사원 정보 조회",
+                sortOrder: 5,
+                securityLevel: "GENERAL",
+            },
+            {
                 code: "EMPLOYEE_READ_ALL",
-                name: "조회",
-                description: "전체 사원 정보 조회",
+                name: "전체 조회",
+                description: "개인정보를 포함한 전체 사원 정보 조회",
                 sortOrder: 10,
+                securityLevel: "PERSONAL",
             },
             {
                 code: "EMPLOYEE_CREATE",
@@ -87,9 +102,15 @@ export const MENU_REGISTRY: MenuDefinition[] = [
                 sortOrder: 20,
             },
             {
+                code: "EMPLOYEE_UPDATE_BASIC",
+                name: "기본 수정",
+                description: "개인정보를 제외한 기본 사원 정보 수정",
+                sortOrder: 25,
+            },
+            {
                 code: "EMPLOYEE_UPDATE_ALL",
-                name: "수정",
-                description: "사원 정보 수정",
+                name: "전체 수정",
+                description: "개인정보를 포함한 전체 사원 정보 수정",
                 sortOrder: 30,
             },
             {
@@ -126,6 +147,7 @@ export const MENU_REGISTRY: MenuDefinition[] = [
                 name: "조회",
                 description: "부서 정보 조회",
                 sortOrder: 10,
+                securityLevel: "GENERAL",
             },
             {
                 code: "DEPARTMENT_CREATE",
@@ -173,6 +195,7 @@ export const MENU_REGISTRY: MenuDefinition[] = [
                 name: "조회",
                 description: "사용자 계정 정보 조회",
                 sortOrder: 10,
+                securityLevel: "RESTRICTED",
             },
             {
                 code: "USER_CREATE",
@@ -213,6 +236,7 @@ export const MENU_REGISTRY: MenuDefinition[] = [
                 name: "조회",
                 description: "권한 정보 조회",
                 sortOrder: 10,
+                securityLevel: "RESTRICTED",
             },
             {
                 code: "ROLE_CREATE",
@@ -237,17 +261,24 @@ export const MENU_REGISTRY: MenuDefinition[] = [
 ];
 
 /**
- * 기본 USER 권한 초기 등록 대상
+ * 기본 USER 권한 등록 대상
  *
- * 모든 사용자에게 공통으로 제공할 메뉴 및 기능입니다.
- * 실제 구현되지 않은 기능은 포함하지 않습니다.
+ * - 기본 접근 메뉴는 대시보드만 허용
+ * - GENERAL 등급의 조회 권한 자동 추출
+ * - 개인정보 및 업무 제한 권한 제외
+ * - 보안 등급이 지정되지 않은 권한 제외
  */
 export const DEFAULT_USER_ACCESS = {
     menuCodes: [
         "DASHBOARD",
     ],
-    permissionCodes: [
-        "DASHBOARD_READ",
-    ],
+
+    permissionCodes: MENU_REGISTRY
+        .flatMap((menu) => menu.permissions)
+        .filter(
+            (permission) =>
+                permission.securityLevel === "GENERAL"
+        )
+        .map((permission) => permission.code),
 };
 

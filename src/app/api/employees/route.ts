@@ -2,40 +2,144 @@ import { NextResponse } from "next/server";
 import {
     getEmployees,
     createEmployee,
+    getEmployeeReferences,
+    getUnregisteredEmployeeReferences,
 } from "@/features/employees/service";
 import { Prisma } from "@/generated/prisma/client";
-import { getAuthenticatedUser } from "@/lib/api-auth";
-import { hasRole } from "@/lib/api-permission";
+import {
+    requirePermission,
+    requireAnyPermission,
+    requireBasicReadPermission,
+} from "@/lib/api-permission";
 
 /**
  * 사원 목록 조회 API
  *
  * GET /api/employees
+ * - 사원 관리용 목록 조회
+ * - 메뉴 접근 권한 및 상세 조회 권한 필요
+ * - 보유한 조회 권한에 따라 개인정보 반환 범위 결정
  *
- * @returns 사원 목록 및 소속 부서 정보
+ * GET /api/employees?mode=reference
+ * - 기본 사원 참조 목록 조회
+ * - 메뉴 접근 권한과 독립적으로 기본 조회 권한 검사
+ * - 업무에 필요한 최소 컬럼만 반환
+ *
+ * GET /api/employees?mode=registration
+ * - 사용자 계정 등록 가능 사원 목록 조회
+ * - USER_CREATE 권한 필요
+ * - 사용자 계정이 존재하지 않는 사원만 반환
+ *
+ * @param request - HTTP 요청 객체
+ * @returns 사원 목록 조회 결과
  */
-export async function GET() {
+export async function GET(request: Request) {
     try {
-        /**
-         * 공통 로그인 인증 검사
-         *
-         * JWT 유효성 및 DB 사용자 활성 상태 확인
-         * 인증 실패 시 HTTP 401 반환
-         */
-        const user = await getAuthenticatedUser();
 
-        if (!user) {
+        // 요청 URL에서 조회 모드 및 검색 조건 추출
+        const { searchParams } = new URL(request.url);
+        const mode = searchParams.get("mode");
+        const keyword = searchParams.get("keyword")?.trim() ?? "";
+
+        // 지원하지 않는 조회 모드 차단
+        if (
+            mode !== null &&
+            mode !== "reference" &&
+            mode !== "registration"
+        ) {
             return NextResponse.json(
                 {
                     success: false,
-                    message: "로그인이 필요합니다.",
+                    message: "지원하지 않는 조회 방식입니다.",
                 },
-                { status: 401 }
+                { status: 400 }
             );
         }
 
-        // Service 호출
-        const employees = await getEmployees();
+        /**
+         * 기본 참조 조회
+         *
+         * - 메뉴 접근 권한과 독립적으로 검사
+         * - 개인정보를 제외한 최소 컬럼만 반환
+         */
+        if (mode === "reference") {
+            const auth =
+                await requireBasicReadPermission(
+                    "EMPLOYEE_READ_BASIC"
+                );
+
+            if (!auth.success) {
+                return auth.response;
+            }
+
+            const employees =
+                await getEmployeeReferences();
+
+            return NextResponse.json({
+                success: true,
+                data: employees,
+            });
+        }
+
+        /**
+         * 사용자 계정 등록 가능 사원 조회
+         *
+         * - 사용자 관리 메뉴 접근 권한 필요
+         * - 사용자 등록 권한 필요
+         * - 사용자 계정이 존재하지 않는 사원만 조회
+         * - 개인정보 및 사용자 계정 정보 제외
+         */
+        if (mode === "registration") {
+
+            // 사용자 등록 권한 검사
+            const auth =
+                await requirePermission("USER_CREATE");
+
+            if (!auth.success) {
+                return auth.response;
+            }
+
+            // 사용자 계정 미등록 사원 조회
+            const employees =
+                await getUnregisteredEmployeeReferences();
+
+            return NextResponse.json({
+                success: true,
+                data: employees,
+            });
+        }
+
+        /**
+         * 관리용 사원 조회 권한 검사
+         *
+         * - 사원 관리 메뉴 접근 권한 필요
+         * - 기본 조회 또는 전체 조회 권한 필요
+         */
+        const auth = await requireAnyPermission([
+            "EMPLOYEE_READ_BASIC",
+            "EMPLOYEE_READ_ALL",
+        ]);
+
+        if (!auth.success) {
+            return auth.response;
+        }
+
+        /**
+         * 개인정보 조회 허용 여부 확인
+         *
+         * - 서버에서 산출한 유효 권한 기준
+         * - 클라이언트 요청값으로 결정하지 않음
+         */
+        const includePersonal =
+            auth.effectivePermissions.permissions.includes(
+                "EMPLOYEE_READ_ALL"
+            );
+
+        // 권한에 따른 사원 정보 조회
+        const employees = await getEmployees(
+            keyword,
+            includePersonal
+        );
 
         // 조회 결과 반환
         return NextResponse.json({
@@ -44,6 +148,7 @@ export async function GET() {
         });
 
     } catch (error) {
+
         // 사원 목록 조회 오류 기록
         console.error("사원 목록 조회 오류:", error);
 
@@ -62,45 +167,25 @@ export async function GET() {
  *
  * POST /api/employees
  *
+ * 로그인 인증 및 사원 등록 권한이 있는 사용자만 등록할 수 있습니다.
+ *
  * @param request - HTTP 요청 객체
  * @returns 등록된 사원 정보
  */
 export async function POST(request: Request) {
     try {
         /**
-         * 공통 로그인 인증 검사
+         * 공통 인증 및 사원 등록 권한 검사
          *
-         * JWT 유효성 및 DB 사용자 활성 상태 확인
-         * 인증 실패 시 HTTP 401 반환
+         * 1. JWT 및 DB 사용자 활성 상태 검증
+         * 2. EMPLOYEE_CREATE 권한 확인
+         * 3. 인증 실패 시 HTTP 401 반환
+         * 4. 권한 부족 시 HTTP 403 반환
          */
-        const user = await getAuthenticatedUser();
+        const auth = await requirePermission("EMPLOYEE_CREATE");
 
-        if (!user) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    message: "로그인이 필요합니다.",
-                },
-                { status: 401 }
-            );
-        }
-
-        /**
-         * 관리자 권한 검사
-         *
-         * ADMIN 권한이 없는 사용자는 사원 등록 불가
-         * 권한 부족 시 HTTP 403 반환
-         */
-        const isAdmin = await hasRole(user.userId, "ADMIN");
-
-        if (!isAdmin) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    message: "해당 작업에 대한 권한이 없습니다.",
-                },
-                { status: 403 }
-            );
+        if (!auth.success) {
+            return auth.response;
         }
 
         // 요청 데이터 추출

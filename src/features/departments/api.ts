@@ -1,4 +1,8 @@
-import type { Department } from "@/features/departments/types";
+import type {
+    Department,
+    DepartmentReference,
+} from "@/features/departments/types";
+
 import { createApiError } from "@/lib/api-error";
 
 /**
@@ -7,7 +11,9 @@ import { createApiError } from "@/lib/api-error";
  * @param keyword - 부서 코드 또는 부서명 검색어
  * @returns 부서 목록 조회 결과
  */
-export async function getDepartmentsApi(keyword: string = "") {
+export async function getDepartmentsApi(
+    keyword: string = ""
+): Promise<Department[]> {
     const params = new URLSearchParams();
 
     // 검색어가 존재하는 경우 검색 조건 추가
@@ -32,6 +38,46 @@ export async function getDepartmentsApi(keyword: string = "") {
     }
 
     const result = await response.json();
+
+    return result.data;
+}
+
+/**
+ * 부서 기본 참조 조회 API
+ *
+ * GET /api/departments?mode=reference
+ *
+ * 부서 관리 메뉴 접근 권한과 별개로
+ * 다른 업무 화면에서 필요한 기본 부서 정보를 조회합니다.
+ *
+ * @returns 부서 기본 참조 정보 목록
+ */
+export async function getDepartmentReferencesApi():
+    Promise<DepartmentReference[]> {
+
+    // 부서 기본 참조 조회 요청
+    const response = await fetch(
+        "/api/departments?mode=reference"
+    );
+
+    // HTTP 응답 오류 처리
+    if (!response.ok) {
+        throw await createApiError(
+            response,
+            "부서 참조 정보 조회에 실패했습니다."
+        );
+    }
+
+    // 서버 응답 데이터 변환
+    const result = await response.json();
+
+    // API 처리 결과 확인
+    if (!result.success) {
+        throw new Error(
+            result.message ||
+            "부서 참조 정보 조회에 실패했습니다."
+        );
+    }
 
     return result.data;
 }

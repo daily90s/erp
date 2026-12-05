@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { removeUserRole } from "@/features/user-roles/service";
-import { getAuthenticatedUser } from "@/lib/api-auth";
-import { hasRole } from "@/lib/api-permission";
+import { requirePermission } from "@/lib/api-permission";
 
 /**
  * 사용자 권한 해제
@@ -9,7 +8,8 @@ import { hasRole } from "@/lib/api-permission";
  * DELETE /api/users/{id}/roles/{roleId}
  *
  * - 로그인 인증 필요
- * - ADMIN 권한 필요
+ * - 사용자 권한 해제 권한 필요
+ * - ADMIN 권한 해제는 서비스에서 별도 검증
  * - 기본 USER 권한 해제 금지
  * - 자신의 ADMIN 권한 해제 금지
  * - 마지막 활성 ADMIN 권한 해제 금지
@@ -22,45 +22,26 @@ export async function DELETE(
 ) {
     try {
         /**
-         * 공통 로그인 인증 검사
+         * 공통 인증 및 사용자 권한 해제 검사
          *
-         * JWT 유효성 및 DB 사용자 활성 상태 확인
-         * 인증 실패 시 HTTP 401 반환
+         * 1. JWT 및 DB 사용자 활성 상태 검증
+         * 2. USER_ROLE_REMOVE 권한 확인
+         * 3. 인증 실패 시 HTTP 401 반환
+         * 4. 권한 부족 시 HTTP 403 반환
          */
-        const user = await getAuthenticatedUser();
+        const auth = await requirePermission("USER_ROLE_REMOVE");
 
-        if (!user) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    message: "로그인이 필요합니다.",
-                },
-                { status: 401 }
-            );
-        }
-
-        /**
-         * 관리자 권한 검사
-         *
-         * ADMIN 권한이 없는 사용자는 권한 해제 불가
-         * 권한 부족 시 HTTP 403 반환
-         */
-        const isAdmin = await hasRole(user.userId, "ADMIN");
-
-        if (!isAdmin) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    message: "해당 작업에 대한 권한이 없습니다.",
-                },
-                { status: 403 }
-            );
+        if (!auth.success) {
+            return auth.response;
         }
 
         const { id, roleId } = await context.params;
         const userId = Number(id);
         const targetRoleId = Number(roleId);
 
+        /**
+         * 사용자 및 권한 ID 검증
+         */
         if (
             !Number.isInteger(userId) ||
             userId <= 0 ||
@@ -79,13 +60,16 @@ export async function DELETE(
         /**
          * 사용자 권한 해제
          *
-         * 현재 로그인한 관리자 ID를 함께 전달하여
-         * 자신의 ADMIN 권한 해제를 방지
+         * 인증된 요청자의 사용자 ID를 함께 전달
+         *
+         * - 기본 USER 권한 해제 방지
+         * - 자신의 ADMIN 권한 해제 방지
+         * - 마지막 활성 ADMIN 권한 해제 방지
          */
         await removeUserRole(
             userId,
             targetRoleId,
-            user.userId
+            auth.user.userId
         );
 
         return NextResponse.json({
@@ -170,6 +154,23 @@ export async function DELETE(
                             message: "시스템 권한 설정에 문제가 있습니다.",
                         },
                         { status: 500 }
+                    );
+                case "REQUESTER_INACTIVE":
+                    return NextResponse.json(
+                        {
+                            success: false,
+                            message: "유효하지 않은 사용자 계정입니다.",
+                        },
+                        { status: 401 }
+                    );
+
+                case "ADMIN_PERMISSION_REQUIRED":
+                    return NextResponse.json(
+                        {
+                            success: false,
+                            message: "해당 작업에 대한 권한이 없습니다.",
+                        },
+                        { status: 403 }
                     );
             }
         }
