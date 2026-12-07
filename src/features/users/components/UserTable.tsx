@@ -9,10 +9,113 @@ interface UserTableProps {
     users: User[];
     loading: boolean;
     canUpdate: boolean;
+    canManageRoles: boolean;
     isAdmin: boolean;
     currentUserId: number | null;
     onEdit: (user: User) => void;
     onDeactivate: (user: User) => void;
+    onManageRoles: (user: User) => void;
+}
+
+/**
+ * 사용자 권한 표시 컴포넌트
+ *
+ * - 기본 USER 권한 표시 제외
+ * - ADMIN 권한 최우선 표시
+ * - 최초 부여된 권한을 대표 권한으로 표시
+ * - 추가 권한은 +N으로 표시
+ * - 추가 권한에 대한 툴팁 제공
+ *
+ * @param user - 권한을 표시할 사용자
+ */
+function UserRoleDisplay({ user }: { user: User }) {
+
+    // 기본 USER 권한을 제외한 직접 부여 권한
+    const roles = user.user_roles.filter(
+        (item) => item.roles.role_code !== "USER"
+    );
+
+    // 별도로 부여된 권한이 없는 경우
+    if (roles.length === 0) {
+        return (
+            <span className="text-slate-400">
+                -
+            </span>
+        );
+    }
+
+    // ADMIN 권한을 대표 권한으로 우선 지정
+    // ADMIN이 없으면 최초 부여된 권한 사용
+    const primaryRole =
+        roles.find(
+            (item) => item.roles.role_code === "ADMIN"
+        ) ?? roles[0];
+
+    // 대표 권한을 제외한 추가 권한
+    const additionalRoles = roles.filter(
+        (item) =>
+            item.roles.role_id !== primaryRole.roles.role_id
+    );
+
+    return (
+        <div className="flex items-center gap-2">
+
+            {/* 대표 권한 */}
+            <span className="font-medium">
+                {primaryRole.roles.role_name}
+            </span>
+
+            {/* 추가 권한 표시 */}
+            {additionalRoles.length > 0 && (
+                <div
+                    className="group relative inline-flex"
+                    tabIndex={0}
+                    aria-label={`추가 권한 ${additionalRoles.length}개`}
+                >
+
+                    {/* 추가 권한 수 */}
+                    <span className="cursor-default rounded-md border border-slate-300 bg-white px-2 py-0.5 text-xs font-medium text-slate-600">
+                        +{additionalRoles.length}
+                    </span>
+
+                    {/* 추가 권한 툴팁 */}
+                    <div
+                        role="tooltip"
+                        className="pointer-events-none invisible absolute bottom-full left-1/2 z-50 mb-2 w-max min-w-36 max-w-64 -translate-x-1/2 rounded-lg bg-slate-800 p-3 text-white opacity-0 shadow-lg transition-opacity group-hover:visible group-hover:opacity-100 group-focus:visible group-focus:opacity-100"
+                    >
+
+                        {/* 툴팁 제목 및 추가 권한 수 */}
+                        <div className="flex items-center justify-between gap-4 border-b border-slate-600 pb-2">
+                            <span className="text-xs font-semibold">
+                                추가 권한
+                            </span>
+
+                            <span className="text-xs text-slate-300">
+                                {additionalRoles.length}개
+                            </span>
+                        </div>
+
+                        {/* 추가 권한 목록 */}
+                        <div className="mt-2 flex flex-col gap-2">
+                            {additionalRoles.map((item) => (
+                                <div
+                                    key={item.roles.role_id}
+                                    className="flex items-center gap-2"
+                                >
+                                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-slate-400" />
+
+                                    <span className="whitespace-normal text-xs">
+                                        {item.roles.role_name}
+                                    </span>
+                                </div>
+                            ))}
+                        </div>
+
+                    </div>
+                </div>
+            )}
+        </div>
+    );
 }
 
 /**
@@ -27,14 +130,20 @@ export default function UserTable({
                                       users,
                                       loading,
                                       canUpdate,
+                                      canManageRoles,
                                       isAdmin,
                                       currentUserId,
                                       onEdit,
                                       onDeactivate,
+                                      onManageRoles,
                                   }: UserTableProps) {
 
-    // 관리 권한에 따라 테이블 컬럼 수 결정
-    const columnCount = canUpdate ? 7 : 6;
+    // 사용자 수정 또는 권한 관리 가능 시 관리 컬럼 표시
+    const showManagementColumn =
+        canUpdate || canManageRoles;
+
+    // 관리 컬럼 표시 여부에 따라 테이블 컬럼 수 결정
+    const columnCount = showManagementColumn ? 7 : 6;
 
     /**
      * 대상 사용자 계정의 수정 가능 여부 확인
@@ -93,8 +202,8 @@ export default function UserTable({
                     <th>권한</th>
                     <th className="text-center">계정 상태</th>
 
-                    {/* 사용자 수정 권한 보유 시 관리 컬럼 표시 */}
-                    {canUpdate && (
+                    {/* 사용자 수정 또는 권한 관리 가능 시 관리 컬럼 표시 */}
+                    {showManagementColumn && (
                         <th className="text-center">관리</th>
                     )}
                 </tr>
@@ -144,14 +253,7 @@ export default function UserTable({
 
                             {/* 사용자 권한 */}
                             <td>
-                                {user.user_roles.length > 0
-                                    ? user.user_roles
-                                        .map(
-                                            (item) =>
-                                                item.roles.role_name
-                                        )
-                                        .join(", ")
-                                    : "미지정"}
+                                <UserRoleDisplay user={user} />
                             </td>
 
                             {/* 계정 상태 */}
@@ -168,7 +270,7 @@ export default function UserTable({
                             </td>
 
                             {/* 사용자 관리 버튼 */}
-                            {canUpdate && (
+                            {showManagementColumn && (
                                 <td className="text-center">
                                     <div className="table-actions">
 
@@ -180,6 +282,17 @@ export default function UserTable({
                                                 className="btn-edit"
                                             >
                                                 수정
+                                            </button>
+                                        )}
+
+                                        {/* 사용자 권한 관리 버튼 */}
+                                        {canManageRoles && (
+                                            <button
+                                                type="button"
+                                                onClick={() => onManageRoles(user)}
+                                                className="btn-edit"
+                                            >
+                                                권한 관리
                                             </button>
                                         )}
 

@@ -14,6 +14,44 @@ export async function getRoles() {
 }
 
 /**
+ * 사용자에게 부여 가능한 권한 목록 조회
+ *
+ * - 기본 USER 권한 제외
+ * - 활성화된 권한만 조회
+ * - ADMIN 권한은 관리자에게만 제공
+ * - 권한명 기준 오름차순 정렬
+ * - 권한 부여에 필요한 정보만 반환
+ *
+ * @param isAdmin 요청자의 ADMIN 권한 보유 여부
+ */
+export async function getAssignableRoles(isAdmin: boolean) {
+    return prisma.roles.findMany({
+        where: {
+            use_yn: "Y",
+            role_code: {
+                notIn: isAdmin
+                    ? ["USER"]
+                    : ["USER", "ADMIN"],
+            },
+        },
+        select: {
+            role_id: true,
+            role_code: true,
+            role_name: true,
+            use_yn: true,
+        },
+        orderBy: [
+            {
+                role_name: "asc",
+            },
+            {
+                role_id: "asc",
+            },
+        ],
+    });
+}
+
+/**
  * 신규 권한 등록
  *
  * - 일반 권한으로 등록

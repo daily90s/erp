@@ -1,6 +1,91 @@
 import { NextResponse } from "next/server";
-import { assignUserRole } from "@/features/user-roles/service";
+import {
+    getUserRoles,
+    assignUserRole,
+    saveUserRoles,
+} from "@/features/user-roles/service";
 import { requirePermission } from "@/lib/api-permission";
+
+/**
+ * 사용자별 보유 권한 조회
+ *
+ * GET /api/users/{id}/roles
+ *
+ * - 로그인 인증 필요
+ * - USER_ROLE_READ 권한 필요
+ * - 직접 부여된 권한만 조회
+ * - 기본 USER 권한 제외
+ * - 상속받은 권한 제외
+ * - 비활성 권한도 조회 대상에 포함
+ */
+export async function GET(
+    _request: Request,
+    context: { params: Promise<{ id: string }> }
+) {
+    try {
+        // 사용자 권한 관리 조회 권한 검사
+        const auth = await requirePermission("USER_ROLE_READ");
+
+        if (!auth.success) {
+            return auth.response;
+        }
+
+        // 대상 사용자 ID 조회
+        const { id } = await context.params;
+        const userId = Number(id);
+
+        // 사용자 ID 유효성 검사
+        if (
+            !Number.isSafeInteger(userId) ||
+            userId <= 0
+        ) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: "올바르지 않은 사용자 ID입니다.",
+                },
+                { status: 400 }
+            );
+        }
+
+        // 사용자별 보유 권한 조회
+        const roles = await getUserRoles(userId);
+
+        return NextResponse.json({
+            success: true,
+            data: roles,
+        });
+
+    } catch (error) {
+
+        // 대상 사용자 존재 여부 오류 처리
+        if (
+            error instanceof Error &&
+            error.message === "USER_NOT_FOUND"
+        ) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: "존재하지 않는 사용자입니다.",
+                },
+                { status: 404 }
+            );
+        }
+
+        console.error(
+            "사용자별 보유 권한 조회 실패:",
+            error
+        );
+
+        return NextResponse.json(
+            {
+                success: false,
+                message: "사용자 권한 조회에 실패했습니다.",
+            },
+            { status: 500 }
+        );
+    }
+}
 
 /**
  * 사용자 권한 부여
@@ -28,6 +113,17 @@ export async function POST(
 
         if (!auth.success) {
             return auth.response;
+        }
+
+        // 사용자 권한 관리 조회 권한 확인
+        if (!auth.effectivePermissions.permissions.includes("USER_ROLE_READ")) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: "사용자 권한 조회 권한이 없습니다.",
+                },
+                { status: 403 }
+            );
         }
 
         const { id } = await context.params;
@@ -154,6 +250,8 @@ export async function POST(
                     );
 
                 case "ADMIN_PERMISSION_REQUIRED":
+                case "ROLE_READ_FORBIDDEN":
+                case "ROLE_ASSIGN_FORBIDDEN":
                     return NextResponse.json(
                         {
                             success: false,
@@ -172,6 +270,14 @@ export async function POST(
                         },
                         { status: 500 }
                     );
+                case "DEFAULT_ROLE_PROTECTED":
+                    return NextResponse.json(
+                        {
+                            success: false,
+                            message: "기본 USER 권한은 수동으로 부여할 수 없습니다.",
+                        },
+                        { status: 403 }
+                    );
             }
         }
 
@@ -184,6 +290,239 @@ export async function POST(
             {
                 success: false,
                 message: "권한 부여에 실패했습니다.",
+            },
+            { status: 500 }
+        );
+    }
+}
+
+/**
+ * 사용자 권한 일괄 저장
+ *
+ * PUT /api/users/{id}/roles
+ *
+ * - 사용자 권한 조회 권한 필요
+ * - 최초 조회 권한 및 최종 권한 목록 검증
+ * - 권한 부여 및 해제 권한 개별 검사
+ * - 실제 변경된 권한만 처리
+ * - 전체 변경을 하나의 트랜잭션으로 처리
+ */
+export async function PUT(
+    request: Request,
+    context: { params: Promise<{ id: string }> }
+) {
+    try {
+        // 사용자 권한 관리 조회 권한 확인
+        const auth = await requirePermission("USER_ROLE_READ");
+
+        if (!auth.success) {
+            return auth.response;
+        }
+
+        // 대상 사용자 ID 조회
+        const { id } = await context.params;
+        const userId = Number(id);
+
+        if (
+            !Number.isSafeInteger(userId) ||
+            userId <= 0
+        ) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: "올바르지 않은 사용자 ID입니다.",
+                },
+                { status: 400 }
+            );
+        }
+
+        // 요청 데이터 조회
+        const body = await request.json().catch(() => null);
+
+        const originalRoleIds = body?.original_role_ids;
+        const targetRoleIds = body?.target_role_ids;
+
+        // 권한 ID 목록 유효성 검사
+        const isValidRoleIds = (
+            value: unknown
+        ): value is number[] => {
+            return (
+                Array.isArray(value) &&
+                value.every(
+                    (roleId) =>
+                        typeof roleId === "number" &&
+                        Number.isSafeInteger(roleId) &&
+                        roleId > 0
+                ) &&
+                new Set(value).size === value.length
+            );
+        };
+
+        if (
+            !isValidRoleIds(originalRoleIds) ||
+            !isValidRoleIds(targetRoleIds)
+        ) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: "올바르지 않은 권한 목록입니다.",
+                },
+                { status: 400 }
+            );
+        }
+
+        // 서버에서 확인한 상세 기능 권한
+        const permissions = new Set(
+            auth.effectivePermissions.permissions
+        );
+
+        const canAssign = permissions.has(
+            "USER_ROLE_ASSIGN"
+        );
+
+        const canRemove = permissions.has(
+            "USER_ROLE_REMOVE"
+        );
+
+        // 부여 및 해제 권한이 모두 없는 경우
+        if (!canAssign && !canRemove) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: "권한을 변경할 수 없습니다.",
+                },
+                { status: 403 }
+            );
+        }
+
+        // 사용자 권한 일괄 저장
+        const result = await saveUserRoles(
+            userId,
+            originalRoleIds,
+            targetRoleIds,
+            auth.user.userId
+        );
+
+        return NextResponse.json({
+            success: true,
+            message: "사용자 권한이 저장되었습니다.",
+            data: result,
+        });
+
+    } catch (error) {
+
+        // Prisma 데이터베이스 제약조건 오류 처리
+        if (
+            typeof error === "object" &&
+            error !== null &&
+            "code" in error &&
+            (
+                error.code === "P2002" ||
+                error.code === "P2003" ||
+                error.code === "P2025"
+            )
+        ) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: "사용자 또는 권한 정보가 변경되었습니다.",
+                },
+                { status: 409 }
+            );
+        }
+
+        // 서비스 검증 오류 처리
+        if (error instanceof Error) {
+
+            const errorResponses: Record<
+                string,
+                { status: number; message: string }
+            > = {
+                INVALID_ROLE_IDS: {
+                    status: 400,
+                    message: "올바르지 않은 권한 목록입니다.",
+                },
+                REQUESTER_INACTIVE: {
+                    status: 401,
+                    message: "유효하지 않은 사용자 계정입니다.",
+                },
+                USER_NOT_FOUND: {
+                    status: 404,
+                    message: "존재하지 않는 사용자입니다.",
+                },
+                ROLE_NOT_FOUND: {
+                    status: 404,
+                    message: "존재하지 않는 권한입니다.",
+                },
+                USER_ROLE_NOT_FOUND: {
+                    status: 404,
+                    message: "부여되지 않은 권한입니다.",
+                },
+                ROLE_ASSIGN_FORBIDDEN: {
+                    status: 403,
+                    message: "권한 부여 기능을 사용할 수 없습니다.",
+                },
+                ROLE_REMOVE_FORBIDDEN: {
+                    status: 403,
+                    message: "권한 해제 기능을 사용할 수 없습니다.",
+                },
+                ADMIN_PERMISSION_REQUIRED: {
+                    status: 403,
+                    message: "관리자 권한이 필요한 작업입니다.",
+                },
+                DEFAULT_ROLE_PROTECTED: {
+                    status: 403,
+                    message: "기본 USER 권한은 변경할 수 없습니다.",
+                },
+                CANNOT_REMOVE_OWN_ADMIN: {
+                    status: 403,
+                    message: "자신의 ADMIN 권한은 해제할 수 없습니다.",
+                },
+                LAST_ADMIN_PROTECTED: {
+                    status: 409,
+                    message: "마지막 관리자 권한은 해제할 수 없습니다.",
+                },
+                ROLE_INACTIVE: {
+                    status: 409,
+                    message: "비활성화된 권한은 부여할 수 없습니다.",
+                },
+                ROLE_ALREADY_ASSIGNED: {
+                    status: 409,
+                    message: "이미 부여된 권한입니다.",
+                },
+                USER_ROLES_CHANGED: {
+                    status: 409,
+                    message: "다른 요청에서 권한이 변경되었습니다. 다시 조회해 주세요.",
+                },
+                ROLE_READ_FORBIDDEN: {
+                    status: 403,
+                    message: "사용자 권한 조회 권한이 없습니다.",
+                },
+                ROLE_CHANGE_FORBIDDEN: {
+                    status: 403,
+                    message: "권한을 변경할 수 없습니다.",
+                },
+            };
+
+            const response = errorResponses[error.message];
+
+            if (response) {
+                return NextResponse.json(
+                    {
+                        success: false,
+                        message: response.message,
+                    },
+                    { status: response.status }
+                );
+            }
+        }
+
+        console.error("사용자 권한 일괄 저장 실패:", error);
+
+        return NextResponse.json(
+            {
+                success: false,
+                message: "사용자 권한 저장에 실패했습니다.",
             },
             { status: 500 }
         );

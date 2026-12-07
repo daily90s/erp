@@ -120,14 +120,39 @@ export async function syncPermissionRegistry() {
                     createdPermissionCount++;
                 }
 
-                // 동일한 권한 코드가 다른 메뉴에 연결된 경우
-                // 잘못된 권한 등록을 방지합니다.
+                // 기존 기능 권한의 소속 메뉴 변경 처리
                 if (
                     existingPermission.menu_id !== menu.menu_id
                 ) {
-                    throw new Error(
-                        `기능 권한의 소속 메뉴가 일치하지 않습니다: ${permission.code}`
-                    );
+                    // 기존 사용자 관리 메뉴 ID
+                    const previousUserMenuId = menuIds.get("USER");
+
+                    // 사용자 권한 관리 메뉴 분리에 따른 권한 이전
+                    const isUserRoleMigration =
+                        previousUserMenuId !== undefined &&
+                        existingPermission.menu_id === previousUserMenuId &&
+                        definition.menuCode === "USER_ROLE_MANAGEMENT" &&
+                        (
+                            permission.code === "USER_ROLE_ASSIGN" ||
+                            permission.code === "USER_ROLE_REMOVE"
+                        );
+
+                    if (!isUserRoleMigration) {
+                        throw new Error(
+                            `기능 권한의 소속 메뉴가 일치하지 않습니다: ${permission.code}`
+                        );
+                    }
+
+                    // 기존 권한 ID 및 ROLE 매핑을 유지하고
+                    // 소속 메뉴만 변경
+                    existingPermission = await tx.permissions.update({
+                        where: {
+                            permission_id: existingPermission.permission_id,
+                        },
+                        data: {
+                            menu_id: menu.menu_id,
+                        },
+                    });
                 }
 
                 // 기능 권한 코드와 ID 저장

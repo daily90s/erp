@@ -35,6 +35,17 @@ export async function DELETE(
             return auth.response;
         }
 
+        // 사용자 권한 관리 조회 권한 확인
+        if (!auth.effectivePermissions.permissions.includes("USER_ROLE_READ")) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: "사용자 권한 조회 권한이 없습니다.",
+                },
+                { status: 403 }
+            );
+        }
+
         const { id, roleId } = await context.params;
         const userId = Number(id);
         const targetRoleId = Number(roleId);
@@ -164,6 +175,8 @@ export async function DELETE(
                         { status: 401 }
                     );
 
+                case "ROLE_READ_FORBIDDEN":
+                case "ROLE_REMOVE_FORBIDDEN":
                 case "ADMIN_PERMISSION_REQUIRED":
                     return NextResponse.json(
                         {

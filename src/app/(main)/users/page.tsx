@@ -20,6 +20,7 @@ import {
     createUserApi,
     updateUserApi,
 } from "@/features/users/api";
+import { useRouter } from "next/navigation";
 
 /**
  * 사용자 관리 페이지
@@ -34,8 +35,11 @@ import {
  */
 export default function UsersPage() {
 
+    // 페이지 이동 Router
+    const router = useRouter();
+
     // 공통 인증 Context
-    const { user, hasRole, hasPermission } = useAuth();
+    const { user, hasRole, hasMenu, hasPermission } = useAuth();
 
     // 현재 로그인 사용자 ID
     const currentUserId = user?.userId ?? null;
@@ -44,6 +48,12 @@ export default function UsersPage() {
     const canRead = hasPermission("USER_READ");
     const canCreate = hasPermission("USER_CREATE");
     const canUpdate = hasPermission("USER_UPDATE");
+
+    // 사용자 권한 관리 화면 접근 가능 여부
+    const canManageRoles =
+        canRead &&
+        hasMenu("USER_ROLE_MANAGEMENT") &&
+        hasPermission("USER_ROLE_READ");
 
     // ADMIN 계정 보호 정책에만 사용
     const isAdmin = hasRole("ADMIN");
@@ -328,6 +338,28 @@ export default function UsersPage() {
     }
 
     /**
+     * 사용자 권한 관리 화면 이동
+     *
+     * - 사용자 권한 관리 메뉴 접근 권한 확인
+     * - 사용자 권한 조회 권한 확인
+     * - 선택한 사용자 ID를 Query Parameter로 전달
+     *
+     * @param targetUser - 권한 관리 대상 사용자
+     */
+    function handleManageRoles(targetUser: User) {
+
+        // 사용자 권한 관리 화면 접근 권한 확인
+        if (!canManageRoles) {
+            return;
+        }
+
+        // 선택한 사용자 정보와 함께 권한 관리 화면 이동
+        router.push(
+            `/user-roles?userId=${targetUser.user_id}`
+        );
+    }
+
+    /**
      * 사용자 수정 팝업 열기
      *
      * @param targetUser - 수정할 사용자 정보
@@ -539,10 +571,12 @@ export default function UsersPage() {
                 users={paginatedUsers}
                 loading={canRead && loading}
                 canUpdate={canRead && canUpdate}
+                canManageRoles={canManageRoles}
                 isAdmin={isAdmin}
                 currentUserId={currentUserId}
                 onEdit={handleEditUser}
                 onDeactivate={handleDeactivateUser}
+                onManageRoles={handleManageRoles}
             />
 
             {/* 전체 건수 및 페이지 이동 */}
