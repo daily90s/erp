@@ -32,14 +32,16 @@ export interface RegisterBasicInfo {
     addressDetail: string;
 }
 
-/**
- * 사용자 목록 조회
- *
- * - 사원 정보 포함
- * - 사용자 권한 정보 포함
- * - 비밀번호 해시 제외
- */
-export async function getUsers() {
+    /**
+     * 사용자 목록 조회
+     *
+     * - 사원 기본정보 및 소속 부서 정보 포함
+     * - 직접 부여된 사용자 권한 정보 포함
+     * - 권한 부여일 기준 오름차순 정렬
+     * - 동일한 부여일은 권한 ID 기준 정렬
+     * - 비밀번호 해시 및 불필요한 개인정보 제외
+     */
+    export async function getUsers() {
     return prisma.users.findMany({
         select: {
             user_id: true,
@@ -48,17 +50,44 @@ export async function getUsers() {
             is_active: true,
             last_login_dt: true,
             create_dt: true,
-            employees: true,
+
+            // 사원 기본정보 및 소속 부서
+            employees: {
+                select: {
+                    employee_id: true,
+                    employee_number: true,
+                    employee_name: true,
+                    department_id: true,
+                    departments: {
+                        select: {
+                            department_id: true,
+                            department_name: true,
+                        },
+                    },
+                },
+            },
+
+            // 직접 부여된 권한 정보
             user_roles: {
                 select: {
+                    create_dt: true,
                     roles: {
                         select: {
                             role_id: true,
                             role_code: true,
                             role_name: true,
+                            use_yn: true,
                         },
                     },
                 },
+                orderBy: [
+                    {
+                        create_dt: "asc",
+                    },
+                    {
+                        role_id: "asc",
+                    },
+                ],
             },
         },
         orderBy: {

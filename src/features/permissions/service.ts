@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import type { SidebarMenu } from "@/features/permissions/types";
 import { DEFAULT_USER_ACCESS } from "@/features/permissions/registry";
+import type { Prisma } from "@/generated/prisma/client";
 
 /**
  * 사용자의 유효 권한 목록 조회
@@ -12,12 +13,16 @@ import { DEFAULT_USER_ACCESS } from "@/features/permissions/registry";
  * - 순환 참조로 인한 무한 탐색 방지
  *
  * @param userId - 사용자 ID
+ * @param db - DB 조회 객체 또는 트랜잭션 객체
  * @returns 사용자의 유효 권한 목록
  */
-export async function getEffectiveRoles(userId: number) {
+export async function getEffectiveRoles(
+    userId: number,
+    db: Prisma.TransactionClient = prisma
+) {
 
     // 사용자에게 직접 부여된 권한 조회
-    const userRoles = await prisma.user_roles.findMany({
+    const userRoles = await db.user_roles.findMany({
         where: {
             user_id: userId,
         },
@@ -27,7 +32,7 @@ export async function getEffectiveRoles(userId: number) {
     });
 
     // 사용 중인 전체 권한 조회
-    const roles = await prisma.roles.findMany({
+    const roles = await db.roles.findMany({
         where: {
             use_yn: "Y",
         },
@@ -39,7 +44,7 @@ export async function getEffectiveRoles(userId: number) {
     });
 
     // 전체 권한 상속 관계 조회
-    const inheritances = await prisma.role_inheritances.findMany({
+    const inheritances = await db.role_inheritances.findMany({
         select: {
             role_id: true,
             inherited_role_id: true,
@@ -135,14 +140,16 @@ export interface EffectivePermissions {
  * - 기본 조회 권한은 메뉴 접근 권한과 독립적으로 산출
  *
  * @param userId - 사용자 ID
+ * @param db - DB 조회 객체 또는 트랜잭션 객체
  * @returns 사용자의 최종 접근 권한 정보
  */
 export async function getEffectivePermissions(
-    userId: number
+    userId: number,
+    db: Prisma.TransactionClient = prisma
 ): Promise<EffectivePermissions> {
 
     // 사용자의 유효 권한 조회
-    const roles = await getEffectiveRoles(userId);
+    const roles = await getEffectiveRoles(userId, db);
 
     const roleIds = roles.map((role) => role.role_id);
     const roleCodes = roles.map((role) => role.role_code);
@@ -166,7 +173,7 @@ export async function getEffectivePermissions(
     }
 
     // 전체 메뉴 조회
-    const menus = await prisma.menus.findMany({
+    const menus = await db.menus.findMany({
         select: {
             menu_id: true,
             parent_menu_id: true,
@@ -240,7 +247,7 @@ export async function getEffectivePermissions(
     } else {
 
         // 사용자 권한에 연결된 메뉴 조회
-        const roleMenus = await prisma.role_menus.findMany({
+        const roleMenus = await db.role_menus.findMany({
             where: {
                 role_id: {
                     in: roleIds,
@@ -371,7 +378,7 @@ export async function getEffectivePermissions(
      * - 비활성 상세 기능 권한 제외
      * - 직접 부여 및 상속 권한 반영
      */
-    const permissions = await prisma.permissions.findMany({
+    const permissions = await db.permissions.findMany({
         where: {
             use_yn: "Y",
             menu_id: {
@@ -406,7 +413,7 @@ export async function getEffectivePermissions(
      * - 직접 부여 및 상속 권한 반영
      */
     const basicReadPermissions =
-        await prisma.permissions.findMany({
+        await db.permissions.findMany({
             where: {
                 use_yn: "Y",
 

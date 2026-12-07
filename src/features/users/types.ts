@@ -1,11 +1,14 @@
 /**
- * 사용자에게 부여된 권한
+ * 사용자에게 직접 부여된 권한
  */
 export interface UserRole {
+    create_dt: string;
+
     roles: {
         role_id: number;
         role_code: string;
         role_name: string;
+        use_yn: string;
     };
 }
 
@@ -26,6 +29,12 @@ export interface User {
         employee_id: number;
         employee_number: string;
         employee_name: string;
+        department_id: number;
+
+        departments: {
+            department_id: number;
+            department_name: string;
+        } | null;
     };
 
     user_roles: UserRole[];

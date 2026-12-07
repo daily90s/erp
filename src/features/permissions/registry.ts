@@ -209,17 +209,37 @@ export const MENU_REGISTRY: MenuDefinition[] = [
                 description: "사용자 계정 활성화 및 비활성화",
                 sortOrder: 30,
             },
+        ],
+    },
+    // ==================================================
+    // 사용자 권한 관리
+    // ==================================================
+    {
+        menuCode: "USER_ROLE_MANAGEMENT",
+        menuName: "사용자 권한 관리",
+        menuPath: "/user-roles",
+        parentMenuCode: "SYSTEM",
+        menuIcon: "UserRoundCog",
+        sortOrder: 15,
+        permissions: [
+            {
+                code: "USER_ROLE_READ",
+                name: "조회",
+                description: "사용자별 권한 정보 조회",
+                sortOrder: 10,
+                securityLevel: "RESTRICTED",
+            },
             {
                 code: "USER_ROLE_ASSIGN",
                 name: "권한 부여",
                 description: "사용자에게 권한 부여",
-                sortOrder: 40,
+                sortOrder: 20,
             },
             {
                 code: "USER_ROLE_REMOVE",
                 name: "권한 해제",
                 description: "사용자에게 부여된 권한 해제",
-                sortOrder: 50,
+                sortOrder: 30,
             },
         ],
     },
