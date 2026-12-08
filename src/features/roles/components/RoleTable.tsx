@@ -1,3 +1,5 @@
+"use client";
+
 import type { Role } from "../types";
 
 /**
@@ -5,46 +7,23 @@ import type { Role } from "../types";
  */
 interface RoleTableProps {
     roles: Role[];
-    onEdit: (role: Role) => void;
-    onDelete: (role: Role) => void;
-    canUpdate: boolean;
-    canDelete: boolean;
+    selectedRoleId: number | null;
+    onSelect: (role: Role) => void;
 }
 
 /**
  * 권한 목록 테이블
  *
- * - 권한 목록 조회
- * - 상세 기능 권한에 따른 수정 및 삭제 버튼 제어
- * - 시스템 권한 삭제 방지
+ * - 권한 코드 및 권한명 표시
+ * - 시스템 권한 및 업무 권한 구분
+ * - 활성 및 비활성 상태 표시
+ * - 권한 행 선택
  */
 export default function RoleTable({
                                       roles,
-                                      onEdit,
-                                      onDelete,
-                                      canUpdate,
-                                      canDelete,
+                                      selectedRoleId,
+                                      onSelect,
                                   }: RoleTableProps) {
-
-    // 수정 또는 삭제 권한 보유 시 관리 컬럼 표시
-    const canManage = canUpdate || canDelete;
-
-    // 관리 권한에 따른 테이블 컬럼 수 결정
-    const columnCount = canManage ? 4 : 3;
-
-    /**
-     * 시스템 권한 여부 확인
-     *
-     * ADMIN 및 USER 권한은 삭제할 수 없습니다.
-     *
-     * @param role - 확인 대상 권한
-     */
-    function isSystemRole(role: Role): boolean {
-        return (
-            role.role_code === "ADMIN" ||
-            role.role_code === "USER"
-        );
-    }
 
     return (
         <div className="table-container">
@@ -53,14 +32,10 @@ export default function RoleTable({
                 {/* 테이블 헤더 */}
                 <thead>
                 <tr>
-                    <th>권한 ID</th>
                     <th>권한 코드</th>
                     <th>권한명</th>
-
-                    {/* 수정 또는 삭제 권한 보유 시 표시 */}
-                    {canManage && (
-                        <th className="text-center">관리</th>
-                    )}
+                    <th className="text-center">유형</th>
+                    <th className="text-center">상태</th>
                 </tr>
                 </thead>
 
@@ -69,57 +44,86 @@ export default function RoleTable({
                 {roles.length === 0 ? (
                     <tr>
                         <td
-                            colSpan={columnCount}
+                            colSpan={4}
                             className="table-empty"
                         >
                             조회된 권한이 없습니다.
                         </td>
                     </tr>
                 ) : (
-                    roles.map((role) => (
-                        <tr key={role.role_id}>
+                    roles.map((role) => {
 
-                            {/* 권한 ID */}
-                            <td>{role.role_id}</td>
+                        const isSelected =
+                            selectedRoleId === role.role_id;
 
-                            {/* 권한 코드 */}
-                            <td>{role.role_code}</td>
+                        const isActive =
+                            role.use_yn === "Y";
 
-                            {/* 권한명 */}
-                            <td>{role.role_name}</td>
+                        return (
+                            <tr
+                                key={role.role_id}
+                                tabIndex={0}
+                                aria-selected={isSelected}
+                                onClick={() => onSelect(role)}
+                                onKeyDown={(e) => {
+                                    if (
+                                        e.key === "Enter" ||
+                                        e.key === " "
+                                    ) {
+                                        e.preventDefault();
+                                        onSelect(role);
+                                    }
+                                }}
+                                className={
+                                    isSelected
+                                        ? "cursor-pointer bg-blue-50"
+                                        : "cursor-pointer hover:bg-gray-50"
+                                }
+                            >
 
-                            {/* 권한 관리 버튼 */}
-                            {canManage && (
-                                <td className="text-center">
-                                    <div className="table-actions">
-
-                                        {/* 수정 권한 보유 시 표시 */}
-                                        {canUpdate && (
-                                            <button
-                                                type="button"
-                                                onClick={() => onEdit(role)}
-                                                className="btn-edit"
-                                            >
-                                                수정
-                                            </button>
-                                        )}
-
-                                        {/* 삭제 권한 및 시스템 권한 확인 */}
-                                        {canDelete && !isSystemRole(role) && (
-                                            <button
-                                                type="button"
-                                                onClick={() => onDelete(role)}
-                                                className="btn-danger"
-                                            >
-                                                삭제
-                                            </button>
-                                        )}
-
-                                    </div>
+                                {/* 권한 코드 */}
+                                <td>
+                                    {role.role_code}
                                 </td>
-                            )}
-                        </tr>
-                    ))
+
+                                {/* 권한명 */}
+                                <td>
+                                    {role.role_name}
+                                </td>
+
+                                {/* 권한 유형 */}
+                                <td className="text-center">
+                                        <span
+                                            className={
+                                                role.is_system
+                                                    ? "inline-flex whitespace-nowrap rounded px-2 py-1 text-xs font-medium bg-indigo-50 text-indigo-700"
+                                                    : "inline-flex whitespace-nowrap rounded px-2 py-1 text-xs font-medium bg-gray-100 text-gray-700"
+                                            }
+                                        >
+                                            {role.is_system
+                                                ? "시스템"
+                                                : "업무"}
+                                        </span>
+                                </td>
+
+                                {/* 권한 사용 상태 */}
+                                <td className="text-center">
+                                        <span
+                                            className={
+                                                isActive
+                                                    ? "inline-flex whitespace-nowrap rounded px-2 py-1 text-xs font-medium bg-green-50 text-green-700"
+                                                    : "inline-flex whitespace-nowrap rounded px-2 py-1 text-xs font-medium bg-red-50 text-red-700"
+                                            }
+                                        >
+                                            {isActive
+                                                ? "활성"
+                                                : "비활성"}
+                                        </span>
+                                </td>
+
+                            </tr>
+                        );
+                    })
                 )}
                 </tbody>
 
