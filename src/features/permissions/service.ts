@@ -9,6 +9,8 @@ import type { Prisma } from "@/generated/prisma/client";
  * - 직접 부여된 권한 조회
  * - 상속받은 권한 조회
  * - 사용 중인 권한만 포함
+ * - ADMIN 권한은 직접 부여된 시스템 권한만 인정
+ * - ADMIN 권한 상속 차단
  * - 중복 권한 제거
  * - 순환 참조로 인한 무한 탐색 방지
  *
@@ -78,13 +80,27 @@ export async function getEffectiveRoles(
      * 권한 및 상속 관계 재귀 탐색
      *
      * @param roleId - 탐색할 권한 ID
+     * @param isDirect - 직접 부여된 권한 여부
      */
-    function collectRole(roleId: number): void {
+    function collectRole(
+        roleId: number,
+        isDirect: boolean = false
+    ): void {
+
+        const role = roleMap.get(roleId);
 
         // 비활성 권한 및 이미 탐색한 권한 제외
         if (
-            !roleMap.has(roleId) ||
+            !role ||
             effectiveRoleIds.has(roleId)
+        ) {
+            return;
+        }
+
+        // ADMIN은 직접 부여된 시스템 권한만 인정
+        if (
+            role.role_code === "ADMIN" &&
+            (!isDirect || !role.is_system)
         ) {
             return;
         }
@@ -104,7 +120,7 @@ export async function getEffectiveRoles(
 
     // 직접 부여된 권한부터 상속 관계 탐색
     for (const userRole of userRoles) {
-        collectRole(userRole.role_id);
+        collectRole(userRole.role_id, true);
     }
 
     // 최종 유효 권한 목록 반환

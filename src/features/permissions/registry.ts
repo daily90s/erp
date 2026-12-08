@@ -276,6 +276,22 @@ export const MENU_REGISTRY: MenuDefinition[] = [
                 description: "권한 정보 삭제",
                 sortOrder: 40,
             },
+
+            // 권한 활성화 및 비활성화
+            {
+                code: "ROLE_UPDATE_STATUS",
+                name: "상태 변경",
+                description: "업무 권한 활성화 및 비활성화",
+                sortOrder: 50,
+            },
+
+            // 업무 권한 간 상속 관계 설정
+            {
+                code: "ROLE_UPDATE_INHERITANCE",
+                name: "상속 설정",
+                description: "업무 권한 상속 관계 추가 및 해제",
+                sortOrder: 60,
+            },
         ],
     },
 ];
