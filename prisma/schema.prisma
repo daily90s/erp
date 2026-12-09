@@ -193,7 +193,7 @@ model menus {
   parent_menu_id Int?
   menu_code      String        @unique(map: "uq_menus_code") @db.VarChar(50)
   menu_name      String        @db.VarChar(100)
-  menu_path      String?       @db.VarChar(255)
+  menu_path      String?       @unique(map: "uq_menus_path") @db.VarChar(255)
   menu_icon      String?       @db.VarChar(100)
   sort_order     Int           @default(0)
   use_yn         String        @default("Y") @db.Char(1)
@@ -206,6 +206,7 @@ model menus {
   permissions    permissions[]
   role_menus     role_menus[]
 
+  @@unique([parent_menu_id, menu_name], map: "uq_menus_parent_name")
   @@index([parent_menu_id], map: "idx_menus_parent")
 }
 
@@ -215,6 +216,7 @@ model permissions {
   permission_code        String             @unique(map: "uq_permissions_code") @db.VarChar(100)
   permission_name        String             @db.VarChar(100)
   permission_description String?            @db.VarChar(500)
+  security_level         String?            @db.VarChar(20)
   sort_order             Int                @default(0)
   use_yn                 String             @default("Y") @db.Char(1)
   create_user            Int?

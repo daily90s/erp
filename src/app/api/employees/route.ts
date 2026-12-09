@@ -1,11 +1,13 @@
 import { NextResponse } from "next/server";
+
 import {
     getEmployees,
     createEmployee,
     getEmployeeReferences,
-    getUnregisteredEmployeeReferences,
 } from "@/features/employees/service";
+
 import { Prisma } from "@/generated/prisma/client";
+
 import {
     requirePermission,
     requireAnyPermission,
@@ -23,29 +25,28 @@ import {
  * GET /api/employees?mode=reference
  * - 기본 사원 참조 목록 조회
  * - 메뉴 접근 권한과 독립적으로 기본 조회 권한 검사
+ * - 사원 관리 메뉴 및 상위 메뉴 활성 상태 확인
  * - 업무에 필요한 최소 컬럼만 반환
- *
- * GET /api/employees?mode=registration
- * - 사용자 계정 등록 가능 사원 목록 조회
- * - USER_CREATE 권한 필요
- * - 사용자 계정이 존재하지 않는 사원만 반환
  *
  * @param request - HTTP 요청 객체
  * @returns 사원 목록 조회 결과
  */
 export async function GET(request: Request) {
+
     try {
 
         // 요청 URL에서 조회 모드 및 검색 조건 추출
         const { searchParams } = new URL(request.url);
+
         const mode = searchParams.get("mode");
-        const keyword = searchParams.get("keyword")?.trim() ?? "";
+
+        const keyword =
+            searchParams.get("keyword")?.trim() ?? "";
 
         // 지원하지 않는 조회 모드 차단
         if (
             mode !== null &&
-            mode !== "reference" &&
-            mode !== "registration"
+            mode !== "reference"
         ) {
             return NextResponse.json(
                 {
@@ -60,9 +61,11 @@ export async function GET(request: Request) {
          * 기본 참조 조회
          *
          * - 메뉴 접근 권한과 독립적으로 검사
+         * - 메뉴 및 상위 메뉴가 활성 상태여야 함
          * - 개인정보를 제외한 최소 컬럼만 반환
          */
         if (mode === "reference") {
+
             const auth =
                 await requireBasicReadPermission(
                     "EMPLOYEE_READ_BASIC"
@@ -74,34 +77,6 @@ export async function GET(request: Request) {
 
             const employees =
                 await getEmployeeReferences();
-
-            return NextResponse.json({
-                success: true,
-                data: employees,
-            });
-        }
-
-        /**
-         * 사용자 계정 등록 가능 사원 조회
-         *
-         * - 사용자 관리 메뉴 접근 권한 필요
-         * - 사용자 등록 권한 필요
-         * - 사용자 계정이 존재하지 않는 사원만 조회
-         * - 개인정보 및 사용자 계정 정보 제외
-         */
-        if (mode === "registration") {
-
-            // 사용자 등록 권한 검사
-            const auth =
-                await requirePermission("USER_CREATE");
-
-            if (!auth.success) {
-                return auth.response;
-            }
-
-            // 사용자 계정 미등록 사원 조회
-            const employees =
-                await getUnregisteredEmployeeReferences();
 
             return NextResponse.json({
                 success: true,
@@ -173,7 +148,9 @@ export async function GET(request: Request) {
  * @returns 등록된 사원 정보
  */
 export async function POST(request: Request) {
+
     try {
+
         /**
          * 공통 인증 및 사원 등록 권한 검사
          *
@@ -182,7 +159,8 @@ export async function POST(request: Request) {
          * 3. 인증 실패 시 HTTP 401 반환
          * 4. 권한 부족 시 HTTP 403 반환
          */
-        const auth = await requirePermission("EMPLOYEE_CREATE");
+        const auth =
+            await requirePermission("EMPLOYEE_CREATE");
 
         if (!auth.success) {
             return auth.response;
@@ -220,21 +198,31 @@ export async function POST(request: Request) {
             !Number.isSafeInteger(departmentId) ||
             departmentId <= 0 ||
             (email != null &&
-                (typeof email !== "string" || email.length > 255)) ||
+                (
+                    typeof email !== "string" ||
+                    email.length > 255
+                )) ||
             (mobilePhone != null &&
-                (typeof mobilePhone !== "string" || mobilePhone.length > 20)) ||
+                (
+                    typeof mobilePhone !== "string" ||
+                    mobilePhone.length > 20
+                )) ||
             (birthDate != null && birthDate !== "" &&
                 (
                     typeof birthDate !== "string" ||
                     !/^\d{4}-\d{2}-\d{2}$/.test(birthDate) ||
-                    !Number.isFinite(Date.parse(`${birthDate}T00:00:00Z`)) ||
+                    !Number.isFinite(
+                        Date.parse(`${birthDate}T00:00:00Z`)
+                    ) ||
                     new Date(`${birthDate}T00:00:00Z`)
                         .toISOString()
                         .slice(0, 10) !== birthDate
                 )) ||
             typeof hireDate !== "string" ||
             !/^\d{4}-\d{2}-\d{2}$/.test(hireDate) ||
-            !Number.isFinite(Date.parse(`${hireDate}T00:00:00Z`)) ||
+            !Number.isFinite(
+                Date.parse(`${hireDate}T00:00:00Z`)
+            ) ||
             new Date(`${hireDate}T00:00:00Z`)
                 .toISOString()
                 .slice(0, 10) !== hireDate ||
@@ -273,11 +261,16 @@ export async function POST(request: Request) {
         );
 
     } catch (error) {
+
         // 사원 등록 오류 기록
         console.error("사원 등록 오류:", error);
 
         // Prisma 오류 처리
-        if (error instanceof Prisma.PrismaClientKnownRequestError) {
+        if (
+            error instanceof
+            Prisma.PrismaClientKnownRequestError
+        ) {
+
             switch (error.code) {
 
                 // 사번 UNIQUE 제약조건 위반

@@ -252,7 +252,7 @@ export async function deleteEmployeeApi(
 /**
  * 사용자 계정 등록 가능 사원 조회 API
  *
- * GET /api/employees?mode=registration
+ * GET /api/users/employee-references
  *
  * - 사용자 등록 권한(USER_CREATE) 필요
  * - 사용자 계정이 존재하지 않는 사원만 조회
@@ -265,7 +265,7 @@ export async function getUnregisteredEmployeeReferencesApi():
 
     // 사용자 계정 미등록 사원 조회 요청
     const response = await fetch(
-        "/api/employees?mode=registration"
+        "/api/users/employee-references"
     );
 
     // 서버 응답 데이터 변환

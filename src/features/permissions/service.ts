@@ -1,7 +1,17 @@
 import { prisma } from "@/lib/prisma";
-import type { SidebarMenu } from "@/features/permissions/types";
-import { DEFAULT_USER_ACCESS } from "@/features/permissions/registry";
-import type { Prisma } from "@/generated/prisma/client";
+
+import type {
+    SidebarMenu,
+} from "@/features/permissions/types";
+
+import type {
+    Prisma,
+} from "@/generated/prisma/client";
+
+import {
+    GENERAL_PERMISSION_CODES,
+    isMenuAvailable,
+} from "@/features/menus/policy";
 
 /**
  * 사용자의 유효 권한 목록 조회
@@ -46,26 +56,36 @@ export async function getEffectiveRoles(
     });
 
     // 전체 권한 상속 관계 조회
-    const inheritances = await db.role_inheritances.findMany({
-        select: {
-            role_id: true,
-            inherited_role_id: true,
-        },
-    });
+    const inheritances =
+        await db.role_inheritances.findMany({
+            select: {
+                role_id: true,
+                inherited_role_id: true,
+            },
+        });
 
     // 권한 ID 기준 조회 Map 구성
     const roleMap = new Map(
-        roles.map((role) => [role.role_id, role])
+        roles.map((role) => [
+            role.role_id,
+            role,
+        ])
     );
 
     // 권한별 상속 관계 Map 구성
-    const inheritanceMap = new Map<number, number[]>();
+    const inheritanceMap =
+        new Map<number, number[]>();
 
     for (const inheritance of inheritances) {
-        const inheritedIds =
-            inheritanceMap.get(inheritance.role_id) ?? [];
 
-        inheritedIds.push(inheritance.inherited_role_id);
+        const inheritedIds =
+            inheritanceMap.get(
+                inheritance.role_id
+            ) ?? [];
+
+        inheritedIds.push(
+            inheritance.inherited_role_id
+        );
 
         inheritanceMap.set(
             inheritance.role_id,
@@ -74,7 +94,8 @@ export async function getEffectiveRoles(
     }
 
     // 유효 권한 ID 저장 및 중복 탐색 방지
-    const effectiveRoleIds = new Set<number>();
+    const effectiveRoleIds =
+        new Set<number>();
 
     /**
      * 권한 및 상속 관계 재귀 탐색
@@ -133,7 +154,11 @@ export async function getEffectiveRoles(
  * 사용자의 최종 접근 권한 정보
  */
 export interface EffectivePermissions {
+
+    // 직접 부여 및 상속된 유효 권한
     roles: string[];
+
+    // 접근 가능한 메뉴 코드
     menus: string[];
 
     // 메뉴 접근 권한이 반영된 상세 기능 권한
@@ -154,6 +179,7 @@ export interface EffectivePermissions {
  * - 비활성 메뉴 및 하위 메뉴 제외
  * - 접근 가능한 메뉴의 상세 기능만 허용
  * - 기본 조회 권한은 메뉴 접근 권한과 독립적으로 산출
+ * - DB의 보안 등급을 기준으로 기본 조회 권한 확인
  *
  * @param userId - 사용자 ID
  * @param db - DB 조회 객체 또는 트랜잭션 객체
@@ -164,11 +190,17 @@ export async function getEffectivePermissions(
     db: Prisma.TransactionClient = prisma
 ): Promise<EffectivePermissions> {
 
-    // 사용자의 유효 권한 조회
-    const roles = await getEffectiveRoles(userId, db);
+    /**
+     * 1. 사용자의 유효 권한 조회
+     */
+    const roles =
+        await getEffectiveRoles(userId, db);
 
-    const roleIds = roles.map((role) => role.role_id);
-    const roleCodes = roles.map((role) => role.role_code);
+    const roleIds =
+        roles.map((role) => role.role_id);
+
+    const roleCodes =
+        roles.map((role) => role.role_code);
 
     // 시스템 관리자 권한 확인
     const isAdmin = roles.some(
@@ -188,7 +220,12 @@ export async function getEffectivePermissions(
         };
     }
 
-    // 전체 메뉴 조회
+    /**
+     * 2. 전체 메뉴 조회
+     *
+     * 활성 및 비활성 메뉴를 모두 조회하여
+     * 상위 메뉴 상태까지 확인합니다.
+     */
     const menus = await db.menus.findMany({
         select: {
             menu_id: true,
@@ -208,82 +245,81 @@ export async function getEffectivePermissions(
 
     // 메뉴 ID 기준 조회 Map 구성
     const menuMap = new Map(
-        menus.map((menu) => [menu.menu_id, menu])
+        menus.map((menu) => [
+            menu.menu_id,
+            menu,
+        ])
     );
 
     /**
-     * 메뉴 및 상위 메뉴 사용 여부 확인
+     * 3. 사용 가능한 전체 화면 메뉴 ID 산출
      *
-     * - 상위 메뉴가 비활성 상태이면 접근 불가
-     * - 순환 참조 및 잘못된 메뉴 관계 차단
+     * - 경로가 존재하는 화면 메뉴만 포함
+     * - 비활성 메뉴 제외
+     * - 비활성 상위 메뉴의 하위 메뉴 제외
+     * - 잘못된 메뉴 관계 및 순환 참조 제외
+     *
+     * 공통 메뉴 정책 모듈을 사용합니다.
      */
-    function isMenuAvailable(menuId: number): boolean {
+    const availableScreenMenuIds =
+        new Set<number>();
 
-        const visited = new Set<number>();
+    for (const menu of menus) {
 
-        let currentId: number | null = menuId;
-
-        while (currentId !== null) {
-
-            // 순환 참조 방지
-            if (visited.has(currentId)) {
-                return false;
-            }
-
-            visited.add(currentId);
-
-            const menu = menuMap.get(currentId);
-
-            // 존재하지 않거나 비활성화된 메뉴 제외
-            if (!menu || menu.use_yn !== "Y") {
-                return false;
-            }
-
-            currentId = menu.parent_menu_id;
+        if (
+            menu.menu_path &&
+            isMenuAvailable(
+                menu.menu_id,
+                menuMap
+            )
+        ) {
+            availableScreenMenuIds.add(
+                menu.menu_id
+            );
         }
-
-        return true;
     }
 
-    // 접근 가능한 메뉴 ID 목록
-    const accessibleMenuIds = new Set<number>();
+    /**
+     * 4. 사용자가 접근 가능한 메뉴 ID 산출
+     */
+    const accessibleMenuIds =
+        new Set<number>();
 
     if (isAdmin) {
 
         // ADMIN은 사용 가능한 전체 화면 메뉴 허용
-        for (const menu of menus) {
-            if (
-                menu.menu_path &&
-                isMenuAvailable(menu.menu_id)
+        for (
+            const menuId of availableScreenMenuIds
             ) {
-                accessibleMenuIds.add(menu.menu_id);
-            }
+            accessibleMenuIds.add(menuId);
         }
 
     } else {
 
         // 사용자 권한에 연결된 메뉴 조회
-        const roleMenus = await db.role_menus.findMany({
-            where: {
-                role_id: {
-                    in: roleIds,
+        const roleMenus =
+            await db.role_menus.findMany({
+                where: {
+                    role_id: {
+                        in: roleIds,
+                    },
                 },
-            },
-            select: {
-                menu_id: true,
-            },
-        });
+                select: {
+                    menu_id: true,
+                },
+            });
 
         // 사용 가능한 화면 메뉴만 포함
         for (const roleMenu of roleMenus) {
 
-            const menu = menuMap.get(roleMenu.menu_id);
-
             if (
-                menu?.menu_path &&
-                isMenuAvailable(roleMenu.menu_id)
+                availableScreenMenuIds.has(
+                    roleMenu.menu_id
+                )
             ) {
-                accessibleMenuIds.add(roleMenu.menu_id);
+                accessibleMenuIds.add(
+                    roleMenu.menu_id
+                );
             }
         }
     }
@@ -291,31 +327,38 @@ export async function getEffectivePermissions(
     // 접근 가능한 메뉴 코드 목록
     const menuCodes = menus
         .filter((menu) =>
-            accessibleMenuIds.has(menu.menu_id)
+            accessibleMenuIds.has(
+                menu.menu_id
+            )
         )
         .map((menu) => menu.menu_code);
 
     /**
-     * 사이드바에 표시할 메뉴 ID 목록
+     * 5. 사이드바에 표시할 메뉴 ID 산출
      *
      * 접근 가능한 화면 메뉴와 해당 메뉴의
      * 모든 상위 메뉴를 포함합니다.
      */
-    const sidebarMenuIds = new Set<number>();
+    const sidebarMenuIds =
+        new Set<number>();
 
     for (const menuId of accessibleMenuIds) {
 
-        let currentId: number | null = menuId;
+        let currentId: number | null =
+            menuId;
 
         // 현재 메뉴부터 최상위 메뉴까지 탐색
         while (currentId !== null) {
 
             // 이미 처리한 메뉴는 중복 탐색하지 않음
-            if (sidebarMenuIds.has(currentId)) {
+            if (
+                sidebarMenuIds.has(currentId)
+            ) {
                 break;
             }
 
-            const menu = menuMap.get(currentId);
+            const menu =
+                menuMap.get(currentId);
 
             // 존재하지 않는 메뉴 제외
             if (!menu) {
@@ -324,46 +367,61 @@ export async function getEffectivePermissions(
 
             sidebarMenuIds.add(currentId);
 
-            currentId = menu.parent_menu_id;
+            currentId =
+                menu.parent_menu_id;
         }
     }
 
     /**
-     * 사이드바 메뉴 객체 Map 구성
+     * 6. 사이드바 메뉴 객체 Map 구성
      */
-    const sidebarMenuMap = new Map<number, SidebarMenu>();
+    const sidebarMenuMap =
+        new Map<number, SidebarMenu>();
 
     for (const menu of menus) {
 
         // 접근 가능한 메뉴 및 상위 메뉴만 포함
-        if (!sidebarMenuIds.has(menu.menu_id)) {
+        if (
+            !sidebarMenuIds.has(menu.menu_id)
+        ) {
             continue;
         }
 
-        sidebarMenuMap.set(menu.menu_id, {
-            menuId: menu.menu_id,
-            menuCode: menu.menu_code,
-            menuName: menu.menu_name,
+        sidebarMenuMap.set(
+            menu.menu_id,
+            {
+                menuId: menu.menu_id,
+                menuCode: menu.menu_code,
+                menuName: menu.menu_name,
 
-            // 직접 접근 권한이 있는 메뉴만 이동 경로 제공
-            menuPath: accessibleMenuIds.has(menu.menu_id)
-                ? menu.menu_path
-                : null,
+                // 직접 접근 권한이 있는 메뉴만
+                // 이동 경로 제공
+                menuPath:
+                    accessibleMenuIds.has(
+                        menu.menu_id
+                    )
+                        ? menu.menu_path
+                        : null,
 
-            menuIcon: menu.menu_icon,
-            sortOrder: menu.sort_order,
-            children: [],
-        });
+                menuIcon: menu.menu_icon,
+                sortOrder: menu.sort_order,
+                children: [],
+            }
+        );
     }
 
     /**
-     * 상위 및 하위 메뉴 계층 구성
+     * 7. 상위 및 하위 메뉴 계층 구성
+     *
+     * 별도의 Depth 제한 없이
+     * parent_menu_id 기준으로 계층을 구성합니다.
      */
     const sidebarMenus: SidebarMenu[] = [];
 
     for (const menu of menus) {
 
-        const sidebarMenu = sidebarMenuMap.get(menu.menu_id);
+        const sidebarMenu =
+            sidebarMenuMap.get(menu.menu_id);
 
         if (!sidebarMenu) {
             continue;
@@ -377,74 +435,90 @@ export async function getEffectivePermissions(
         } else {
 
             // 상위 메뉴의 하위 메뉴 목록에 추가
-            const parentMenu = sidebarMenuMap.get(
-                menu.parent_menu_id
-            );
+            const parentMenu =
+                sidebarMenuMap.get(
+                    menu.parent_menu_id
+                );
 
             if (parentMenu) {
-                parentMenu.children.push(sidebarMenu);
+                parentMenu.children.push(
+                    sidebarMenu
+                );
             }
         }
     }
 
     /**
-     * 사용 가능한 상세 기능 권한 조회
+     * 8. 사용 가능한 상세 기능 권한 조회
      *
      * - 메뉴 접근 권한이 있는 경우에만 허용
      * - 비활성 상세 기능 권한 제외
+     * - 비활성 메뉴 및 하위 메뉴 제외
      * - 직접 부여 및 상속 권한 반영
+     * - ADMIN은 사용 가능한 전체 상세 기능 허용
      */
-    const permissions = await db.permissions.findMany({
-        where: {
-            use_yn: "Y",
-            menu_id: {
-                in: [...accessibleMenuIds],
-            },
+    const permissions =
+        await db.permissions.findMany({
+            where: {
+                use_yn: "Y",
 
-            // 일반 권한은 부여된 상세 기능만 조회
-            ...(isAdmin
-                ? {}
-                : {
-                    role_permissions: {
-                        some: {
-                            role_id: {
-                                in: roleIds,
+                menu_id: {
+                    in: Array.from(
+                        accessibleMenuIds
+                    ),
+                },
+
+                // 일반 권한은 부여된 상세 기능만 조회
+                ...(isAdmin
+                    ? {}
+                    : {
+                        role_permissions: {
+                            some: {
+                                role_id: {
+                                    in: roleIds,
+                                },
                             },
                         },
-                    },
-                }),
-        },
-        select: {
-            permission_code: true,
-        },
-    });
+                    }),
+            },
+            select: {
+                permission_code: true,
+            },
+        });
 
     /**
-     * 기본 조회 권한 산출
+     * 9. 기본 조회 권한 산출
      *
-     * - GENERAL 등급으로 정의된 권한만 허용
+     * - DB의 security_level이 GENERAL인 권한만 허용
+     * - 서버의 기본 조회 허용 목록을 만족해야 함
      * - 메뉴 접근 권한 보유 여부와 독립적으로 조회
      * - 비활성 메뉴 및 상위 메뉴 제외
      * - 비활성 상세 기능 권한 제외
      * - 직접 부여 및 상속 권한 반영
+     *
+     * GENERAL 등급만 변경하여 임의의 상세 권한을
+     * 기본 조회 권한으로 사용할 수 없도록 제한합니다.
      */
     const basicReadPermissions =
         await db.permissions.findMany({
             where: {
                 use_yn: "Y",
 
+                // DB 기반 보안 등급 확인
+                security_level: "GENERAL",
+
+                // 서버 기본 조회 허용 목록 확인
                 permission_code: {
-                    in: DEFAULT_USER_ACCESS.permissionCodes,
+                    in: Array.from(
+                        GENERAL_PERMISSION_CODES
+                    ),
                 },
 
+                // 사용 가능한 화면 메뉴만 포함
                 menu_id: {
-                    in: menus
-                        .filter(
-                            (menu) =>
-                                menu.menu_path !== null &&
-                                isMenuAvailable(menu.menu_id)
-                        )
-                        .map((menu) => menu.menu_id),
+                    in: Array.from(
+                        availableScreenMenuIds
+                    ),
                 },
 
                 // 일반 권한은 부여된 기본 조회 권한만 허용
@@ -466,21 +540,28 @@ export async function getEffectivePermissions(
             },
         });
 
-    // 최종 접근 권한 반환
+    /**
+     * 10. 최종 접근 권한 반환
+     */
     return {
         roles: roleCodes,
+
         menus: menuCodes,
 
         // 메뉴 접근 권한이 반영된 상세 기능 권한
         permissions: permissions.map(
-            (permission) => permission.permission_code
+            (permission) =>
+                permission.permission_code
         ),
 
         // 메뉴 접근 권한과 독립적인 기본 조회 권한
-        basicReadPermissions: basicReadPermissions.map(
-            (permission) => permission.permission_code
-        ),
+        basicReadPermissions:
+            basicReadPermissions.map(
+                (permission) =>
+                    permission.permission_code
+            ),
 
+        // 사이드바 메뉴 계층
         sidebarMenus,
     };
 }

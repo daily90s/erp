@@ -1,14 +1,19 @@
-import { NextRequest, NextResponse } from "next/server";
-import { getMenuCodeByPath } from "@/lib/menu-path";
-import { checkPagePermission } from "@/lib/page-permission";
+import {
+    NextRequest,
+    NextResponse,
+} from "next/server";
+
+import {
+    getMenuCodeByPath,
+    normalizeMenuPath,
+} from "@/lib/menu-path";
+
+import {
+    checkPagePermission,
+} from "@/lib/page-permission";
 
 /**
  * 로그인 인증 및 메뉴 접근 권한 검사 제외 페이지
- *
- * - 로그인
- * - 회원가입
- * - 회원가입 정보 입력
- * - 회원가입 완료
  */
 const PUBLIC_PAGE_PATHS = new Set([
     "/login",
@@ -31,11 +36,10 @@ const PUBLIC_FILE_PATHS = new Set([
 
 /**
  * 인증 및 메뉴 접근 권한 검사 제외 여부 확인
- *
- * @param pathname - 요청 URL 경로
- * @returns 검사 제외 여부
  */
-function isPublicPath(pathname: string): boolean {
+function isPublicPath(
+    pathname: string
+): boolean {
 
     // 로그인 및 회원가입 페이지
     if (PUBLIC_PAGE_PATHS.has(pathname)) {
@@ -58,74 +62,119 @@ function isPublicPath(pathname: string): boolean {
 /**
  * ERP 공통 서버 접근 제어
  *
- * 1. 요청 URL 확인
+ * 1. 요청 URL 정규화
  * 2. 공개 페이지 및 정적 리소스 제외
- * 3. Registry 기반 메뉴 코드 조회
+ * 3. DB 기반 메뉴 코드 조회
  * 4. JWT 및 사용자 활성 상태 확인
  * 5. 메뉴 접근 권한 확인
  * 6. 접근 허용 또는 차단
  *
- * API 요청은 각 API의 공통 인증 및 권한 검사에서 처리합니다.
- *
- * @param request - Next.js 요청 객체
- * @returns 접근 제어 결과
+ * API 요청은 각 API의 공통 인증 및
+ * 상세 기능 권한 검사에서 처리합니다.
  */
-export async function proxy(request: NextRequest) {
+export async function proxy(
+    request: NextRequest
+) {
 
-    // 1. 요청 URL 경로 정규화
-    const pathname =
-        request.nextUrl.pathname.replace(/\/+$/, "") || "/";
+    // 요청 URL 정규화
+    const pathname = normalizeMenuPath(
+        request.nextUrl.pathname
+    );
 
-    // 2. 공개 페이지 및 정적 리소스 접근 허용
+    // 공개 페이지 및 정적 리소스 접근 허용
     if (isPublicPath(pathname)) {
         return NextResponse.next();
     }
 
-    // 3. Registry 기반 메뉴 코드 조회
-    const menuCode = getMenuCodeByPath(pathname);
-
-    // 등록되지 않은 업무 페이지 접근 차단
-    if (!menuCode) {
-        return new NextResponse("Not Found", {
-            status: 404,
-        });
-    }
-
     try {
 
-        // 4. 요청 쿠키에서 사용자 인증 JWT 추출
+        /**
+         * DB 기반 메뉴 코드 조회
+         *
+         * Registry를 사용하지 않습니다.
+         */
+        const menuCode =
+            await getMenuCodeByPath(pathname);
+
+        // 등록되지 않은 업무 페이지 접근 차단
+        if (!menuCode) {
+            return new NextResponse(
+                "Not Found",
+                {
+                    status: 404,
+                }
+            );
+        }
+
+        // 사용자 인증 JWT 추출
         const token =
-            request.cookies.get("access_token")?.value;
+            request.cookies.get(
+                "access_token"
+            )?.value;
 
-        // 5. 공통 페이지 접근 권한 검사
+        // 공통 페이지 접근 권한 검사
         const result =
-            await checkPagePermission(menuCode, token);
+            await checkPagePermission(
+                menuCode,
+                token
+            );
 
-        // 6. 메뉴 접근 권한이 있는 경우 접근 허용
+        // 메뉴 접근 권한 보유
         if (result.success) {
             return NextResponse.next();
         }
 
-        // 7. 인증 실패 또는 메뉴 접근 권한 부족
+        /**
+         * 인증 실패 또는 메뉴 접근 권한 부족
+         */
         if (result.redirectPath !== null) {
+
+            const redirectUrl = new URL(
+                result.redirectPath,
+                request.url
+            );
+
+            // 동일 페이지 반복 이동 방지
+            if (
+                normalizeMenuPath(
+                    redirectUrl.pathname
+                ) === pathname
+            ) {
+                return new NextResponse(
+                    "Not Found",
+                    {
+                        status: 404,
+                    }
+                );
+            }
+
             return NextResponse.redirect(
-                new URL(result.redirectPath, request.url)
+                redirectUrl
             );
         }
 
-        // 8. 대시보드 접근 권한도 없는 경우
-        return new NextResponse("Not Found", {
-            status: 404,
-        });
+        // 대시보드 접근 권한도 없는 경우
+        return new NextResponse(
+            "Not Found",
+            {
+                status: 404,
+            }
+        );
 
     } catch (error) {
 
-        // 권한 검사 중 오류 발생 시 접근 차단
-        console.error("페이지 접근 권한 검사 실패:", error);
+        // DB 조회 및 권한 검사 오류 발생 시 접근 차단
+        console.error(
+            "페이지 접근 권한 검사 실패:",
+            error
+        );
 
-        return new NextResponse("Internal Server Error", {
-            status: 500,
-        });
+        return new NextResponse(
+            "Internal Server Error",
+            {
+                status: 500,
+            }
+        );
     }
 }
 
