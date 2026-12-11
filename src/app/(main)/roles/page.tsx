@@ -56,22 +56,22 @@ export default function RolesPage() {
     const isAdmin = hasRole("ADMIN");
 
     // 권한 목록 및 상세 정보 조회 권한
-    const canRead = hasPermission("ROLE_READ");
+    const canRead = hasPermission("SYS_PERMISSION_BUSINESS_READ");
 
     // 신규 권한 등록 권한
-    const canCreate = hasPermission("ROLE_CREATE");
+    const canCreate = hasPermission("SYS_PERMISSION_BUSINESS_CREATE");
 
     // 권한명 및 설명 수정 권한
-    const canUpdate = hasPermission("ROLE_UPDATE");
+    const canUpdate = hasPermission("SYS_PERMISSION_BUSINESS_UPDATE");
 
     // 권한 삭제 권한
-    const canDelete = hasPermission("ROLE_DELETE");
+    const canDelete = hasPermission("SYS_PERMISSION_BUSINESS_DELETE");
 
     // 권한 활성 및 비활성 상태 변경 권한
-    const canUpdateStatus = hasPermission("ROLE_UPDATE_STATUS");
+    const canUpdateStatus = hasPermission("SYS_PERMISSION_BUSINESS_UPDATE_STATUS");
 
     // 권한 상속 관계 추가 및 제거 권한
-    const canUpdateInheritance = hasPermission("ROLE_UPDATE_INHERITANCE");
+    const canUpdateInheritance = hasPermission("SYS_PERMISSION_BUSINESS_UPDATE_INHERITANCE");
 
     // 권한 목록 및 검색 상태
     const [roles, setRoles] = useState<Role[]>([]);

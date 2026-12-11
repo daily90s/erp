@@ -8,13 +8,15 @@ import { requirePermission } from "@/lib/api-permission";
  * GET /api/user-roles/users
  *
  * - 로그인 인증 필요
- * - USER_ROLE_READ 권한 필요
- * - 기존 USER_READ 권한과 독립적으로 동작
+ * - SYS_PERMISSION_USER_READ 권한 필요
+ * - 기존 SYS_USER_READ 권한과 독립적으로 동작
  */
 export async function GET() {
     try {
         // 사용자 권한 관리 조회 권한 검사
-        const auth = await requirePermission("USER_ROLE_READ");
+        const auth = await requirePermission(
+            "SYS_PERMISSION_USER_READ"
+        );
 
         if (!auth.success) {
             return auth.response;

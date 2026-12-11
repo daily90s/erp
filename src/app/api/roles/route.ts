@@ -7,7 +7,6 @@ import { requirePermission } from "@/lib/api-permission";
 
 /**
  * 권한 목록 조회
- *
  * GET /api/roles
  *
  * - 로그인 인증 필요
@@ -19,11 +18,13 @@ export async function GET() {
          * 공통 인증 및 권한 목록 조회 검사
          *
          * 1. JWT 및 DB 사용자 활성 상태 검증
-         * 2. ROLE_READ 권한 확인
+         * 2. SYS_PERMISSION_BUSINESS_READ 권한 확인
          * 3. 인증 실패 시 HTTP 401 반환
          * 4. 권한 부족 시 HTTP 403 반환
          */
-        const auth = await requirePermission("ROLE_READ");
+        const auth = await requirePermission(
+            "SYS_PERMISSION_BUSINESS_READ"
+        );
 
         if (!auth.success) {
             return auth.response;
@@ -53,7 +54,6 @@ export async function GET() {
 
 /**
  * 권한 등록
- *
  * POST /api/roles
  *
  * - 로그인 인증 필요
@@ -67,7 +67,9 @@ export async function POST(request: Request) {
         /**
          * 공통 인증 및 권한 등록 검사
          */
-        const auth = await requirePermission("ROLE_CREATE");
+        const auth = await requirePermission(
+            "SYS_PERMISSION_BUSINESS_CREATE"
+        );
 
         if (!auth.success) {
             return auth.response;
@@ -78,7 +80,7 @@ export async function POST(request: Request) {
          */
         if (
             !auth.effectivePermissions.permissions.includes(
-                "ROLE_READ"
+                "SYS_PERMISSION_BUSINESS_READ"
             )
         ) {
             return NextResponse.json(
@@ -210,7 +212,7 @@ export async function POST(request: Request) {
         if (
             useYn === "N" &&
             !auth.effectivePermissions.permissions.includes(
-                "ROLE_UPDATE_STATUS"
+                "SYS_PERMISSION_BUSINESS_UPDATE_STATUS"
             )
         ) {
             return NextResponse.json(

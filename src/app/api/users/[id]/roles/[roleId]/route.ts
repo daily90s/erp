@@ -25,18 +25,18 @@ export async function DELETE(
          * 공통 인증 및 사용자 권한 해제 검사
          *
          * 1. JWT 및 DB 사용자 활성 상태 검증
-         * 2. USER_ROLE_REMOVE 권한 확인
+         * 2. SYS_PERMISSION_USER_REMOVE 권한 확인
          * 3. 인증 실패 시 HTTP 401 반환
          * 4. 권한 부족 시 HTTP 403 반환
          */
-        const auth = await requirePermission("USER_ROLE_REMOVE");
+        const auth = await requirePermission("SYS_PERMISSION_USER_REMOVE");
 
         if (!auth.success) {
             return auth.response;
         }
 
         // 사용자 권한 관리 조회 권한 확인
-        if (!auth.effectivePermissions.permissions.includes("USER_ROLE_READ")) {
+        if (!auth.effectivePermissions.permissions.includes("SYS_PERMISSION_USER_READ")) {
             return NextResponse.json(
                 {
                     success: false,

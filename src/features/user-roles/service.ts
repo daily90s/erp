@@ -284,12 +284,12 @@ export async function assignUserRole(
         );
 
         // 사용자 권한 관리 조회 권한 검사
-        if (!permissionSet.has("USER_ROLE_READ")) {
+        if (!permissionSet.has("SYS_PERMISSION_USER_READ")) {
             throw new Error("ROLE_READ_FORBIDDEN");
         }
 
         // 권한 부여 기능 권한 검사
-        if (!permissionSet.has("USER_ROLE_ASSIGN")) {
+        if (!permissionSet.has("SYS_PERMISSION_USER_ASSIGN")) {
             throw new Error("ROLE_ASSIGN_FORBIDDEN");
         }
 
@@ -438,12 +438,12 @@ export async function removeUserRole(
         );
 
         // 사용자 권한 관리 조회 권한 검사
-        if (!permissionSet.has("USER_ROLE_READ")) {
+        if (!permissionSet.has("SYS_PERMISSION_USER_READ")) {
             throw new Error("ROLE_READ_FORBIDDEN");
         }
 
         // 권한 해제 기능 권한 검사
-        if (!permissionSet.has("USER_ROLE_REMOVE")) {
+        if (!permissionSet.has("SYS_PERMISSION_USER_REMOVE")) {
             throw new Error("ROLE_REMOVE_FORBIDDEN");
         }
 
@@ -497,12 +497,12 @@ export async function saveUserRoles(
             effectivePermissions.permissions
         );
 
-        if (!permissionSet.has("USER_ROLE_READ")) {
+        if (!permissionSet.has("SYS_PERMISSION_USER_READ")) {
             throw new Error("ROLE_READ_FORBIDDEN");
         }
 
-        const canAssign = permissionSet.has("USER_ROLE_ASSIGN");
-        const canRemove = permissionSet.has("USER_ROLE_REMOVE");
+        const canAssign = permissionSet.has("SYS_PERMISSION_USER_ASSIGN");
+        const canRemove = permissionSet.has("SYS_PERMISSION_USER_REMOVE");
 
         if (!canAssign && !canRemove) {
             throw new Error("ROLE_CHANGE_FORBIDDEN");

@@ -84,12 +84,14 @@ const TRANSACTION_OPTIONS = {
 const IMPLEMENTED_PAGE_CODES =
     new Map<string, string>([
         ["/", "DASHBOARD"],
-        ["/employees", "EMPLOYEE"],
-        ["/departments", "DEPARTMENT"],
-        ["/users", "USER"],
-        ["/user-roles", "USER_ROLE_MANAGEMENT"],
-        ["/roles", "ROLE"],
-        ["/menus", "MENU"],
+        ["/employees", "HR_EMPLOYEE"],
+        ["/departments", "ORG_DEPARTMENT"],
+        ["/users", "SYS_USER"],
+        ["/user-roles", "SYS_PERMISSION_USER"],
+        ["/roles", "SYS_PERMISSION_BUSINESS"],
+        ["/menus", "SYS_MENU"],
+        ["/role-permissions", "SYS_PERMISSION_DETAIL"],
+        ["/user-permissions", "SYS_PERMISSION_OVERRIDE"],
     ]);
 
 /**
@@ -402,7 +404,7 @@ async function validateRequester(
     const permissions =
         effectivePermissions.permissions;
 
-    if (!permissions.includes("MENU_READ")) {
+    if (!permissions.includes("SYS_MENU_READ")) {
         throw new MenuServiceError(
             "MENU_READ_FORBIDDEN",
             403,
@@ -722,7 +724,7 @@ export async function createMenu(
                 await validateRequester(
                     tx,
                     currentUserId,
-                    ["MENU_CREATE"]
+                    ["SYS_MENU_CREATE"]
                 );
 
             const menuCode =
@@ -755,7 +757,7 @@ export async function createMenu(
             if (
                 useYn === "N" &&
                 !requester.permissions.includes(
-                    "MENU_UPDATE_STATUS"
+                    "SYS_MENU_UPDATE_STATUS"
                 )
             ) {
                 throw new MenuServiceError(
@@ -948,7 +950,7 @@ export async function updateMenu(
             if (
                 infoChanged &&
                 !requester.permissions.includes(
-                    "MENU_UPDATE"
+                    "SYS_MENU_UPDATE"
                 )
             ) {
                 throw new MenuServiceError(
@@ -964,7 +966,7 @@ export async function updateMenu(
             if (
                 statusChanged &&
                 !requester.permissions.includes(
-                    "MENU_UPDATE_STATUS"
+                    "SYS_MENU_UPDATE_STATUS"
                 )
             ) {
                 throw new MenuServiceError(

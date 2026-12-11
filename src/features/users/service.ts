@@ -843,7 +843,7 @@ export async function updateUser(
         /**
          * 일반 권한 보유자의 ADMIN 계정 수정 방지
          *
-         * USER_UPDATE 권한이 있더라도
+         * SYS_USER_UPDATE 권한이 있더라도
          * ADMIN 계정은 활성 ADMIN 권한 보유자만 수정 가능
          */
         if (

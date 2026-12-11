@@ -61,7 +61,7 @@ async function validateRequester(
     const permissions = effectivePermissions.permissions;
 
     // 권한 조회 권한 검사
-    if (!permissions.includes("ROLE_READ")) {
+    if (!permissions.includes("SYS_PERMISSION_BUSINESS_READ")) {
         throw new Error("ROLE_READ_FORBIDDEN");
     }
 
@@ -224,7 +224,7 @@ export async function createRole(
         const { permissions } = await validateRequester(
             tx,
             currentUserId,
-            ["ROLE_CREATE"]
+            ["SYS_PERMISSION_BUSINESS_CREATE"]
         );
 
         /**
@@ -232,7 +232,7 @@ export async function createRole(
          */
         if (
             useYn === "N" &&
-            !permissions.includes("ROLE_UPDATE_STATUS")
+            !permissions.includes("SYS_PERMISSION_BUSINESS_UPDATE_STATUS")
         ) {
             throw new Error("ROLE_STATUS_UPDATE_FORBIDDEN");
         }
@@ -403,7 +403,7 @@ export async function updateRole(
          */
         if (
             isInfoChanged &&
-            !permissions.includes("ROLE_UPDATE")
+            !permissions.includes("SYS_PERMISSION_BUSINESS_UPDATE")
         ) {
             throw new Error("ROLE_UPDATE_FORBIDDEN");
         }
@@ -426,7 +426,7 @@ export async function updateRole(
          */
         if (
             isStatusChanged &&
-            !permissions.includes("ROLE_UPDATE_STATUS")
+            !permissions.includes("SYS_PERMISSION_BUSINESS_UPDATE_STATUS")
         ) {
             throw new Error("ROLE_STATUS_UPDATE_FORBIDDEN");
         }
@@ -496,7 +496,7 @@ export async function deleteRole(
         await validateRequester(
             tx,
             currentUserId,
-            ["ROLE_DELETE"]
+            ["SYS_PERMISSION_BUSINESS_DELETE"]
         );
 
         /**
@@ -879,7 +879,7 @@ export async function saveRoleInheritances(
         await validateRequester(
             tx,
             currentUserId,
-            ["ROLE_UPDATE_INHERITANCE"]
+            ["SYS_PERMISSION_BUSINESS_UPDATE_INHERITANCE"]
         );
 
         /**

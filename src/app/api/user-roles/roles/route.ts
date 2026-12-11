@@ -4,12 +4,11 @@ import { requirePermission } from "@/lib/api-permission";
 
 /**
  * 사용자에게 부여 가능한 권한 목록 조회
- *
  * GET /api/user-roles/roles
  *
  * - 로그인 인증 필요
- * - USER_ROLE_READ 권한 필요
- * - 기존 ROLE_READ 권한과 독립적으로 동작
+ * - SYS_PERMISSION_USER_READ 권한 필요
+ * - 기존 SYS_PERMISSION_BUSINESS_READ 권한과 독립적으로 동작
  * - 기본 USER 권한 제외
  * - 비활성 권한 제외
  * - ADMIN 권한은 관리자에게만 제공
@@ -17,7 +16,9 @@ import { requirePermission } from "@/lib/api-permission";
 export async function GET() {
     try {
         // 사용자 권한 관리 조회 권한 검사
-        const auth = await requirePermission("USER_ROLE_READ");
+        const auth = await requirePermission(
+            "SYS_PERMISSION_USER_READ"
+        );
 
         if (!auth.success) {
             return auth.response;

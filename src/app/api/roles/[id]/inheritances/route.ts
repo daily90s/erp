@@ -22,7 +22,9 @@ export async function GET(
         /**
          * 공통 인증 및 권한 조회 검사
          */
-        const auth = await requirePermission("ROLE_READ");
+        const auth = await requirePermission(
+            "SYS_PERMISSION_BUSINESS_READ"
+        );
 
         if (!auth.success) {
             return auth.response;
@@ -123,7 +125,7 @@ export async function PUT(
          * 공통 인증 및 상속 설정 권한 검사
          */
         const auth = await requirePermission(
-            "ROLE_UPDATE_INHERITANCE"
+            "SYS_PERMISSION_BUSINESS_UPDATE_INHERITANCE"
         );
 
         if (!auth.success) {
@@ -135,7 +137,7 @@ export async function PUT(
          */
         if (
             !auth.effectivePermissions.permissions.includes(
-                "ROLE_READ"
+                "SYS_PERMISSION_BUSINESS_READ"
             )
         ) {
             return NextResponse.json(

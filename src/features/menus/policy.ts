@@ -3,11 +3,14 @@
  */
 export const PROTECTED_MENU_CODES: ReadonlySet<string> =
     new Set([
-        "SYSTEM",
-        "USER",
-        "USER_ROLE_MANAGEMENT",
-        "ROLE",
-        "MENU",
+        "SYS",
+        "SYS_USER",
+        "SYS_MENU",
+        "SYS_PERMISSION",
+        "SYS_PERMISSION_BUSINESS",
+        "SYS_PERMISSION_DETAIL",
+        "SYS_PERMISSION_USER",
+        "SYS_PERMISSION_OVERRIDE",
     ]);
 
 /**
@@ -17,8 +20,8 @@ export const PROTECTED_MENU_CODES: ReadonlySet<string> =
 export const GENERAL_PERMISSION_CODES: ReadonlySet<string> =
     new Set([
         "DASHBOARD_READ",
-        "EMPLOYEE_READ_BASIC",
-        "DEPARTMENT_READ",
+        "HR_EMPLOYEE_READ_BASIC",
+        "ORG_DEPARTMENT_READ",
     ]);
 
 type MenuHierarchyItem = {

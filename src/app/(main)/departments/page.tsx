@@ -24,10 +24,10 @@ export default function DepartmentsPage() {
     // 공통 인증 Context에서 상세 기능 권한 확인
     const { hasPermission } = useAuth();
 
-    const canRead = hasPermission("DEPARTMENT_READ");
-    const canCreate = hasPermission("DEPARTMENT_CREATE");
-    const canUpdate = hasPermission("DEPARTMENT_UPDATE");
-    const canDelete = hasPermission("DEPARTMENT_DELETE");
+    const canRead = hasPermission("ORG_DEPARTMENT_READ");
+    const canCreate = hasPermission("ORG_DEPARTMENT_CREATE");
+    const canUpdate = hasPermission("ORG_DEPARTMENT_UPDATE");
+    const canDelete = hasPermission("ORG_DEPARTMENT_DELETE");
 
     // 수정 또는 삭제를 위한 상세 팝업 접근 권한
     const canEdit = canRead && (canUpdate || canDelete);

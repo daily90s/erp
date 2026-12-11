@@ -80,7 +80,7 @@ async function parseMenuId(
  *
  * GET /api/menus/[id]
  *
- * - MENU_READ 권한 필요
+ * - SYS_MENU_READ 권한 필요
  */
 export async function GET(
     _request: Request,
@@ -90,7 +90,7 @@ export async function GET(
     try {
 
         const auth =
-            await requirePermission("MENU_READ");
+            await requirePermission("SYS_MENU_READ");
 
         if (!auth.success) {
             return auth.response;
@@ -128,9 +128,9 @@ export async function GET(
  *
  * PUT /api/menus/[id]
  *
- * - MENU_READ 권한 필요
- * - 정보 변경 시 MENU_UPDATE 권한 필요
- * - 상태 변경 시 MENU_UPDATE_STATUS 권한 필요
+ * - SYS_MENU_READ 권한 필요
+ * - 정보 변경 시 SYS_MENU_UPDATE 권한 필요
+ * - 상태 변경 시 SYS_MENU_UPDATE_STATUS 권한 필요
  * - 실제 변경된 항목을 기준으로 Service에서 검증
  */
 export async function PUT(
@@ -144,7 +144,7 @@ export async function PUT(
          * 공통 인증 및 조회 권한 검사
          */
         const auth =
-            await requirePermission("MENU_READ");
+            await requirePermission("SYS_MENU_READ");
 
         if (!auth.success) {
             return auth.response;
@@ -157,11 +157,11 @@ export async function PUT(
             auth.effectivePermissions.permissions;
 
         const canUpdate =
-            permissions.includes("MENU_UPDATE");
+            permissions.includes("SYS_MENU_UPDATE");
 
         const canUpdateStatus =
             permissions.includes(
-                "MENU_UPDATE_STATUS"
+                "SYS_MENU_UPDATE_STATUS"
             );
 
         if (!canUpdate && !canUpdateStatus) {

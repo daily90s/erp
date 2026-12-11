@@ -25,25 +25,25 @@ export default function EmployeesPage() {
     // 공통 인증 Context에서 상세 기능 권한 확인
     const { hasPermission } = useAuth();
 
-    // 사원 조회 권한
-    const canReadBasic = hasPermission("EMPLOYEE_READ_BASIC");
-    const canReadPersonal = hasPermission("EMPLOYEE_READ_ALL");
+// 사원 조회 권한
+    const canReadBasic = hasPermission("HR_EMPLOYEE_READ_BASIC");
+    const canReadPersonal = hasPermission("HR_EMPLOYEE_READ_ALL");
 
-    // 기본 조회 또는 전체 조회 권한 보유 여부
+// 기본 조회 또는 전체 조회 권한 보유 여부
     const canRead = canReadBasic || canReadPersonal;
 
-    // 사원 등록 권한
-    const canCreate = hasPermission("EMPLOYEE_CREATE");
+// 사원 등록 권한
+    const canCreate = hasPermission("HR_EMPLOYEE_CREATE");
 
-    // 사원 수정 권한
-    const canUpdateBasic = hasPermission("EMPLOYEE_UPDATE_BASIC");
-    const canUpdatePersonal = hasPermission("EMPLOYEE_UPDATE_ALL");
+// 사원 수정 권한
+    const canUpdateBasic = hasPermission("HR_EMPLOYEE_UPDATE_BASIC");
+    const canUpdatePersonal = hasPermission("HR_EMPLOYEE_UPDATE_ALL");
 
-    // 기본 수정 또는 전체 수정 권한 보유 여부
+// 기본 수정 또는 전체 수정 권한 보유 여부
     const canUpdate = canUpdateBasic || canUpdatePersonal;
 
-    // 사원 삭제 권한
-    const canDelete = hasPermission("EMPLOYEE_DELETE");
+// 사원 삭제 권한
+    const canDelete = hasPermission("HR_EMPLOYEE_DELETE");
 
     // 사원 목록 상태
     const [employees, setEmployees] = useState<Employee[]>([]);

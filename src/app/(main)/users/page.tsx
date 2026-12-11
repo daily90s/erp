@@ -45,15 +45,15 @@ export default function UsersPage() {
     const currentUserId = user?.userId ?? null;
 
     // 상세 기능 권한
-    const canRead = hasPermission("USER_READ");
-    const canCreate = hasPermission("USER_CREATE");
-    const canUpdate = hasPermission("USER_UPDATE");
+    const canRead = hasPermission("SYS_USER_READ");
+    const canCreate = hasPermission("SYS_USER_CREATE");
+    const canUpdate = hasPermission("SYS_USER_UPDATE");
 
     // 사용자 권한 관리 화면 접근 가능 여부
     const canManageRoles =
         canRead &&
-        hasMenu("USER_ROLE_MANAGEMENT") &&
-        hasPermission("USER_ROLE_READ");
+        hasMenu("SYS_PERMISSION_USER") &&
+        hasPermission("SYS_PERMISSION_USER_READ");
 
     // ADMIN 계정 보호 정책에만 사용
     const isAdmin = hasRole("ADMIN");

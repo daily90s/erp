@@ -10,6 +10,7 @@ import type {
 
 import {
     GENERAL_PERMISSION_CODES,
+    PROTECTED_MENU_CODES,
     isMenuAvailable,
 } from "@/features/menus/policy";
 
@@ -180,6 +181,10 @@ export interface EffectivePermissions {
  * - 접근 가능한 메뉴의 상세 기능만 허용
  * - 기본 조회 권한은 메뉴 접근 권한과 독립적으로 산출
  * - DB의 보안 등급을 기준으로 기본 조회 권한 확인
+ * - 사용자별 예외 권한 우선 적용
+ * - 예외 허용은 접근 가능한 메뉴에만 적용
+ * - 예외 차단은 메뉴 접근 권한 해제 후에도 유지
+ * - 시스템 메뉴 및 하위 메뉴의 예외 권한 적용 제외
  *
  * @param userId - 사용자 ID
  * @param db - DB 조회 객체 또는 트랜잭션 객체
@@ -258,8 +263,6 @@ export async function getEffectivePermissions(
      * - 비활성 메뉴 제외
      * - 비활성 상위 메뉴의 하위 메뉴 제외
      * - 잘못된 메뉴 관계 및 순환 참조 제외
-     *
-     * 공통 메뉴 정책 모듈을 사용합니다.
      */
     const availableScreenMenuIds =
         new Set<number>();
@@ -495,9 +498,6 @@ export async function getEffectivePermissions(
      * - 비활성 메뉴 및 상위 메뉴 제외
      * - 비활성 상세 기능 권한 제외
      * - 직접 부여 및 상속 권한 반영
-     *
-     * GENERAL 등급만 변경하여 임의의 상세 권한을
-     * 기본 조회 권한으로 사용할 수 없도록 제한합니다.
      */
     const basicReadPermissions =
         await db.permissions.findMany({
@@ -541,25 +541,197 @@ export async function getEffectivePermissions(
         });
 
     /**
-     * 10. 최종 접근 권한 반환
+     * 10. 최종 상세 기능 및 기본 조회 권한 Set 구성
+     *
+     * Set을 사용하여 중복 권한을 방지하고
+     * 사용자별 예외 권한을 추가하거나 제거합니다.
+     */
+    const effectiveCodes =
+        new Set(
+            permissions.map(
+                (permission) =>
+                    permission.permission_code
+            )
+        );
+
+    const effectiveBasicCodes =
+        new Set(
+            basicReadPermissions.map(
+                (permission) =>
+                    permission.permission_code
+            )
+        );
+
+    /**
+     * 11. 사용자별 예외 권한 적용
+     *
+     * - ADMIN은 예외 권한 적용 대상에서 제외
+     * - 사용 가능한 전체 화면 메뉴의 예외 권한 조회
+     * - 시스템 메뉴 및 하위 메뉴 제외
+     * - 비활성 상세 기능 제외
+     * - 예외 허용은 접근 가능한 메뉴에만 적용
+     * - 예외 허용을 통한 메뉴 접근 권한 우회 방지
+     * - 예외 차단은 메뉴 접근 권한과 독립적으로 적용
+     * - 메뉴 접근 권한 해제 후 기본 조회 권한 복원 방지
+     * - 예외 데이터가 없으면 기존 Role 권한 유지
+     */
+    if (!isAdmin) {
+
+        const overrides =
+            await db.user_permission_overrides.findMany({
+                where: {
+                    user_id: userId,
+
+                    permissions: {
+                        use_yn: "Y",
+
+                        // 메뉴 접근 권한이 해제되더라도
+                        // 기존 예외 차단 권한을 확인할 수 있도록
+                        // 사용 가능한 전체 화면 메뉴 기준으로 조회
+                        menu_id: {
+                            in: Array.from(
+                                availableScreenMenuIds
+                            ),
+                        },
+                    },
+                },
+
+                select: {
+                    is_allowed: true,
+
+                    permissions: {
+                        select: {
+                            permission_code: true,
+                            menu_id: true,
+                            security_level: true,
+                        },
+                    },
+                },
+            });
+
+        for (const override of overrides) {
+
+            const permission =
+                override.permissions;
+
+            /**
+             * 시스템 메뉴 및 상위 메뉴 확인
+             *
+             * 현재 메뉴부터 최상위 메뉴까지 탐색하여
+             * 시스템 보호 메뉴에 포함되는지 확인합니다.
+             */
+            let currentId: number | null =
+                permission.menu_id;
+
+            const visited =
+                new Set<number>();
+
+            let protectedMenu = false;
+
+            while (currentId !== null) {
+
+                const menu =
+                    menuMap.get(currentId);
+
+                // 잘못된 메뉴 관계 및 보호 메뉴 제외
+                if (
+                    !menu ||
+                    visited.has(currentId) ||
+                    PROTECTED_MENU_CODES.has(
+                        menu.menu_code
+                    )
+                ) {
+                    protectedMenu = true;
+                    break;
+                }
+
+                visited.add(currentId);
+
+                currentId =
+                    menu.parent_menu_id;
+            }
+
+            // 시스템 메뉴 및 하위 메뉴 예외 적용 제외
+            if (protectedMenu) {
+                continue;
+            }
+
+            /**
+             * 사용자별 예외 허용
+             *
+             * 메뉴 접근 권한이 있는 경우에만 적용합니다.
+             *
+             * 예외 허용 권한을 통해 메뉴 접근 권한을
+             * 우회하거나 기본 조회 권한을 추가로
+             * 획득하지 못하도록 제한합니다.
+             */
+            if (override.is_allowed) {
+
+                // 메뉴 접근 권한이 없는 경우
+                // 사용자별 예외 허용 적용 제외
+                if (
+                    !accessibleMenuIds.has(
+                        permission.menu_id
+                    )
+                ) {
+                    continue;
+                }
+
+                effectiveCodes.add(
+                    permission.permission_code
+                );
+
+                // 기본 조회 허용 조건을 만족하는 경우
+                // 기본 조회 권한에도 반영
+                if (
+                    permission.security_level === "GENERAL" &&
+                    GENERAL_PERMISSION_CODES.has(
+                        permission.permission_code
+                    )
+                ) {
+                    effectiveBasicCodes.add(
+                        permission.permission_code
+                    );
+                }
+
+            } else {
+
+                /**
+                 * 사용자별 예외 차단
+                 *
+                 * 메뉴 접근 권한 보유 여부와 관계없이
+                 * 기존 예외 차단 권한을 적용합니다.
+                 *
+                 * 메뉴 접근 권한이 해제되더라도
+                 * 기본 조회 권한이 다시 허용되지 않도록
+                 * 두 권한에서 모두 제거합니다.
+                 */
+                effectiveCodes.delete(
+                    permission.permission_code
+                );
+
+                effectiveBasicCodes.delete(
+                    permission.permission_code
+                );
+            }
+        }
+    }
+
+    /**
+     * 12. 최종 접근 권한 반환
      */
     return {
         roles: roleCodes,
 
         menus: menuCodes,
 
-        // 메뉴 접근 권한이 반영된 상세 기능 권한
-        permissions: permissions.map(
-            (permission) =>
-                permission.permission_code
-        ),
+        // 사용자별 예외 권한이 반영된 상세 기능 권한
+        permissions:
+            Array.from(effectiveCodes),
 
-        // 메뉴 접근 권한과 독립적인 기본 조회 권한
+        // 사용자별 예외 권한이 반영된 기본 조회 권한
         basicReadPermissions:
-            basicReadPermissions.map(
-                (permission) =>
-                    permission.permission_code
-            ),
+            Array.from(effectiveBasicCodes),
 
         // 사이드바 메뉴 계층
         sidebarMenus,

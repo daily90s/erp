@@ -23,7 +23,9 @@ export async function GET(
         /**
          * 공통 인증 및 권한 조회 검사
          */
-        const auth = await requirePermission("ROLE_READ");
+        const auth = await requirePermission(
+            "SYS_PERMISSION_BUSINESS_READ"
+        );
 
         if (!auth.success) {
             return auth.response;
@@ -109,7 +111,9 @@ export async function PUT(
          * 실제 수정 항목에 따른 상세 기능 권한은
          * 서비스 내부에서 추가 검사
          */
-        const auth = await requirePermission("ROLE_READ");
+        const auth = await requirePermission(
+            "SYS_PERMISSION_BUSINESS_READ"
+        );
 
         if (!auth.success) {
             return auth.response;
@@ -414,11 +418,13 @@ export async function DELETE(
          * 공통 인증 및 권한 삭제 검사
          *
          * 1. JWT 및 DB 사용자 활성 상태 검증
-         * 2. ROLE_DELETE 권한 확인
+         * 2. SYS_PERMISSION_BUSINESS_DELETE 권한 확인
          * 3. 인증 실패 시 HTTP 401 반환
          * 4. 권한 부족 시 HTTP 403 반환
          */
-        const auth = await requirePermission("ROLE_DELETE");
+        const auth = await requirePermission(
+            "SYS_PERMISSION_BUSINESS_DELETE"
+        );
 
         if (!auth.success) {
             return auth.response;
@@ -429,7 +435,7 @@ export async function DELETE(
          */
         if (
             !auth.effectivePermissions.permissions.includes(
-                "ROLE_READ"
+                "SYS_PERMISSION_BUSINESS_READ"
             )
         ) {
             return NextResponse.json(
