@@ -18,6 +18,7 @@ import {
     PASSWORD_VALIDATION_MESSAGE,
 } from "@/features/auth/validation";
 import { lockAdminRole } from "@/lib/db-lock";
+import { getEffectivePermissions } from "@/features/permissions/service";
 
 /**
  * 회원가입 사원 기본정보 입력 타입
@@ -713,6 +714,11 @@ export async function registerUser(
  * - 일반 권한 보유자의 ADMIN 계정 수정 방지
  * - 마지막 활성 ADMIN 계정 비활성화 방지
  * - 관리자 권한 해제와 동일한 DB 잠금 사용
+ * - 실제 계정 상태 변경 여부 확인
+ * - 수정된 사용자 정보 및 상태 변경 여부 반환
+ * - 트랜잭션 완료 이후 실시간 이벤트 발행에 활용
+ * - 요청자 계정 활성 상태 재검증
+ * - 요청자의 최신 사용자 수정 권한 재검증
  *
  * @param userId 수정할 사용자 ID
  * @param isActive 계정 활성화 여부
@@ -771,6 +777,43 @@ export async function updateUser(
         }
 
         /**
+         * 요청자의 최신 유효 권한 재검증
+         *
+         * API에서 사용자 수정 권한을 검사하더라도
+         * DB Lock 획득 이전에 요청자의 권한이
+         * 변경되거나 해제될 수 있습니다.
+         *
+         * 따라서 공통 DB Lock 획득 이후
+         * 동일한 트랜잭션 객체를 사용하여
+         * 요청자의 최신 유효 권한을 다시 조회합니다.
+         *
+         * 직접 부여된 역할, 상속 역할, 메뉴 접근 권한,
+         * 상세 권한 및 사용자별 예외 권한이 반영된
+         * 최종 유효 권한을 기준으로 검사합니다.
+         *
+         * 사용자 수정 권한이 없는 경우
+         * 계정 상태 변경 작업을 중단합니다.
+         *
+         * API 이외의 경로에서 서비스를 호출하더라도
+         * 동일한 권한 검증 정책을 적용합니다.
+         */
+        const effectivePermissions =
+            await getEffectivePermissions(
+                authenticatedUserId,
+                tx
+            );
+
+        if (
+            !effectivePermissions.permissions.includes(
+                "SYS_USER_UPDATE"
+            )
+        ) {
+            throw new Error(
+                "사용자 수정 권한이 없습니다."
+            );
+        }
+
+        /**
          * 요청자의 활성 ADMIN 권한 보유 여부 확인
          */
         const isAuthenticatedUserAdmin =
@@ -798,13 +841,23 @@ export async function updateUser(
 
         /**
          * 수정 대상 사용자 조회
+         *
+         * - 기존 계정 활성 상태 확인
+         * - ADMIN 시스템 권한 보유 여부 확인
+         * - 실제 변경사항이 없는 경우 반환할
+         *   사용자 기본정보 함께 조회
          */
         const targetUser = await tx.users.findUnique({
             where: {
                 user_id: userId,
             },
             select: {
+                user_id: true,
+                employee_id: true,
+                login_id: true,
                 is_active: true,
+                update_dt: true,
+
                 user_roles: {
                     select: {
                         roles: {
@@ -853,6 +906,51 @@ export async function updateUser(
             throw new Error(
                 "관리자 계정은 관리자만 수정할 수 있습니다."
             );
+        }
+
+        /**
+         * 실제 계정 활성 상태 변경 여부 확인
+         *
+         * 현재 DB에 저장된 계정 활성 상태와
+         * 요청받은 계정 활성 상태를 비교합니다.
+         *
+         * - true → false: 계정 비활성화
+         * - false → true: 계정 활성화
+         * - 동일한 상태: 변경사항 없음
+         *
+         * 공통 DB Lock 획득 이후 조회한 정보를
+         * 기준으로 실제 변경 여부를 판단합니다.
+         */
+        const isStatusChanged =
+            targetUser.is_active !== isActive;
+
+        /**
+         * 변경사항이 없는 경우 UPDATE 생략
+         *
+         * - 기존 사용자 정보 반환
+         * - 실제 상태 변경 여부를 false로 반환
+         * - 불필요한 DB UPDATE 방지
+         * - 불필요한 update_dt 변경 방지
+         * - 불필요한 Redis Pub/Sub 이벤트 발행 방지
+         *
+         * 기존 API 응답 구조를 유지하기 위해
+         * 권한 검사에 사용한 user_roles 정보는
+         * 반환 데이터에 포함하지 않습니다.
+         *
+         * 요청자 및 관리자 계정 보호 정책은
+         * 변경사항이 없는 요청에도 동일하게 적용합니다.
+         */
+        if (!isStatusChanged) {
+            return {
+                user: {
+                    user_id: targetUser.user_id,
+                    employee_id: targetUser.employee_id,
+                    login_id: targetUser.login_id,
+                    is_active: targetUser.is_active,
+                    update_dt: targetUser.update_dt,
+                },
+                isStatusChanged: false,
+            };
         }
 
         /**
@@ -905,8 +1003,14 @@ export async function updateUser(
 
         /**
          * 사용자 계정 활성화 여부 수정
+         *
+         * 실제 계정 활성 상태가 변경된 경우에만
+         * DB UPDATE를 수행합니다.
+         *
+         * 수정된 사용자 정보는 기존 API에서
+         * 사용하던 조회 필드와 동일하게 구성합니다.
          */
-        return tx.users.update({
+        const updatedUser = await tx.users.update({
             where: {
                 user_id: userId,
             },
@@ -922,6 +1026,37 @@ export async function updateUser(
                 update_dt: true,
             },
         });
+
+        /**
+         * 사용자 계정 수정 결과 반환
+         *
+         * - 수정된 사용자 정보 반환
+         * - 실제 계정 상태 변경 여부를 true로 반환
+         *
+         * Redis Pub/Sub 이벤트 발행은
+         * DB 트랜잭션 내부에서 수행하지 않습니다.
+         *
+         * 트랜잭션이 정상적으로 완료된 이후
+         * API에서 실제 상태 변경 여부를 확인하여
+         * 수정 대상 사용자에게만 권한 변경
+         * 이벤트를 발행합니다.
+         *
+         * 계정이 비활성화된 사용자는 이벤트 수신 후
+         * AuthProvider를 통해 현재 사용자 정보를
+         * 다시 조회합니다.
+         *
+         * 서버에서 비활성화된 계정을 확인하여
+         * HTTP 401 응답을 반환하면
+         * AuthProvider에서 로그인 화면으로 이동합니다.
+         *
+         * 이벤트를 수신하지 못하더라도
+         * 기존 서버 인증 및 권한 검사를 통해
+         * 비활성화된 계정의 업무 API 접근을 차단합니다.
+         */
+        return {
+            user: updatedUser,
+            isStatusChanged: true,
+        };
     });
 }
 

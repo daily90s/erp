@@ -839,12 +839,17 @@ export async function createMenu(
  * - 시스템 메뉴 보호
  * - 상위 메뉴 변경 시 순환 참조 방지
  * - 실제 변경된 항목만 UPDATE
+ * - 수정된 메뉴 정보 및 실제 변경 여부 반환
+ * - 트랜잭션 완료 이후 실시간 이벤트 발행에 활용
  */
 export async function updateMenu(
     currentUserId: number,
     menuId: number,
     input: UpdateMenuInput
-): Promise<Menu> {
+): Promise<{
+    menu: Menu;
+    isChanged: boolean;
+}> {
 
     if (!isValidMenuId(menuId)) {
         throw new MenuServiceError(
@@ -1041,12 +1046,23 @@ export async function updateMenu(
                 );
             }
 
-            // 변경사항이 없는 경우 UPDATE 생략
+            /**
+             * 변경사항이 없는 경우 UPDATE 생략
+             *
+             * - 기존 메뉴 정보 반환
+             * - 실제 변경 여부를 false로 반환
+             * - 불필요한 DB UPDATE 방지
+             * - 불필요한 Redis Pub/Sub 이벤트 발행 방지
+             * - 불필요한 사용자 권한 및 메뉴 재조회 방지
+             */
             if (
                 !infoChanged &&
                 !statusChanged
             ) {
-                return currentMenu;
+                return {
+                    menu: currentMenu,
+                    isChanged: false,
+                };
             }
 
             /**
@@ -1148,8 +1164,38 @@ export async function updateMenu(
              *
              * 비활성화된 메뉴의 접근 권한은
              * 공통 권한 조회 Service에서 차단합니다.
+             *
+             * 메뉴 활성화 및 비활성화 또는
+             * 상위 메뉴 변경에 따른 접근 가능 여부를
+             * 최신 DB 정보를 기준으로 다시 산출합니다.
              */
-            return getMenu(menuId, tx);
+            const updatedMenu = await getMenu(
+                menuId,
+                tx
+            );
+
+            /**
+             * 메뉴 수정 결과 반환
+             *
+             * - 수정된 메뉴 정보 반환
+             * - 실제 변경 여부를 true로 반환
+             *
+             * 메뉴명, 아이콘, 정렬 순서 등의 변경도
+             * 사용자 사이드바에 영향을 주므로
+             * 실시간 갱신 대상으로 처리합니다.
+             *
+             * Redis Pub/Sub 이벤트 발행은
+             * DB 트랜잭션 내부에서 수행하지 않습니다.
+             *
+             * 트랜잭션이 정상적으로 완료된 이후
+             * API에서 실제 변경 여부를 확인하여
+             * 전체 로그인 사용자에게 권한 변경
+             * 이벤트를 발행합니다.
+             */
+            return {
+                menu: updatedMenu,
+                isChanged: true,
+            };
         },
         TRANSACTION_OPTIONS
     );

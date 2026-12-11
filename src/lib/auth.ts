@@ -23,6 +23,16 @@ export interface AuthPayload {
 }
 
 /**
+ * 검증 완료된 정식 로그인 JWT 정보
+ *
+ * expiresAt은 JWT 만료 시간을
+ * 밀리초(ms) 단위로 반환한다.
+ */
+export interface VerifiedAuthPayload extends AuthPayload {
+    expiresAt: number;
+}
+
+/**
  * 최초 로그인 JWT에 저장할 사원 정보
  */
 export interface InitialLoginPayload {
@@ -53,15 +63,21 @@ export async function createAccessToken(
 /**
  * JWT 서명 및 만료 여부 검증
  *
+ * - JWT 필수 클레임 검증
+ * - 최초 로그인 전용 토큰 제외
+ * - 사용자 식별 정보 유효성 검사
+ * - JWT 만료 시간 반환
+ *
  * @param token JWT 문자열
- * @returns 검증된 사용자 정보 또는 null
+ * @returns 검증된 사용자 정보 및 만료 시간 또는 null
  */
 export async function verifyAccessToken(
     token: string
-): Promise<AuthPayload | null> {
+): Promise<VerifiedAuthPayload | null> {
     try {
         const { payload } = await jwtVerify(token, getJwtSecret(), {
             algorithms: ["HS256"],
+            requiredClaims: ["sub", "iat", "exp"],
         });
 
         // 최초 로그인 전용 토큰은 정식 로그인 인증에서 제외
@@ -76,8 +92,18 @@ export async function verifyAccessToken(
             userId <= 0 ||
             typeof payload.employeeId !== "number" ||
             !Number.isSafeInteger(payload.employeeId) ||
-            typeof payload.loginId !== "string"
+            typeof payload.loginId !== "string" ||
+            typeof payload.exp !== "number" ||
+            !Number.isSafeInteger(payload.exp) ||
+            payload.exp <= 0
         ) {
+            return null;
+        }
+
+        // JWT 만료 시간을 밀리초 단위로 변환
+        const expiresAt = payload.exp * 1000;
+
+        if (!Number.isSafeInteger(expiresAt)) {
             return null;
         }
 
@@ -85,6 +111,7 @@ export async function verifyAccessToken(
             userId,
             employeeId: payload.employeeId,
             loginId: payload.loginId,
+            expiresAt,
         };
     } catch {
         return null;

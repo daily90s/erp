@@ -5,6 +5,7 @@ import {
     saveUserRoles,
 } from "@/features/user-roles/service";
 import { requirePermission } from "@/lib/api-permission";
+import { publishPermissionChangedEvent } from "@/lib/events";
 
 /**
  * 사용자별 보유 권한 조회
@@ -95,6 +96,7 @@ export async function GET(
  * - 로그인 인증 필요
  * - 사용자 권한 부여 권한 필요
  * - ADMIN 권한 부여는 서비스에서 별도 검증
+ * - 권한 부여 완료 후 실시간 권한 변경 이벤트 발행
  */
 export async function POST(
     request: Request,
@@ -165,6 +167,20 @@ export async function POST(
             roleId,
             auth.user.userId
         );
+
+        /**
+         * 실시간 권한 변경 이벤트 발행
+         *
+         * 권한 부여 트랜잭션이 정상적으로 완료된 이후
+         * 권한을 부여받은 사용자에게 이벤트를 전달합니다.
+         *
+         * Redis 이벤트 발행 실패는
+         * DB 저장 결과에 영향을 주지 않습니다.
+         */
+        await publishPermissionChangedEvent({
+            scope: "USERS",
+            userIds: [userId],
+        });
 
         return NextResponse.json(
             { success: true, data: result },
@@ -240,6 +256,7 @@ export async function POST(
                         },
                         { status: 409 }
                     );
+
                 case "REQUESTER_INACTIVE":
                     return NextResponse.json(
                         {
@@ -270,6 +287,7 @@ export async function POST(
                         },
                         { status: 500 }
                     );
+
                 case "DEFAULT_ROLE_PROTECTED":
                     return NextResponse.json(
                         {
@@ -306,6 +324,7 @@ export async function POST(
  * - 권한 부여 및 해제 권한 개별 검사
  * - 실제 변경된 권한만 처리
  * - 전체 변경을 하나의 트랜잭션으로 처리
+ * - 실제 변경 사항이 존재하는 경우 실시간 권한 변경 이벤트 발행
  */
 export async function PUT(
     request: Request,
@@ -402,6 +421,29 @@ export async function PUT(
             targetRoleIds,
             auth.user.userId
         );
+
+        /**
+         * 실시간 권한 변경 이벤트 발행
+         *
+         * 전체 DB 트랜잭션이 정상적으로 완료된 이후
+         * 실제 권한 부여 또는 해제가 발생한 경우에만
+         * 해당 사용자에게 이벤트를 전달합니다.
+         *
+         * 여러 권한이 동시에 변경되더라도
+         * 하나의 권한 변경 이벤트만 발행합니다.
+         *
+         * Redis 이벤트 발행 실패는
+         * DB 저장 결과에 영향을 주지 않습니다.
+         */
+        if (
+            result.assignedCount > 0 ||
+            result.removedCount > 0
+        ) {
+            await publishPermissionChangedEvent({
+                scope: "USERS",
+                userIds: [userId],
+            });
+        }
 
         return NextResponse.json({
             success: true,

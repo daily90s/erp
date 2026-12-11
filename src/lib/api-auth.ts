@@ -9,11 +9,12 @@ import { prisma } from "@/lib/prisma";
  * 2. JWT 서명 및 만료 검증
  * 3. DB 사용자 존재 여부 확인
  * 4. 사용자 활성 상태 확인
+ * 5. 인증된 사용자 정보 및 JWT 만료 시간 반환
  *
- * API 및 Proxy에서 공통으로 사용합니다.
+ * API, Proxy 및 SSE에서 공통으로 사용합니다.
  *
  * @param token - 사용자 인증 JWT
- * @returns 인증된 사용자 정보 또는 null
+ * @returns 인증된 사용자 정보 및 만료 시간 또는 null
  */
 export async function authenticateAccessToken(
     token: string | undefined
@@ -49,11 +50,12 @@ export async function authenticateAccessToken(
         return null;
     }
 
-    // 5. 인증된 사용자 정보 반환
+    // 5. 인증된 사용자 정보 및 JWT 만료 시간 반환
     return {
         userId: user.user_id,
         employeeId: user.employee_id,
         loginId: user.login_id,
+        expiresAt: payload.expiresAt,
     };
 }
 
@@ -63,7 +65,7 @@ export async function authenticateAccessToken(
  * 서버 쿠키에서 JWT를 추출한 후
  * 공통 사용자 인증 함수를 호출합니다.
  *
- * @returns 인증된 사용자 정보 또는 null
+ * @returns 인증된 사용자 정보 및 만료 시간 또는 null
  */
 export async function getAuthenticatedUser() {
 

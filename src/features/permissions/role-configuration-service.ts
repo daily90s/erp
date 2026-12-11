@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { lockAdminRole } from "@/lib/db-lock";
+import { getAffectedPermissionUserIds } from "@/features/permissions/affected-users";
 
 import type {
     Prisma,
@@ -686,107 +687,6 @@ export function validatePermissionConfigurationChanges(
 }
 
 /**
- * 변경된 역할의 영향을 받는 사용자 조회
- *
- * - 해당 역할을 직접 부여받은 사용자
- * - 해당 역할을 상속받는 역할의 사용자
- * - 다단계 역할 상속 관계 반영
- *
- * Redis 권한 캐시 및 SSE 갱신에 사용합니다.
- */
-export async function getAffectedPermissionUserIds(
-    roleId: number,
-    db: Prisma.TransactionClient = prisma
-): Promise<number[]> {
-
-    const inheritances =
-        await db.role_inheritances.findMany({
-            select: {
-                role_id: true,
-                inherited_role_id: true,
-            },
-        });
-
-    const reverseInheritanceMap =
-        new Map<number, number[]>();
-
-    for (const inheritance of inheritances) {
-
-        const dependentRoleIds =
-            reverseInheritanceMap.get(
-                inheritance.inherited_role_id
-            ) ?? [];
-
-        dependentRoleIds.push(
-            inheritance.role_id
-        );
-
-        reverseInheritanceMap.set(
-            inheritance.inherited_role_id,
-            dependentRoleIds
-        );
-    }
-
-    const affectedRoleIds = new Set<number>();
-
-    /**
-     * 변경된 역할을 상속하는 역할 역방향 탐색
-     */
-    function collectAffectedRole(
-        currentRoleId: number
-    ): void {
-
-        if (
-            affectedRoleIds.has(
-                currentRoleId
-            )
-        ) {
-            return;
-        }
-
-        affectedRoleIds.add(currentRoleId);
-
-        const dependentRoleIds =
-            reverseInheritanceMap.get(
-                currentRoleId
-            ) ?? [];
-
-        for (const dependentRoleId of dependentRoleIds) {
-
-            collectAffectedRole(
-                dependentRoleId
-            );
-        }
-    }
-
-    collectAffectedRole(roleId);
-
-    /**
-     * 영향받는 역할을 직접 보유한 사용자 조회
-     */
-    const userRoles = await db.user_roles.findMany({
-        where: {
-            role_id: {
-                in: Array.from(
-                    affectedRoleIds
-                ),
-            },
-        },
-        select: {
-            user_id: true,
-        },
-    });
-
-    return Array.from(
-        new Set(
-            userRoles.map(
-                (userRole) => userRole.user_id
-            )
-        )
-    );
-}
-
-/**
  * 역할별 상세 권한 일괄 저장
  *
  * - ADMIN 행 잠금을 통한 변경 요청 직렬화
@@ -797,6 +697,8 @@ export async function getAffectedPermissionUserIds(
  * - 상속 권한 직접 차단 방지
  * - 변경된 상세 권한만 저장
  * - 감사 정보에 사원 ID 기록
+ * - 권한 변경의 영향을 받는 사용자 조회
+ * - 실시간 권한 변경 이벤트 발행 대상 반환
  * - 하나라도 실패하면 전체 롤백
  */
 export async function saveRolePermissionConfiguration(
@@ -936,6 +838,25 @@ export async function saveRolePermissionConfiguration(
 
         /**
          * 6. 권한 변경의 영향을 받는 사용자 조회
+         *
+         * 공통 모듈의 getAffectedPermissionUserIds()
+         * 함수를 사용하여 실시간 권한 갱신 대상을 조회합니다.
+         *
+         * - 변경된 역할을 직접 부여받은 사용자 포함
+         * - 변경된 역할을 상속받는 역할의 사용자 포함
+         * - 다단계 역할 상속 관계 반영
+         * - 사용자 ID 중복 제거
+         *
+         * 실제 상세 기능 권한 변경이 발생한 경우에만
+         * 영향받는 사용자 ID를 조회합니다.
+         *
+         * 변경사항이 없는 경우 불필요한 DB 조회 및
+         * 실시간 이벤트 발행을 방지하기 위해
+         * 빈 배열을 반환합니다.
+         *
+         * 동일한 Prisma 트랜잭션 객체를 전달하여
+         * 권한 저장 및 영향 사용자 조회를
+         * 하나의 트랜잭션 내부에서 처리합니다.
          */
         const affectedUserIds =
             changedCount > 0
@@ -948,8 +869,21 @@ export async function saveRolePermissionConfiguration(
         /**
          * 7. 저장 결과 반환
          *
-         * Redis 및 SSE 처리는 트랜잭션이
-         * 정상적으로 완료된 이후 수행합니다.
+         * changedCount:
+         * 실제 변경된 상세 기능 권한 건수
+         *
+         * affectedUserIds:
+         * 권한 변경의 영향을 받는 사용자 ID 목록
+         *
+         * Redis Pub/Sub 이벤트 발행 및 SSE 전송은
+         * 트랜잭션 내부에서 직접 수행하지 않습니다.
+         *
+         * DB 트랜잭션이 정상적으로 완료된 이후
+         * API에서 공통 이벤트 발행 함수를 호출합니다.
+         *
+         * 이를 통해 트랜잭션 롤백 시 잘못된 이벤트가
+         * 발행되는 것을 방지하고, Redis 이벤트 발행 실패가
+         * DB 저장 결과에 영향을 주지 않도록 처리합니다.
          */
         return {
             changedCount,

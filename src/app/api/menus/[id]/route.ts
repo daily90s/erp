@@ -14,6 +14,10 @@ import {
     handleMenuApiError,
 } from "@/features/menus/api-error";
 
+import {
+    publishPermissionChangedEvent,
+} from "@/lib/events";
+
 import type {
     UpdateMenuInput,
 } from "@/features/menus/types";
@@ -132,6 +136,10 @@ export async function GET(
  * - 정보 변경 시 SYS_MENU_UPDATE 권한 필요
  * - 상태 변경 시 SYS_MENU_UPDATE_STATUS 권한 필요
  * - 실제 변경된 항목을 기준으로 Service에서 검증
+ * - 실제 메뉴 변경 여부 확인
+ * - 트랜잭션 완료 이후 실시간 권한 변경 이벤트 발행
+ * - 전체 로그인 사용자 권한 및 메뉴 정보 갱신
+ * - 기존 API 응답 구조 유지
  */
 export async function PUT(
     request: Request,
@@ -369,13 +377,87 @@ export async function PUT(
          * - 시스템 메뉴 보호
          * - 중복 및 순환 참조 검사
          * - 트랜잭션 기반 수정
+         * - 수정된 메뉴 정보 및 실제 변경 여부 반환
+         *
+         * Service 내부에서 메뉴 수정 작업을
+         * 하나의 트랜잭션으로 처리합니다.
+         *
+         * 트랜잭션이 정상적으로 완료된 이후
+         * 수정된 메뉴 정보와 실제 변경 여부를 반환합니다.
+         *
+         * 구조 분해 할당을 사용하여
+         * 클라이언트 응답에 필요한 메뉴 정보와
+         * 실시간 이벤트 발행에 필요한 변경 여부를
+         * 각각 분리합니다.
          */
-        const menu = await updateMenu(
+        const {
+            menu,
+            isChanged,
+        } = await updateMenu(
             auth.user.userId,
             menuId,
             input
         );
 
+        /**
+         * 실시간 권한 변경 이벤트 발행
+         *
+         * 실제 메뉴 변경이 발생한 경우에만
+         * Redis Pub/Sub 이벤트를 발행합니다.
+         *
+         * 실시간 갱신 대상 변경 항목:
+         *
+         * - 상위 메뉴 변경
+         * - 메뉴명 변경
+         * - 메뉴 경로 변경
+         * - 메뉴 아이콘 변경
+         * - 정렬 순서 변경
+         * - 메뉴 활성화 및 비활성화
+         *
+         * 메뉴 변경은 해당 메뉴뿐만 아니라
+         * 상위 및 하위 메뉴 계층과 사용자별
+         * 메뉴 접근 권한에도 영향을 줄 수 있습니다.
+         *
+         * 따라서 개별 영향 사용자 ID를 조회하지 않고
+         * 전체 로그인 사용자를 대상으로
+         * 권한 변경 이벤트를 발행합니다.
+         *
+         * 이벤트를 수신한 사용자는 AuthProvider를 통해
+         * 자신의 최신 유효 권한 및 메뉴 정보를
+         * 서버에서 다시 조회합니다.
+         *
+         * 실제 변경사항이 없는 경우에는
+         * 불필요한 이벤트 발행 및 사용자 정보
+         * 재조회를 수행하지 않습니다.
+         *
+         * DB 트랜잭션 완료 이후 이벤트를 발행하여
+         * 롤백된 메뉴 변경사항이 사용자에게
+         * 전달되는 것을 방지합니다.
+         *
+         * Redis 이벤트 발행 실패는 공통 이벤트
+         * 발행 함수 내부에서 처리하므로
+         * 정상적으로 완료된 DB 수정 결과에는
+         * 영향을 주지 않습니다.
+         */
+        if (isChanged) {
+            await publishPermissionChangedEvent({
+                scope: "ALL",
+            });
+        }
+
+        /**
+         * 메뉴 수정 결과 반환
+         *
+         * isChanged는 실시간 이벤트 발행에 사용되는
+         * 서버 내부 정보이므로 클라이언트 응답에
+         * 포함하지 않습니다.
+         *
+         * 기존 클라이언트와의 호환성을 위해
+         * 수정된 메뉴 정보만 data에 반환합니다.
+         *
+         * Cache-Control: no-store 설정을 유지하여
+         * 메뉴 수정 응답이 캐시되지 않도록 합니다.
+         */
         return NextResponse.json(
             {
                 success: true,
