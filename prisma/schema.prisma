@@ -50,25 +50,27 @@ model departments {
 }
 
 model employees {
-  employee_id            Int                      @id @default(autoincrement())
-  employee_number        String                   @unique(map: "uq_employees_number") @db.VarChar(20)
-  employee_name          String                   @db.VarChar(100)
-  department_id          Int
-  email                  String?                  @db.VarChar(255)
-  mobile_phone           String?                  @db.VarChar(20)
-  birth_date             DateTime?                @db.Date
-  hire_date              DateTime                 @db.Date
-  employment_status      String                   @db.VarChar(20)
-  registered_yn          String                   @default("N") @db.Char(1)
-  create_user            Int?
-  create_dt              DateTime                 @default(now()) @db.DateTime(0)
-  update_user            Int?
-  update_dt              DateTime?                @db.DateTime(0)
-  employee_basic_info    employee_basic_info?
-  employee_detail_info   employee_detail_info?
-  departments            departments              @relation(fields: [department_id], references: [department_id], onUpdate: Restrict, map: "fk_employees_department")
-  identity_verifications identity_verifications[]
-  users                  users?
+  employee_id                                                                Int                         @id @default(autoincrement())
+  employee_number                                                            String                      @unique(map: "uq_employees_number") @db.VarChar(20)
+  employee_name                                                              String                      @db.VarChar(100)
+  department_id                                                              Int
+  email                                                                      String?                     @db.VarChar(255)
+  mobile_phone                                                               String?                     @db.VarChar(20)
+  birth_date                                                                 DateTime?                   @db.Date
+  hire_date                                                                  DateTime                    @db.Date
+  employment_status                                                          String                      @db.VarChar(20)
+  registered_yn                                                              String                      @default("N") @db.Char(1)
+  create_user                                                                Int?
+  create_dt                                                                  DateTime                    @default(now()) @db.DateTime(0)
+  update_user                                                                Int?
+  update_dt                                                                  DateTime?                   @db.DateTime(0)
+  employee_basic_info                                                        employee_basic_info?
+  employee_detail_info                                                       employee_detail_info?
+  departments                                                                departments                 @relation(fields: [department_id], references: [department_id], onUpdate: Restrict, map: "fk_employees_department")
+  identity_verifications                                                     identity_verifications[]
+  user_permission_overrides_user_permission_overrides_create_userToemployees user_permission_overrides[] @relation("user_permission_overrides_create_userToemployees")
+  user_permission_overrides_user_permission_overrides_update_userToemployees user_permission_overrides[] @relation("user_permission_overrides_update_userToemployees")
+  users                                                                      users?
 
   @@index([department_id], map: "fk_employees_department")
 }
@@ -106,20 +108,21 @@ model user_roles {
 }
 
 model users {
-  user_id             Int                  @id @default(autoincrement())
-  employee_id         Int                  @unique(map: "uq_users_employee")
-  login_id            String               @unique(map: "uq_users_login") @db.VarChar(50)
-  password_hash       String               @db.VarChar(255)
-  is_active           Boolean              @default(true)
-  last_login_dt       DateTime?            @db.DateTime(0)
-  create_user         Int?
-  create_dt           DateTime             @default(now()) @db.DateTime(0)
-  update_user         Int?
-  update_dt           DateTime?            @db.DateTime(0)
-  employee_basic_info employee_basic_info?
-  user_consents       user_consents[]
-  user_roles          user_roles[]
-  employees           employees            @relation(fields: [employee_id], references: [employee_id], onUpdate: Restrict, map: "fk_users_employee")
+  user_id                   Int                         @id @default(autoincrement())
+  employee_id               Int                         @unique(map: "uq_users_employee")
+  login_id                  String                      @unique(map: "uq_users_login") @db.VarChar(50)
+  password_hash             String                      @db.VarChar(255)
+  is_active                 Boolean                     @default(true)
+  last_login_dt             DateTime?                   @db.DateTime(0)
+  create_user               Int?
+  create_dt                 DateTime                    @default(now()) @db.DateTime(0)
+  update_user               Int?
+  update_dt                 DateTime?                   @db.DateTime(0)
+  employee_basic_info       employee_basic_info?
+  user_consents             user_consents[]
+  user_permission_overrides user_permission_overrides[]
+  user_roles                user_roles[]
+  employees                 employees                   @relation(fields: [employee_id], references: [employee_id], onUpdate: Restrict, map: "fk_users_employee")
 }
 
 model employee_basic_info {
@@ -211,20 +214,21 @@ model menus {
 }
 
 model permissions {
-  permission_id          Int                @id @default(autoincrement())
-  menu_id                Int
-  permission_code        String             @unique(map: "uq_permissions_code") @db.VarChar(100)
-  permission_name        String             @db.VarChar(100)
-  permission_description String?            @db.VarChar(500)
-  security_level         String?            @db.VarChar(20)
-  sort_order             Int                @default(0)
-  use_yn                 String             @default("Y") @db.Char(1)
-  create_user            Int?
-  create_dt              DateTime           @default(now()) @db.DateTime(0)
-  update_user            Int?
-  update_dt              DateTime?          @db.DateTime(0)
-  menus                  menus              @relation(fields: [menu_id], references: [menu_id], onUpdate: Restrict, map: "fk_permissions_menu")
-  role_permissions       role_permissions[]
+  permission_id             Int                         @id @default(autoincrement())
+  menu_id                   Int
+  permission_code           String                      @unique(map: "uq_permissions_code") @db.VarChar(100)
+  permission_name           String                      @db.VarChar(100)
+  permission_description    String?                     @db.VarChar(500)
+  security_level            String?                     @db.VarChar(20)
+  sort_order                Int                         @default(0)
+  use_yn                    String                      @default("Y") @db.Char(1)
+  create_user               Int?
+  create_dt                 DateTime                    @default(now()) @db.DateTime(0)
+  update_user               Int?
+  update_dt                 DateTime?                   @db.DateTime(0)
+  menus                     menus                       @relation(fields: [menu_id], references: [menu_id], onUpdate: Restrict, map: "fk_permissions_menu")
+  role_permissions          role_permissions[]
+  user_permission_overrides user_permission_overrides[]
 
   @@index([menu_id], map: "idx_permissions_menu")
 }
@@ -269,4 +273,23 @@ model role_permissions {
 
   @@id([role_id, permission_id])
   @@index([permission_id], map: "idx_role_permissions_permission_id")
+}
+
+model user_permission_overrides {
+  user_id                                                    Int
+  permission_id                                              Int
+  is_allowed                                                 Boolean
+  create_user                                                Int?
+  create_dt                                                  DateTime    @default(now()) @db.DateTime(0)
+  update_user                                                Int?
+  update_dt                                                  DateTime?   @db.DateTime(0)
+  employees_user_permission_overrides_create_userToemployees employees?  @relation("user_permission_overrides_create_userToemployees", fields: [create_user], references: [employee_id], onDelete: Restrict, onUpdate: Restrict, map: "fk_user_permission_overrides_create_user")
+  permissions                                                permissions @relation(fields: [permission_id], references: [permission_id], onUpdate: Restrict, map: "fk_user_permission_overrides_permission_id")
+  employees_user_permission_overrides_update_userToemployees employees?  @relation("user_permission_overrides_update_userToemployees", fields: [update_user], references: [employee_id], onDelete: Restrict, onUpdate: Restrict, map: "fk_user_permission_overrides_update_user")
+  users                                                      users       @relation(fields: [user_id], references: [user_id], onUpdate: Restrict, map: "fk_user_permission_overrides_user_id")
+
+  @@id([user_id, permission_id])
+  @@index([create_user], map: "fk_user_permission_overrides_create_user_idx")
+  @@index([permission_id], map: "fk_user_permission_overrides_permission_id_idx")
+  @@index([update_user], map: "fk_user_permission_overrides_update_user_idx")
 }

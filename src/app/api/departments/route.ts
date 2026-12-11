@@ -60,7 +60,7 @@ export async function GET(request: Request) {
          */
         if (mode === "reference") {
             const auth =
-                await requireBasicReadPermission("DEPARTMENT_READ");
+                await requireBasicReadPermission("ORG_DEPARTMENT_READ");
 
             if (!auth.success) {
                 return auth.response;
@@ -83,7 +83,7 @@ export async function GET(request: Request) {
          * 상세 기능 권한 검사 방식을 유지합니다.
          */
         const auth =
-            await requirePermission("DEPARTMENT_READ");
+            await requirePermission("ORG_DEPARTMENT_READ");
 
         if (!auth.success) {
             return auth.response;
@@ -138,11 +138,12 @@ export async function POST(request: Request) {
          * 공통 인증 및 부서 등록 권한 검사
          *
          * 1. JWT 및 DB 사용자 활성 상태 검증
-         * 2. DEPARTMENT_CREATE 권한 확인
+         * 2. ORG_DEPARTMENT_CREATE 권한 확인
          * 3. 인증 실패 시 HTTP 401 반환
          * 4. 권한 부족 시 HTTP 403 반환
          */
-        const auth = await requirePermission("DEPARTMENT_CREATE");
+        const auth =
+            await requirePermission("ORG_DEPARTMENT_CREATE");
 
         if (!auth.success) {
             return auth.response;

@@ -68,7 +68,7 @@ export async function GET(request: Request) {
 
             const auth =
                 await requireBasicReadPermission(
-                    "EMPLOYEE_READ_BASIC"
+                    "HR_EMPLOYEE_READ_BASIC"
                 );
 
             if (!auth.success) {
@@ -91,8 +91,8 @@ export async function GET(request: Request) {
          * - 기본 조회 또는 전체 조회 권한 필요
          */
         const auth = await requireAnyPermission([
-            "EMPLOYEE_READ_BASIC",
-            "EMPLOYEE_READ_ALL",
+            "HR_EMPLOYEE_READ_BASIC",
+            "HR_EMPLOYEE_READ_ALL",
         ]);
 
         if (!auth.success) {
@@ -107,7 +107,7 @@ export async function GET(request: Request) {
          */
         const includePersonal =
             auth.effectivePermissions.permissions.includes(
-                "EMPLOYEE_READ_ALL"
+                "HR_EMPLOYEE_READ_ALL"
             );
 
         // 권한에 따른 사원 정보 조회
@@ -155,12 +155,12 @@ export async function POST(request: Request) {
          * 공통 인증 및 사원 등록 권한 검사
          *
          * 1. JWT 및 DB 사용자 활성 상태 검증
-         * 2. EMPLOYEE_CREATE 권한 확인
+         * 2. HR_EMPLOYEE_CREATE 권한 확인
          * 3. 인증 실패 시 HTTP 401 반환
          * 4. 권한 부족 시 HTTP 403 반환
          */
         const auth =
-            await requirePermission("EMPLOYEE_CREATE");
+            await requirePermission("HR_EMPLOYEE_CREATE");
 
         if (!auth.success) {
             return auth.response;

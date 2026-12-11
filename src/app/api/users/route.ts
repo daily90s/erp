@@ -29,11 +29,11 @@ export async function GET() {
          * 공통 인증 및 사용자 조회 권한 검사
          *
          * 1. JWT 및 DB 사용자 활성 상태 검증
-         * 2. USER_READ 권한 확인
+         * 2. SYS_USER_READ 권한 확인
          * 3. 인증 실패 시 HTTP 401 반환
          * 4. 권한 부족 시 HTTP 403 반환
          */
-        const auth = await requirePermission("USER_READ");
+        const auth = await requirePermission("SYS_USER_READ");
 
         if (!auth.success) {
             return auth.response;
@@ -77,11 +77,11 @@ export async function POST(request: Request) {
          * 공통 인증 및 사용자 등록 권한 검사
          *
          * 1. JWT 및 DB 사용자 활성 상태 검증
-         * 2. USER_CREATE 권한 확인
+         * 2. SYS_USER_CREATE 권한 확인
          * 3. 인증 실패 시 HTTP 401 반환
          * 4. 권한 부족 시 HTTP 403 반환
          */
-        const auth = await requirePermission("USER_CREATE");
+        const auth = await requirePermission("SYS_USER_CREATE");
 
         if (!auth.success) {
             return auth.response;

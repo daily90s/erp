@@ -50,16 +50,16 @@ export default function MenusPage() {
      * 상세 기능 권한 확인
      */
     const canRead =
-        hasPermission("MENU_READ");
+        hasPermission("SYS_MENU_READ");
 
     const canCreate =
-        hasPermission("MENU_CREATE");
+        hasPermission("SYS_MENU_CREATE");
 
     const canUpdate =
-        hasPermission("MENU_UPDATE");
+        hasPermission("SYS_MENU_UPDATE");
 
     const canUpdateStatus =
-        hasPermission("MENU_UPDATE_STATUS");
+        hasPermission("SYS_MENU_UPDATE_STATUS");
 
     /**
      * 메뉴 목록 및 선택 상태

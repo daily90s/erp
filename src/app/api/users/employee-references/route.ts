@@ -14,7 +14,7 @@ import {
  * GET /api/users/employee-references
  *
  * - 사용자 관리 메뉴 접근 권한 필요
- * - USER_CREATE 상세 권한 필요
+ * - SYS_USER_CREATE 상세 권한 필요
  * - 사용자 계정이 존재하지 않는 사원만 조회
  * - 개인정보 및 사용자 계정 정보 제외
  * - 사원 관리 메뉴의 활성 상태와 독립적으로 처리
@@ -25,7 +25,7 @@ export async function GET() {
 
         // 사용자 등록 권한 검사
         const auth =
-            await requirePermission("USER_CREATE");
+            await requirePermission("SYS_USER_CREATE");
 
         if (!auth.success) {
             return auth.response;

@@ -12,7 +12,7 @@ import { requirePermission } from "@/lib/api-permission";
  * GET /api/users/{id}/roles
  *
  * - 로그인 인증 필요
- * - USER_ROLE_READ 권한 필요
+ * - SYS_PERMISSION_USER_READ 권한 필요
  * - 직접 부여된 권한만 조회
  * - 기본 USER 권한 제외
  * - 상속받은 권한 제외
@@ -24,7 +24,7 @@ export async function GET(
 ) {
     try {
         // 사용자 권한 관리 조회 권한 검사
-        const auth = await requirePermission("USER_ROLE_READ");
+        const auth = await requirePermission("SYS_PERMISSION_USER_READ");
 
         if (!auth.success) {
             return auth.response;
@@ -105,18 +105,18 @@ export async function POST(
          * 공통 인증 및 사용자 권한 부여 검사
          *
          * 1. JWT 및 DB 사용자 활성 상태 검증
-         * 2. USER_ROLE_ASSIGN 권한 확인
+         * 2. SYS_PERMISSION_USER_ASSIGN 권한 확인
          * 3. 인증 실패 시 HTTP 401 반환
          * 4. 권한 부족 시 HTTP 403 반환
          */
-        const auth = await requirePermission("USER_ROLE_ASSIGN");
+        const auth = await requirePermission("SYS_PERMISSION_USER_ASSIGN");
 
         if (!auth.success) {
             return auth.response;
         }
 
         // 사용자 권한 관리 조회 권한 확인
-        if (!auth.effectivePermissions.permissions.includes("USER_ROLE_READ")) {
+        if (!auth.effectivePermissions.permissions.includes("SYS_PERMISSION_USER_READ")) {
             return NextResponse.json(
                 {
                     success: false,
@@ -313,7 +313,7 @@ export async function PUT(
 ) {
     try {
         // 사용자 권한 관리 조회 권한 확인
-        const auth = await requirePermission("USER_ROLE_READ");
+        const auth = await requirePermission("SYS_PERMISSION_USER_READ");
 
         if (!auth.success) {
             return auth.response;
@@ -377,11 +377,11 @@ export async function PUT(
         );
 
         const canAssign = permissions.has(
-            "USER_ROLE_ASSIGN"
+            "SYS_PERMISSION_USER_ASSIGN"
         );
 
         const canRemove = permissions.has(
-            "USER_ROLE_REMOVE"
+            "SYS_PERMISSION_USER_REMOVE"
         );
 
         // 부여 및 해제 권한이 모두 없는 경우

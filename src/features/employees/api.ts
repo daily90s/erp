@@ -254,7 +254,7 @@ export async function deleteEmployeeApi(
  *
  * GET /api/users/employee-references
  *
- * - 사용자 등록 권한(USER_CREATE) 필요
+ * - 사용자 등록 권한(SYS_USER_CREATE) 필요
  * - 사용자 계정이 존재하지 않는 사원만 조회
  * - 개인정보 및 사용자 계정 정보 제외
  *

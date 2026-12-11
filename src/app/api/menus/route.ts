@@ -36,7 +36,7 @@ const CREATE_MENU_FIELDS = new Set([
  *
  * GET /api/menus
  *
- * - MENU_READ 권한 필요
+ * - SYS_MENU_READ 권한 필요
  * - 활성 및 비활성 메뉴 전체 조회
  * - 메뉴 계층 구성에 필요한 데이터 반환
  * - 시스템 보호 대상 여부 반환
@@ -46,7 +46,7 @@ export async function GET() {
     try {
 
         const auth =
-            await requirePermission("MENU_READ");
+            await requirePermission("SYS_MENU_READ");
 
         if (!auth.success) {
             return auth.response;
@@ -80,9 +80,9 @@ export async function GET() {
  *
  * POST /api/menus
  *
- * - MENU_READ 권한 필요
- * - MENU_CREATE 권한 필요
- * - 비활성 등록 시 MENU_UPDATE_STATUS 권한 필요
+ * - SYS_MENU_READ 권한 필요
+ * - SYS_MENU_CREATE 권한 필요
+ * - 비활성 등록 시 SYS_MENU_UPDATE_STATUS 권한 필요
  * - Service에서 트랜잭션 내부 권한 재검증
  */
 export async function POST(
@@ -95,7 +95,7 @@ export async function POST(
          * 공통 인증 및 메뉴 조회 권한 검사
          */
         const auth =
-            await requirePermission("MENU_READ");
+            await requirePermission("SYS_MENU_READ");
 
         if (!auth.success) {
             return auth.response;
@@ -106,7 +106,7 @@ export async function POST(
          */
         if (
             !auth.effectivePermissions.permissions.includes(
-                "MENU_CREATE"
+                "SYS_MENU_CREATE"
             )
         ) {
             throw new MenuServiceError(
@@ -241,7 +241,7 @@ export async function POST(
         if (
             useYn === "N" &&
             !auth.effectivePermissions.permissions.includes(
-                "MENU_UPDATE_STATUS"
+                "SYS_MENU_UPDATE_STATUS"
             )
         ) {
             throw new MenuServiceError(

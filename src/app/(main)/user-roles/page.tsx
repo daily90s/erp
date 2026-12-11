@@ -51,14 +51,14 @@ function UserRolesPageContent() {
     const { user, hasPermission, hasRole } = useAuth();
 
     // 사용자 권한 조회 권한
-    const canRead = hasPermission("USER_ROLE_READ");
+    const canRead = hasPermission("SYS_PERMISSION_USER_READ");
 
     // 관리자 권한 보유 여부
     const isAdmin = hasRole("ADMIN");
 
     // 권한 부여 및 해제 권한
-    const canAssign = hasPermission("USER_ROLE_ASSIGN");
-    const canRemove = hasPermission("USER_ROLE_REMOVE");
+    const canAssign = hasPermission("SYS_PERMISSION_USER_ASSIGN");
+    const canRemove = hasPermission("SYS_PERMISSION_USER_REMOVE");
     const currentUserId = user?.userId ?? null;
 
     // 전체 사용자 목록

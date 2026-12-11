@@ -14,8 +14,8 @@ import {
  *
  * PUT /api/employees/{id}
  *
- * - EMPLOYEE_UPDATE_BASIC: 기본 사원 정보 수정
- * - EMPLOYEE_UPDATE_ALL: 개인정보를 포함한 전체 사원 정보 수정
+ * - HR_EMPLOYEE_UPDATE_BASIC: 기본 사원 정보 수정
+ * - HR_EMPLOYEE_UPDATE_ALL: 개인정보를 포함한 전체 사원 정보 수정
  *
  * @param request - HTTP 요청 객체
  * @param context - 사원 ID를 포함한 경로 파라미터
@@ -34,8 +34,8 @@ export async function PUT(
          * 4. 권한 부족 시 HTTP 403 반환
          */
         const auth = await requireAnyPermission([
-            "EMPLOYEE_UPDATE_BASIC",
-            "EMPLOYEE_UPDATE_ALL",
+            "HR_EMPLOYEE_UPDATE_BASIC",
+            "HR_EMPLOYEE_UPDATE_ALL",
         ]);
 
         if (!auth.success) {
@@ -45,7 +45,7 @@ export async function PUT(
         // 개인정보 수정 권한 확인
         const canUpdatePersonal =
             auth.effectivePermissions.permissions.includes(
-                "EMPLOYEE_UPDATE_ALL"
+                "HR_EMPLOYEE_UPDATE_ALL"
             );
 
         // 수정할 사원 ID 추출
@@ -264,11 +264,11 @@ export async function DELETE(
          * 공통 인증 및 사원 삭제 권한 검사
          *
          * 1. JWT 및 DB 사용자 활성 상태 검증
-         * 2. EMPLOYEE_DELETE 권한 확인
+         * 2. HR_EMPLOYEE_DELETE 권한 확인
          * 3. 인증 실패 시 HTTP 401 반환
          * 4. 권한 부족 시 HTTP 403 반환
          */
-        const auth = await requirePermission("EMPLOYEE_DELETE");
+        const auth = await requirePermission("HR_EMPLOYEE_DELETE");
 
         if (!auth.success) {
             return auth.response;

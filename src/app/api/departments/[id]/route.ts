@@ -26,11 +26,11 @@ export async function PUT(
          * 공통 인증 및 부서 수정 권한 검사
          *
          * 1. JWT 및 DB 사용자 활성 상태 검증
-         * 2. DEPARTMENT_UPDATE 권한 확인
+         * 2. ORG_DEPARTMENT_UPDATE 권한 확인
          * 3. 인증 실패 시 HTTP 401 반환
          * 4. 권한 부족 시 HTTP 403 반환
          */
-        const auth = await requirePermission("DEPARTMENT_UPDATE");
+        const auth = await requirePermission("ORG_DEPARTMENT_UPDATE");
 
         if (!auth.success) {
             return auth.response;
@@ -160,11 +160,11 @@ export async function DELETE(
          * 공통 인증 및 부서 삭제 권한 검사
          *
          * 1. JWT 및 DB 사용자 활성 상태 검증
-         * 2. DEPARTMENT_DELETE 권한 확인
+         * 2. ORG_DEPARTMENT_DELETE 권한 확인
          * 3. 인증 실패 시 HTTP 401 반환
          * 4. 권한 부족 시 HTTP 403 반환
          */
-        const auth = await requirePermission("DEPARTMENT_DELETE");
+        const auth = await requirePermission("ORG_DEPARTMENT_DELETE");
 
         if (!auth.success) {
             return auth.response;
