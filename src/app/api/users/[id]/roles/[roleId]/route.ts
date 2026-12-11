@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import { removeUserRole } from "@/features/user-roles/service";
 import { requirePermission } from "@/lib/api-permission";
+import { publishPermissionChangedEvent } from "@/lib/events";
 
 /**
  * 사용자 권한 해제
- *
  * DELETE /api/users/{id}/roles/{roleId}
  *
  * - 로그인 인증 필요
@@ -13,6 +13,7 @@ import { requirePermission } from "@/lib/api-permission";
  * - 기본 USER 권한 해제 금지
  * - 자신의 ADMIN 권한 해제 금지
  * - 마지막 활성 ADMIN 권한 해제 금지
+ * - 권한 해제 완료 후 실시간 권한 변경 이벤트 발행
  */
 export async function DELETE(
     _request: Request,
@@ -82,6 +83,20 @@ export async function DELETE(
             targetRoleId,
             auth.user.userId
         );
+
+        /**
+         * 실시간 권한 변경 이벤트 발행
+         *
+         * 권한 해제 트랜잭션이 정상적으로 완료된 이후
+         * 권한이 해제된 사용자에게 이벤트를 전달합니다.
+         *
+         * Redis 이벤트 발행 실패는
+         * DB 저장 결과에 영향을 주지 않습니다.
+         */
+        await publishPermissionChangedEvent({
+            scope: "USERS",
+            userIds: [userId],
+        });
 
         return NextResponse.json({
             success: true,
@@ -166,6 +181,7 @@ export async function DELETE(
                         },
                         { status: 500 }
                     );
+
                 case "REQUESTER_INACTIVE":
                     return NextResponse.json(
                         {

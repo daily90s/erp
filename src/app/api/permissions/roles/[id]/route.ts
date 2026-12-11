@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { requirePermission } from "@/lib/api-permission";
+import { publishPermissionChangedEvent } from "@/lib/events";
 
 import {
     getRolePermissionConfiguration,
@@ -234,6 +235,7 @@ export async function GET(
  * - 시스템 메뉴 및 하위 메뉴 설정 방지
  * - 상속받은 상세 권한 직접 해제 방지
  * - 트랜잭션을 통한 일괄 저장
+ * - 저장 완료 후 실시간 권한 변경 이벤트 발행
  */
 export async function PUT(
     request: Request,
@@ -337,10 +339,29 @@ export async function PUT(
             );
 
         /**
-         * 7. 저장 결과 반환
+         * 7. 실시간 권한 변경 이벤트 발행
          *
-         * 영향받는 사용자 ID는
-         * 이후 실시간 권한 갱신 처리에 사용합니다.
+         * DB 트랜잭션이 정상적으로 완료된 이후
+         * 실제 변경 사항이 존재하는 경우에만 발행합니다.
+         *
+         * 직접 부여 및 역할 상속 관계를 통해
+         * 영향받는 사용자에게 이벤트를 전달합니다.
+         *
+         * Redis 이벤트 발행 실패는
+         * DB 저장 결과에 영향을 주지 않습니다.
+         */
+        if (
+            result.changedCount > 0 &&
+            result.affectedUserIds.length > 0
+        ) {
+            await publishPermissionChangedEvent({
+                scope: "USERS",
+                userIds: result.affectedUserIds,
+            });
+        }
+
+        /**
+         * 8. 저장 결과 반환
          */
         return NextResponse.json({
             success: true,

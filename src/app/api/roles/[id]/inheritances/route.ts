@@ -4,6 +4,7 @@ import {
     saveRoleInheritances,
 } from "@/features/roles/service";
 import { requirePermission } from "@/lib/api-permission";
+import { publishPermissionChangedEvent } from "@/lib/events";
 
 /**
  * 권한 상속 목록 조회
@@ -115,6 +116,9 @@ export async function GET(
  * - 권한 상속 설정 권한 필요
  * - 시스템 권한 보호
  * - 상속 관계 추가 및 해제 일괄 처리
+ * - 상속 관계 변경의 영향을 받는 사용자 조회
+ * - 트랜잭션 완료 이후 실시간 권한 변경 이벤트 발행
+ * - 기존 API 응답 구조 유지
  */
 export async function PUT(
     request: Request,
@@ -222,14 +226,86 @@ export async function PUT(
 
         /**
          * 권한 상속 관계 일괄 저장
+         *
+         * 서비스 내부에서 다음 작업을
+         * 하나의 트랜잭션으로 처리합니다.
+         *
+         * - 권한 변경 요청 직렬화
+         * - 요청자 계정 및 유효 권한 재검증
+         * - 최초 조회 목록과 현재 DB 목록 비교
+         * - 신규 상속 대상 권한 검증
+         * - 순환 상속 발생 여부 검사
+         * - 변경된 상속 관계 추가 및 삭제
+         * - 상속 관계 변경의 영향을 받는 사용자 조회
+         *
+         * 트랜잭션이 정상적으로 완료된 이후
+         * 저장 결과 및 이벤트 발행 대상을 반환합니다.
+         *
+         * 구조 분해 할당을 사용하여
+         * 실시간 이벤트 발행에 필요한 사용자 ID 목록과
+         * 기존 클라이언트 응답 데이터를 분리합니다.
          */
-        const result = await saveRoleInheritances(
+        const {
+            affectedUserIds,
+            ...result
+        } = await saveRoleInheritances(
             auth.user.userId,
             roleId,
             originalRoleIds,
             targetRoleIds
         );
 
+        /**
+         * 실시간 권한 변경 이벤트 발행
+         *
+         * 실제 상속 관계 추가 또는 해제가 발생하고
+         * 영향받는 사용자가 존재하는 경우에만
+         * Redis Pub/Sub 이벤트를 발행합니다.
+         *
+         * - 상속 관계가 변경된 역할의 사용자 포함
+         * - 해당 역할을 상속받는 역할의 사용자 포함
+         * - 다단계 역할 상속 관계 반영
+         * - 대상 사용자에게만 SSE 이벤트 전송
+         *
+         * 상속 관계 변경사항이 없는 경우에는
+         * 불필요한 실시간 이벤트를 발행하지 않습니다.
+         *
+         * DB 트랜잭션 완료 이후 이벤트를 발행하여
+         * 롤백된 상속 관계 변경사항이 사용자에게
+         * 전달되는 것을 방지합니다.
+         *
+         * Redis 이벤트 발행 실패는 공통 이벤트
+         * 발행 함수 내부에서 처리하므로
+         * 정상적으로 완료된 DB 저장 결과에는
+         * 영향을 주지 않습니다.
+         */
+        if (
+            (
+                result.added_count > 0 ||
+                result.removed_count > 0
+            ) &&
+            affectedUserIds.length > 0
+        ) {
+            await publishPermissionChangedEvent({
+                scope: "USERS",
+                userIds: affectedUserIds,
+            });
+        }
+
+        /**
+         * 권한 상속 설정 저장 결과 반환
+         *
+         * affectedUserIds는 실시간 이벤트 발행을 위한
+         * 서버 내부 정보이므로 클라이언트 응답에서 제외합니다.
+         *
+         * 기존 클라이언트와의 호환성을 위해
+         * 기존 저장 결과 구조를 그대로 유지합니다.
+         *
+         * - role_id
+         * - added_count
+         * - removed_count
+         * - inherited_role_ids
+         */
         return NextResponse.json({
             success: true,
             message: "권한 상속 설정이 저장되었습니다.",

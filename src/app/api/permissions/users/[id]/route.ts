@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { requirePermission } from "@/lib/api-permission";
+import { publishPermissionChangedEvent } from "@/lib/events";
 
 import {
     getUserPermissionConfiguration,
@@ -236,6 +237,7 @@ export async function GET(
  * - ADMIN 사용자 보호
  * - 메뉴 접근 권한 재검증
  * - 시스템 메뉴 및 하위 메뉴 설정 방지
+ * - 저장 완료 후 실시간 권한 변경 이벤트 발행
  *
  * [ON]
  * 역할 기본 권한과 다른 기능만 예외로 저장합니다.
@@ -356,7 +358,29 @@ export async function PUT(
             );
 
         /**
-         * 8. 저장 결과 메시지 구성
+         * 8. 실시간 권한 변경 이벤트 발행
+         *
+         * DB 트랜잭션이 정상적으로 완료된 이후
+         * 실제 변경 사항이 존재하는 경우에만 발행합니다.
+         *
+         * 예외 권한 설정 및 해제로 인해
+         * 영향받는 사용자에게 이벤트를 전달합니다.
+         *
+         * Redis 이벤트 발행 실패는
+         * DB 저장 결과에 영향을 주지 않습니다.
+         */
+        if (
+            result.changedCount > 0 &&
+            result.affectedUserIds.length > 0
+        ) {
+            await publishPermissionChangedEvent({
+                scope: "USERS",
+                userIds: result.affectedUserIds,
+            });
+        }
+
+        /**
+         * 9. 저장 결과 메시지 구성
          */
         let message: string;
 
@@ -377,11 +401,7 @@ export async function PUT(
         }
 
         /**
-         * 9. 저장 결과 반환
-         *
-         * 영향받는 사용자 ID는
-         * 이후 Redis 권한 캐시 및 SSE
-         * 실시간 갱신 처리에 사용합니다.
+         * 10. 저장 결과 반환
          */
         return NextResponse.json({
             success: true,

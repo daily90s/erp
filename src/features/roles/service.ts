@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { lockAdminRole } from "@/lib/db-lock";
 import type { Prisma } from "@/generated/prisma/client";
 import { getEffectivePermissions } from "@/features/permissions/service";
+import { getAffectedPermissionUserIds } from "@/features/permissions/affected-users";
 
 /**
  * 권한 관리 요청자 계정 및 유효 권한 검증
@@ -313,6 +314,8 @@ export async function createRole(
  * - 시스템 권한 사용 상태 변경 금지
  * - 실제 변경 항목별 상세 기능 권한 검사
  * - 사용 상태 변경 시 기존 매핑 유지
+ * - 사용 상태 변경 시 영향받는 사용자 조회
+ * - 실시간 권한 변경 이벤트 발행 대상 반환
  *
  * @param roleId 수정할 권한 ID
  * @param roleCode 기존 권한 코드
@@ -390,6 +393,10 @@ export async function updateRole(
 
         /**
          * 실제 변경 항목 확인
+         *
+         * 권한명 및 설명 변경은 권한 정보 변경으로 처리하고,
+         * 사용 상태 변경은 사용자 유효 권한에 영향을 주는
+         * 변경으로 구분합니다.
          */
         const isInfoChanged =
             role.role_name !== roleName ||
@@ -433,9 +440,16 @@ export async function updateRole(
 
         /**
          * 변경사항이 없는 경우 기존 정보 반환
+         *
+         * 실제 DB 수정 및 영향 사용자 조회를 수행하지 않으며
+         * 실시간 권한 변경 이벤트 발행 대상도 반환하지 않습니다.
          */
         if (!isInfoChanged && !isStatusChanged) {
-            return role;
+            return {
+                role,
+                isStatusChanged: false,
+                affectedUserIds: [],
+            };
         }
 
         /**
@@ -444,7 +458,7 @@ export async function updateRole(
          * 기존 사용자, 메뉴, 상세 기능,
          * 권한 상속 매핑은 변경하지 않음
          */
-        return tx.roles.update({
+        const updatedRole = await tx.roles.update({
             where: {
                 role_id: roleId,
             },
@@ -463,6 +477,60 @@ export async function updateRole(
                 update_dt: new Date(),
             },
         });
+
+        /**
+         * 권한 사용 상태 변경의 영향을 받는 사용자 조회
+         *
+         * 공통 모듈의 getAffectedPermissionUserIds()
+         * 함수를 사용하여 실시간 권한 갱신 대상을 조회합니다.
+         *
+         * - 해당 역할을 직접 부여받은 사용자 포함
+         * - 해당 역할을 상속받는 역할의 사용자 포함
+         * - 다단계 역할 상속 관계 반영
+         * - 사용자 ID 중복 제거
+         *
+         * 권한 활성화 및 비활성화가 발생한 경우에만
+         * 영향받는 사용자 ID를 조회합니다.
+         *
+         * 권한명 또는 설명만 변경된 경우에는
+         * 사용자 유효 권한에 영향을 주지 않으므로
+         * 불필요한 DB 조회를 수행하지 않습니다.
+         *
+         * 동일한 Prisma 트랜잭션 객체를 전달하여
+         * 권한 수정과 영향 사용자 조회를
+         * 하나의 트랜잭션 내부에서 처리합니다.
+         */
+        const affectedUserIds =
+            isStatusChanged
+                ? await getAffectedPermissionUserIds(
+                    roleId,
+                    tx
+                )
+                : [];
+
+        /**
+         * 권한 수정 결과 반환
+         *
+         * role:
+         * 수정된 권한 정보
+         *
+         * isStatusChanged:
+         * 실제 권한 사용 상태 변경 여부
+         *
+         * affectedUserIds:
+         * 권한 변경의 영향을 받는 사용자 ID 목록
+         *
+         * Redis Pub/Sub 이벤트 발행 및 SSE 전송은
+         * 트랜잭션 내부에서 직접 수행하지 않습니다.
+         *
+         * DB 트랜잭션이 정상적으로 완료된 이후
+         * API에서 공통 이벤트 발행 함수를 호출합니다.
+         */
+        return {
+            role: updatedRole,
+            isStatusChanged,
+            affectedUserIds,
+        };
 
     }, {
         maxWait: 10000,
@@ -857,6 +925,8 @@ export async function getInheritedRoles(
  * - 중복 및 순환 상속 방지
  * - 비활성 권한 신규 상속 방지
  * - 변경된 상속 관계만 추가 및 삭제
+ * - 상속 관계 변경의 영향을 받는 사용자 조회
+ * - 실시간 권한 변경 이벤트 발행 대상 반환
  * - 전체 작업 트랜잭션 처리
  *
  * @param roleId 상속 관계를 변경할 권한 ID
@@ -998,6 +1068,12 @@ export async function saveRoleInheritances(
 
         /**
          * 변경사항이 없는 경우
+         *
+         * 상속 관계 추가 및 삭제를 수행하지 않으며
+         * 영향받는 사용자 조회도 수행하지 않습니다.
+         *
+         * 실시간 권한 변경 이벤트 발행 대상은
+         * 빈 배열로 반환합니다.
          */
         if (
             addedRoleIds.length === 0 &&
@@ -1008,6 +1084,7 @@ export async function saveRoleInheritances(
                 added_count: 0,
                 removed_count: 0,
                 inherited_role_ids: currentRoleIds,
+                affectedUserIds: [],
             };
         }
 
@@ -1163,13 +1240,63 @@ export async function saveRoleInheritances(
         }
 
         /**
+         * 권한 상속 관계 변경의 영향을 받는 사용자 조회
+         *
+         * 공통 모듈의 getAffectedPermissionUserIds()
+         * 함수를 사용하여 실시간 권한 갱신 대상을 조회합니다.
+         *
+         * 상속 관계가 변경된 역할을 기준으로
+         * 해당 역할을 직접 부여받은 사용자와
+         * 해당 역할을 간접적으로 상속받는 사용자를
+         * 모두 조회합니다.
+         *
+         * 상속 대상 역할을 직접 보유한 사용자가 아닌
+         * 상속 관계가 변경된 역할에 의존하는 사용자를
+         * 이벤트 발행 대상으로 설정합니다.
+         *
+         * 변경사항이 없는 경우에는 앞에서 반환하므로
+         * 실제 상속 관계 변경이 발생한 경우에만 실행됩니다.
+         *
+         * 동일한 Prisma 트랜잭션 객체를 전달하여
+         * 상속 관계 저장과 영향 사용자 조회를
+         * 하나의 트랜잭션 내부에서 처리합니다.
+         */
+        const affectedUserIds =
+            await getAffectedPermissionUserIds(
+                roleId,
+                tx
+            );
+
+        /**
          * 저장 결과 반환
+         *
+         * role_id:
+         * 상속 관계를 변경한 역할 ID
+         *
+         * added_count:
+         * 신규 상속 관계 등록 건수
+         *
+         * removed_count:
+         * 기존 상속 관계 해제 건수
+         *
+         * inherited_role_ids:
+         * 최종 상속 역할 ID 목록
+         *
+         * affectedUserIds:
+         * 상속 관계 변경의 영향을 받는 사용자 ID 목록
+         *
+         * Redis Pub/Sub 이벤트 발행 및 SSE 전송은
+         * 트랜잭션 내부에서 직접 수행하지 않습니다.
+         *
+         * DB 트랜잭션이 정상적으로 완료된 이후
+         * API에서 공통 이벤트 발행 함수를 호출합니다.
          */
         return {
             role_id: roleId,
             added_count: addedRoleIds.length,
             removed_count: removedRoleIds.length,
             inherited_role_ids: targetRoleIds,
+            affectedUserIds,
         };
     }, {
         maxWait: 10000,

@@ -14,6 +14,10 @@ import {
     handleMenuApiError,
 } from "@/features/menus/api-error";
 
+import {
+    publishPermissionChangedEvent,
+} from "@/lib/events";
+
 import type {
     CreateMenuInput,
 } from "@/features/menus/types";
@@ -84,6 +88,9 @@ export async function GET() {
  * - SYS_MENU_CREATE 권한 필요
  * - 비활성 등록 시 SYS_MENU_UPDATE_STATUS 권한 필요
  * - Service에서 트랜잭션 내부 권한 재검증
+ * - 트랜잭션 완료 이후 실시간 권한 변경 이벤트 발행
+ * - 전체 로그인 사용자 권한 및 메뉴 정보 갱신
+ * - 기존 API 응답 구조 유지
  */
 export async function POST(
     request: Request
@@ -266,12 +273,77 @@ export async function POST(
 
         /**
          * 메뉴 등록 Service 호출
+         *
+         * Service 내부에서 다음 작업을
+         * 하나의 트랜잭션으로 처리합니다.
+         *
+         * - 권한 및 메뉴 변경 작업 직렬화
+         * - 요청자 계정 및 유효 권한 재검증
+         * - 메뉴 등록 항목 유효성 검사
+         * - 시스템 보호 메뉴 코드 검사
+         * - 상위 메뉴 및 중복 데이터 검사
+         * - 신규 메뉴 등록
+         * - 등록된 메뉴 상세 정보 조회
+         *
+         * 트랜잭션이 정상적으로 완료된 이후
+         * 등록된 메뉴 정보를 반환합니다.
+         *
+         * 상세 권한 및 역할 매핑은
+         * 메뉴 등록 과정에서 자동 생성하지 않습니다.
          */
         const menu = await createMenu(
             auth.user.userId,
             input
         );
 
+        /**
+         * 실시간 권한 변경 이벤트 발행
+         *
+         * 신규 메뉴 등록으로 전체 메뉴 구성 및
+         * 사용자별 메뉴 조회 결과가 변경될 수 있으므로
+         * 전체 로그인 사용자를 대상으로
+         * Redis Pub/Sub 이벤트를 발행합니다.
+         *
+         * 메뉴 수정과 달리 메뉴 등록은
+         * 트랜잭션이 정상적으로 완료되면
+         * 신규 데이터가 생성된 것이므로
+         * 별도의 실제 변경 여부 검사가 필요하지 않습니다.
+         *
+         * 이벤트를 수신한 사용자는 AuthProvider를 통해
+         * 자신의 최신 유효 권한 및 메뉴 정보를
+         * 서버에서 다시 조회합니다.
+         *
+         * 신규 메뉴가 등록되었다고 해서
+         * 모든 사용자에게 해당 메뉴의 접근 권한이
+         * 자동으로 부여되는 것은 아닙니다.
+         *
+         * 기존 역할별 메뉴 매핑, 상세 권한 및
+         * 메뉴 사용 상태에 따라 접근 가능 여부가
+         * 결정됩니다.
+         *
+         * DB 트랜잭션 완료 이후 이벤트를 발행하여
+         * 롤백된 메뉴 등록 정보가 사용자에게
+         * 전달되는 것을 방지합니다.
+         *
+         * Redis 이벤트 발행 실패는 공통 이벤트
+         * 발행 함수 내부에서 처리하므로
+         * 정상적으로 완료된 DB 등록 결과에는
+         * 영향을 주지 않습니다.
+         */
+        await publishPermissionChangedEvent({
+            scope: "ALL",
+        });
+
+        /**
+         * 메뉴 등록 결과 반환
+         *
+         * 기존 클라이언트와의 호환성을 위해
+         * 등록된 메뉴 정보 및 HTTP 201 상태 코드를
+         * 그대로 유지합니다.
+         *
+         * Cache-Control: no-store 설정을 유지하여
+         * 메뉴 등록 응답이 캐시되지 않도록 합니다.
+         */
         return NextResponse.json(
             {
                 success: true,

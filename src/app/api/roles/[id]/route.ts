@@ -5,6 +5,7 @@ import {
     deleteRole,
 } from "@/features/roles/service";
 import { requirePermission } from "@/lib/api-permission";
+import { publishPermissionChangedEvent } from "@/lib/events";
 
 /**
  * 권한 상세 정보 조회
@@ -98,6 +99,9 @@ export async function GET(
  * - 등록된 권한 코드 변경 불가
  * - 기본 USER 권한 수정 금지
  * - ADMIN 권한 수정 보호
+ * - 사용 상태 변경 시 영향받는 사용자 조회
+ * - 트랜잭션 완료 이후 실시간 권한 변경 이벤트 발행
+ * - 기존 API 응답 구조 유지
  */
 export async function PUT(
     request: Request,
@@ -261,9 +265,25 @@ export async function PUT(
         }
 
         /**
-         * 권한 정보 수정
+         * 권한 정보 및 사용 상태 수정
+         *
+         * 서비스 내부에서 다음 작업을
+         * 하나의 트랜잭션으로 처리합니다.
+         *
+         * - 권한 변경 요청 직렬화
+         * - 요청자 계정 및 유효 권한 재검증
+         * - 실제 변경 항목 확인
+         * - 권한 정보 및 사용 상태 수정
+         * - 사용 상태 변경의 영향을 받는 사용자 조회
+         *
+         * 트랜잭션이 정상적으로 완료된 이후
+         * 수정된 권한 정보 및 이벤트 발행 대상을 반환합니다.
          */
-        const role = await updateRole(
+        const {
+            role,
+            isStatusChanged,
+            affectedUserIds,
+        } = await updateRole(
             auth.user.userId,
             roleId,
             roleCode,
@@ -272,6 +292,50 @@ export async function PUT(
             useYn
         );
 
+        /**
+         * 실시간 권한 변경 이벤트 발행
+         *
+         * 실제 권한 사용 상태가 변경되고
+         * 영향받는 사용자가 존재하는 경우에만
+         * Redis Pub/Sub 이벤트를 발행합니다.
+         *
+         * - 권한 활성화 및 비활성화 반영
+         * - 해당 역할을 직접 부여받은 사용자 포함
+         * - 다단계 역할 상속 관계에 따른 사용자 포함
+         * - 대상 사용자에게만 SSE 이벤트 전송
+         *
+         * 권한명 또는 설명만 변경된 경우에는
+         * 사용자 유효 권한에 영향을 주지 않으므로
+         * 이벤트를 발행하지 않습니다.
+         *
+         * DB 트랜잭션 완료 이후 이벤트를 발행하여
+         * 롤백된 변경사항이 사용자에게 전달되는 것을
+         * 방지합니다.
+         *
+         * Redis 이벤트 발행 실패는 공통 이벤트
+         * 발행 함수 내부에서 처리하므로
+         * 정상적으로 완료된 DB 수정 결과에는
+         * 영향을 주지 않습니다.
+         */
+        if (
+            isStatusChanged &&
+            affectedUserIds.length > 0
+        ) {
+            await publishPermissionChangedEvent({
+                scope: "USERS",
+                userIds: affectedUserIds,
+            });
+        }
+
+        /**
+         * 권한 수정 결과 반환
+         *
+         * 실시간 이벤트 발행에 사용되는 내부 정보는
+         * 클라이언트 응답에 포함하지 않습니다.
+         *
+         * 기존 클라이언트와의 호환성을 위해
+         * 수정된 권한 정보만 data에 반환합니다.
+         */
         return NextResponse.json({
             success: true,
             data: role,
