@@ -1,11 +1,9 @@
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import Sidebar from "@/components/layout/Sidebar";
 import Header from "@/components/layout/Header";
 import { AuthProvider } from "@/components/auth/AuthProvider";
 import { EventProvider } from "@/components/providers/EventProvider";
-import { verifyAccessToken } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { getAuthenticatedUser } from "@/lib/api-auth";
 import PagePermissionGuard from "@/components/auth/PagePermissionGuard";
 
 /**
@@ -19,38 +17,23 @@ export default async function MainLayout({
                                          }: Readonly<{
     children: React.ReactNode;
 }>) {
-    // 1. 인증 쿠키 조회
-    const cookieStore = await cookies();
-    const token = cookieStore.get("access_token")?.value;
+    /**
+     * 1. 공통 사용자 인증 검사
+     *
+     * - 인증 쿠키 존재 여부 확인
+     * - JWT 서명 및 만료 시간 검증
+     * - DB 사용자 존재 여부 확인
+     * - 사용자 활성 상태 확인
+     * - JWT와 DB의 인증 버전 일치 여부 확인
+     */
+    const user = await getAuthenticatedUser();
 
-    // 2. 쿠키가 없으면 로그인 화면으로 이동
-    if (!token) {
+    // 2. 인증되지 않은 사용자는 로그인 화면으로 이동
+    if (!user) {
         redirect("/login");
     }
 
-    // 3. JWT 서명 및 만료 시간 검증
-    const payload = await verifyAccessToken(token);
-
-    if (!payload) {
-        redirect("/login");
-    }
-
-    // 4. DB에서 사용자 존재 및 활성화 상태 확인
-    const user = await prisma.users.findUnique({
-        where: {
-            user_id: payload.userId,
-        },
-        select: {
-            user_id: true,
-            is_active: true,
-        },
-    });
-
-    if (!user || !user.is_active) {
-        redirect("/login");
-    }
-
-    // 5. 인증된 사용자에게만 ERP 화면 표시
+    // 3. 인증된 사용자에게만 ERP 화면 표시
     return (
         <EventProvider>
             <AuthProvider>

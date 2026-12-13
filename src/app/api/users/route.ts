@@ -10,7 +10,7 @@ import {
     validatePassword,
     LOGIN_ID_VALIDATION_MESSAGE,
     PASSWORD_VALIDATION_MESSAGE,
-} from "@/features/auth/validation";
+} from "@/lib/validation";
 
 /**
  * 사용자 목록 조회 API

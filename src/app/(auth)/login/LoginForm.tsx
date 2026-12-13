@@ -2,6 +2,7 @@
 
 import { useState, type SubmitEvent } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 
 /**
  * ERP 로그인 화면
@@ -19,6 +20,7 @@ export default function LoginForm() {
      *
      * - 기존 가입 사용자: ERP 메인 화면 이동
      * - 미가입 사원: 최초 로그인 후 본인인증 화면 이동
+     * - 강제 비밀번호 변경 대상 사용자: 비밀번호 변경 화면 이동
      */
     async function handleLogin(event: SubmitEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -61,6 +63,13 @@ export default function LoginForm() {
             // 미가입 사원 최초 로그인 처리
             if (result.loginType === "INITIAL_LOGIN") {
                 router.replace("/register");
+                router.refresh();
+                return;
+            }
+
+            // 강제 비밀번호 변경 대상 사용자 로그인 처리
+            if (result.loginType === "PASSWORD_CHANGE_REQUIRED") {
+                router.replace("/password-change");
                 router.refresh();
                 return;
             }
@@ -139,6 +148,7 @@ export default function LoginForm() {
                         </p>
                     )}
 
+                    {/* 로그인 버튼 */}
                     <button
                         type="submit"
                         disabled={isLoading}
@@ -147,6 +157,18 @@ export default function LoginForm() {
                         {isLoading ? "로그인 중..." : "로그인"}
                     </button>
                 </form>
+
+                {/* 비밀번호 찾기 */}
+                <div className="mt-5 flex justify-end">
+                    {!isLoading && (
+                        <Link
+                            href="/password-reset"
+                            className="text-sm text-slate-500 transition hover:text-blue-600"
+                        >
+                            비밀번호 찾기
+                        </Link>
+                    )}
+                </div>
             </div>
         </div>
     );

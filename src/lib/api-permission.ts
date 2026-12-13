@@ -297,3 +297,61 @@ export async function requireBasicReadPermission(
         effectivePermissions,
     };
 }
+
+/**
+ * ADMIN 전용 API 공통 인증 및 권한 검사
+ *
+ * - JWT 및 사용자 활성 상태 확인
+ * - 직접 부여된 활성 ADMIN 시스템 권한 확인
+ * - 상세 기능 권한 부여 여부와 관계없이 검사
+ * - 일반 업무 권한을 통한 접근 불가
+ *
+ * @returns 인증 및 관리자 권한 검사 결과
+ */
+export async function requireAdmin(): Promise<PermissionCheckResult> {
+
+    // 1. 로그인 인증 및 계정 활성 상태 확인
+    const user = await getAuthenticatedUser();
+
+    if (!user) {
+        return {
+            success: false,
+            response: NextResponse.json(
+                {
+                    success: false,
+                    message: "로그인이 필요합니다.",
+                },
+                {
+                    status: 401,
+                }
+            ),
+        };
+    }
+
+    // 2. 사용자의 유효 권한 조회
+    const effectivePermissions =
+        await getEffectivePermissions(user.userId);
+
+    // 3. ADMIN 시스템 권한 확인
+    if (!effectivePermissions.roles.includes("ADMIN")) {
+        return {
+            success: false,
+            response: NextResponse.json(
+                {
+                    success: false,
+                    message: "관리자만 접근할 수 있습니다.",
+                },
+                {
+                    status: 403,
+                }
+            ),
+        };
+    }
+
+    // 4. 인증 및 관리자 권한 검사 성공
+    return {
+        success: true,
+        user,
+        effectivePermissions,
+    };
+}

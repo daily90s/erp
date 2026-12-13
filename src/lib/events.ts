@@ -15,6 +15,7 @@ import {
 import {
     broadcastSseEvent,
     sendSseEventToUser,
+    invalidateSseUserConnections,
 } from "@/lib/sse";
 
 /**
@@ -90,6 +91,24 @@ function isValidUserId(
 }
 
 /**
+ * 유효한 인증 버전 여부 확인
+ *
+ * MySQL INT 컬럼의 범위와
+ * JWT 및 SSE 인증 버전 검증 기준을
+ * 동일하게 적용합니다.
+ */
+function isValidAuthVersion(
+    value: unknown
+): value is number {
+    return (
+        typeof value === "number" &&
+        Number.isSafeInteger(value) &&
+        value >= 0 &&
+        value <= 2147483647
+    );
+}
+
+/**
  * ERP 이벤트 전달 대상 검증
  */
 function isValidEventTarget(
@@ -149,6 +168,29 @@ function isValidErpEvent(
                 )
             );
 
+        /**
+         * 인증 무효화 이벤트 검증
+         *
+         * 인증 버전은 사용자별로 관리되므로
+         * 반드시 특정 사용자 한 명을 대상으로
+         * 이벤트를 발행해야 합니다.
+         *
+         * 전체 사용자 또는 여러 사용자를 대상으로
+         * 동일한 인증 버전을 적용하는 것을 방지합니다.
+         */
+        case ERP_EVENT_TYPES.AUTH_INVALIDATED:
+            return (
+                value.target.scope === "USERS" &&
+                value.target.userIds.length === 1 &&
+                isValidAuthVersion(
+                    value.data.authVersion
+                ) &&
+                typeof value.data.changedAt === "string" &&
+                Number.isFinite(
+                    Date.parse(value.data.changedAt)
+                )
+            );
+
         default:
             return false;
     }
@@ -159,6 +201,10 @@ function isValidErpEvent(
  *
  * Redis에서 수신한 메시지를 검증한 후
  * 현재 서버에 연결된 SSE 사용자에게 전달한다.
+ *
+ * 인증 무효화 이벤트는 일반 이벤트 전달과
+ * 별도로 처리하여 이전 인증 버전의
+ * SSE 연결만 선택적으로 종료합니다.
  */
 function handleErpEvent(
     message: string,
@@ -179,6 +225,55 @@ function handleErpEvent(
                 "[ERP Events] 유효하지 않은 이벤트 메시지"
             );
 
+            return;
+        }
+
+        /**
+         * 인증 무효화 이벤트 처리
+         *
+         * 일반 SSE 이벤트 전달 방식으로 처리하지 않고
+         * 인증 버전 기반 연결 무효화 함수를 사용합니다.
+         *
+         * 이전 인증 버전의 SSE 연결에는
+         * 인증 무효화 이벤트를 전달한 후 종료하며,
+         * 새로운 인증 버전의 연결은 유지합니다.
+         */
+        if (
+            parsed.type === ERP_EVENT_TYPES.AUTH_INVALIDATED
+        ) {
+            /**
+             * 인증 무효화 이벤트 전달 대상 재확인
+             *
+             * 런타임 검증에서 이미 특정 사용자 한 명으로
+             * 제한하였으나 TypeScript 타입 좁히기 및
+             * 방어적인 처리를 위해 다시 확인합니다.
+             */
+            if (
+                parsed.target.scope !== "USERS" ||
+                parsed.target.userIds.length !== 1
+            ) {
+                return;
+            }
+
+            const userId = parsed.target.userIds[0];
+
+            if (!isValidUserId(userId)) {
+                return;
+            }
+
+            /**
+             * 현재 서버에 연결된 이전 인증 버전의
+             * SSE 연결만 선택적으로 무효화합니다.
+             */
+            invalidateSseUserConnections(
+                userId,
+                parsed.data
+            );
+
+            /**
+             * 일반 이벤트 전달 로직으로 이어지지 않도록
+             * 인증 무효화 이벤트 처리를 종료합니다.
+             */
             return;
         }
 
@@ -321,6 +416,10 @@ function scheduleErpEventSubscriptionRetry(): void {
  * 브라우저는 AuthProvider를 통해
  * 현재 사용자 정보 및 최신 유효 권한을
  * MySQL 기준으로 다시 조회합니다.
+ *
+ * 사용자 정보 조회 과정에서 인증 버전도
+ * 함께 검증하므로 Redis 연결 장애 중 누락된
+ * 인증 무효화 이벤트를 보완할 수 있습니다.
  *
  * Redis에 이벤트를 다시 발행하지 않고
  * 현재 서버의 SSE 연결에 직접 전달합니다.
@@ -692,6 +791,139 @@ export async function publishPermissionChangedEvent(
          */
         console.error(
             "[ERP Events] 권한 변경 이벤트 발행 실패:",
+            error
+        );
+    }
+}
+
+/**
+ * 인증 무효화 이벤트 발행
+ *
+ * 비밀번호 변경, 비밀번호 초기화 및
+ * 계정 비활성화 등으로 인증 버전이 증가한 경우
+ * 해당 사용자의 기존 인증을 무효화합니다.
+ *
+ * 반드시 DB 변경 작업이 정상적으로
+ * 커밋된 이후 호출해야 합니다.
+ *
+ * 인증 버전은 사용자별로 관리되므로
+ * 특정 사용자 한 명을 대상으로 발행합니다.
+ *
+ * 현재 서버의 SSE 연결 무효화와
+ * Redis 이벤트 발행의 예외 처리를 분리하여
+ * 한쪽 작업의 실패가 다른 작업의 실행에
+ * 영향을 주지 않도록 합니다.
+ *
+ * @param userId 인증 무효화 대상 사용자 ID
+ * @param authVersion DB에 저장된 새로운 인증 버전
+ */
+export async function publishAuthInvalidatedEvent(
+    userId: number,
+    authVersion: number
+): Promise<void> {
+
+    /**
+     * 이벤트 발행 전 사용자 ID 및 인증 버전 검증
+     *
+     * 유효하지 않은 사용자 ID 또는 인증 버전으로
+     * SSE 연결 무효화 및 Redis 이벤트 발행이
+     * 수행되지 않도록 합니다.
+     */
+    if (
+        !isValidUserId(userId) ||
+        !isValidAuthVersion(authVersion)
+    ) {
+        console.error(
+            "[ERP Events] 유효하지 않은 인증 무효화 대상입니다."
+        );
+
+        return;
+    }
+
+    /**
+     * 인증 무효화 이벤트 데이터 생성
+     *
+     * 현재 서버의 SSE 연결 무효화 및
+     * Redis 이벤트 발행에 동일한 데이터를 사용합니다.
+     */
+    const data = {
+        authVersion,
+        changedAt: new Date().toISOString(),
+    };
+
+    try {
+        /**
+         * 현재 서버의 SSE 연결 우선 무효화
+         *
+         * Redis 연결 장애 또는 이벤트 발행 실패가
+         * 발생하더라도 현재 서버에 연결된
+         * 이전 인증 버전의 SSE는 즉시 종료합니다.
+         *
+         * 새로운 인증 버전의 SSE 연결은 유지합니다.
+         */
+        invalidateSseUserConnections(
+            userId,
+            data
+        );
+
+    } catch (error) {
+        /**
+         * 현재 서버의 SSE 연결 무효화 실패 처리
+         *
+         * 로컬 SSE 연결 무효화에 실패하더라도
+         * 다른 서버의 SSE 연결을 무효화할 수 있도록
+         * Redis 이벤트 발행은 계속 수행합니다.
+         */
+        console.error(
+            "[ERP Events] 로컬 SSE 인증 무효화 실패:",
+            error
+        );
+    }
+
+    try {
+        /**
+         * Redis 인증 무효화 이벤트 발행
+         *
+         * 다른 서버 프로세스에서도 해당 사용자의
+         * 이전 인증 버전 SSE 연결을 종료할 수
+         * 있도록 공통 Redis 채널에 발행합니다.
+         *
+         * 현재 서버가 동일한 이벤트를 다시 수신하더라도
+         * 이미 종료된 연결은 존재하지 않으며,
+         * 새로운 인증 버전의 연결은 유지됩니다.
+         *
+         * 로컬 SSE 연결 무효화에 실패한 경우에도
+         * Redis 이벤트 수신을 통해 해당 연결의
+         * 무효화 처리를 다시 시도할 수 있습니다.
+         */
+        await publishErpEvent({
+            type: ERP_EVENT_TYPES.AUTH_INVALIDATED,
+            target: {
+                scope: "USERS",
+                userIds: [userId],
+            },
+            data,
+        });
+
+    } catch (error) {
+        /**
+         * Redis 인증 무효화 이벤트 발행 실패 처리
+         *
+         * Redis 이벤트 발행 실패가
+         * 이미 완료된 DB 변경 작업의 실패로
+         * 이어지지 않도록 처리합니다.
+         *
+         * 실제 인증 유효성은 DB의 인증 버전을
+         * 기준으로 검증하므로 Redis 장애가
+         * 발생하더라도 기존 JWT는 인증에
+         * 사용할 수 없습니다.
+         *
+         * 이벤트를 수신하지 못한 SSE 연결은
+         * 주기적인 인증 상태 확인을 통해
+         * 기존 인증의 유효성을 다시 확인합니다.
+         */
+        console.error(
+            "[ERP Events] Redis 인증 무효화 이벤트 발행 실패:",
             error
         );
     }

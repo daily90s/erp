@@ -16,33 +16,33 @@ import {
     validatePassword,
     LOGIN_ID_VALIDATION_MESSAGE,
     PASSWORD_VALIDATION_MESSAGE,
-} from "@/features/auth/validation";
+    validateEmployeeBasicInfo,
+    type EmployeeBasicInfoInput,
+} from "@/lib/validation";
+
 import { lockAdminRole } from "@/lib/db-lock";
 import { getEffectivePermissions } from "@/features/permissions/service";
 
 /**
  * 회원가입 사원 기본정보 입력 타입
  *
+ * - 공통 사원 기본정보 입력 타입 사용
  * - 이메일 및 주소는 필수 입력
  * - 휴대전화 번호는 사원 등록 정보를 사용
+ * - 기존 회원가입 서비스 타입과의 호환성 유지
  */
-export interface RegisterBasicInfo {
-    personalEmail: string;
-    postalCode: string;
-    address: string;
-    addressDetail: string;
-}
+export type RegisterBasicInfo = EmployeeBasicInfoInput;
 
-    /**
-     * 사용자 목록 조회
-     *
-     * - 사원 기본정보 및 소속 부서 정보 포함
-     * - 직접 부여된 사용자 권한 정보 포함
-     * - 권한 부여일 기준 오름차순 정렬
-     * - 동일한 부여일은 권한 ID 기준 정렬
-     * - 비밀번호 해시 및 불필요한 개인정보 제외
-     */
-    export async function getUsers() {
+/**
+ * 사용자 목록 조회
+ *
+ * - 사원 기본정보 및 소속 부서 정보 포함
+ * - 직접 부여된 사용자 권한 정보 포함
+ * - 권한 부여일 기준 오름차순 정렬
+ * - 동일한 부여일은 권한 ID 기준 정렬
+ * - 비밀번호 해시 및 불필요한 개인정보 제외
+ */
+export async function getUsers() {
     return prisma.users.findMany({
         select: {
             user_id: true,
@@ -197,17 +197,6 @@ async function createUserWithTransaction(
  *
  * - 로그인 ID 정규화 및 유효성 검사
  * - 비밀번호 유효성 검사
- * - 사원 ID와 로그인 ID를 연결
- * - 비밀번호는 bcrypt 해시로 저장
- * - 기본 활성화 상태로 생성
- * - 사원의 회원가입 여부를 Y로 변경
- * - 계정 생성 및 회원가입 여부 변경을 트랜잭션으로 처리
- */
-/**
- * 사용자 계정 등록
- *
- * - 로그인 ID 정규화 및 유효성 검사
- * - 비밀번호 유효성 검사
  * - 다른 사원의 사번과 로그인 ID 중복 검사
  * - 사원 ID와 로그인 ID를 연결
  * - 비밀번호는 bcrypt 해시로 저장
@@ -328,7 +317,7 @@ export async function registerUser(
     loginId: string,
     password: string,
     consents: unknown,
-    basicInfo: RegisterBasicInfo
+    basicInfo: unknown
 ) {
     /**
      * 로그인 ID 정규화 및 유효성 검사
@@ -365,45 +354,23 @@ export async function registerUser(
 
     /**
      * 필수 사원 기본정보 정규화 및 유효성 검사
+     *
+     * - 공통 개인정보 검증 모듈 사용
+     * - 입력 데이터 타입 검증
+     * - 이메일 및 주소 앞뒤 공백 제거
+     * - 필수 입력 여부 및 최대 입력 길이 검사
+     * - 이메일 형식 및 우편번호 유효성 검사
+     * - 검증 완료된 개인정보만 추출
+     *
+     * 회원가입 및 내 정보 수정에서 동일한
+     * 개인정보 유효성 검사 정책을 적용합니다.
      */
-    const personalEmail = basicInfo.personalEmail?.trim();
-    const postalCode = basicInfo.postalCode?.trim();
-    const address = basicInfo.address?.trim();
-    const addressDetail = basicInfo.addressDetail?.trim();
-
-    if (!personalEmail) {
-        throw new Error("이메일을 입력해 주세요.");
-    }
-
-    if (
-        personalEmail.length > 255 ||
-        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(personalEmail)
-    ) {
-        throw new Error("유효하지 않은 이메일입니다.");
-    }
-
-    if (
-        !postalCode ||
-        !/^\d{5}$/.test(postalCode)
-    ) {
-        throw new Error("유효하지 않은 우편번호입니다.");
-    }
-
-    if (!address) {
-        throw new Error("기본 주소를 입력해 주세요.");
-    }
-
-    if (address.length > 255) {
-        throw new Error("기본 주소가 너무 깁니다.");
-    }
-
-    if (!addressDetail) {
-        throw new Error("상세 주소를 입력해 주세요.");
-    }
-
-    if (addressDetail.length > 255) {
-        throw new Error("상세 주소가 너무 깁니다.");
-    }
+    const {
+        personalEmail,
+        postalCode,
+        address,
+        addressDetail,
+    } = validateEmployeeBasicInfo(basicInfo);
 
     /**
      * 본인인증 완료 세션 조회 및 검증
@@ -455,6 +422,8 @@ export async function registerUser(
         /**
          * 본인인증 세션 사용 처리
          *
+         * - 회원가입 전용 본인인증 목적 확인
+         * - 회원가입용 인증 버전 NULL 여부 확인
          * - 최초 로그인 사원 ID 일치 확인
          * - 본인인증 완료 상태 확인
          * - 만료 및 사용 여부 재확인
@@ -466,7 +435,9 @@ export async function registerUser(
                     verification_id:
                     verifiedSession.verificationId,
                     session_token_hash: sessionTokenHash,
+                    verification_purpose: "REGISTER",
                     employee_id: employeeId,
+                    auth_version: null,
                     verification_status: "VERIFIED",
                     verified_dt: {
                         not: null,
@@ -704,30 +675,45 @@ export async function registerUser(
 }
 
 /**
+ * 계정 상태 변경 권한 검사 유형
+ *
+ * - USER_MANAGEMENT: 기존 사용자 관리 권한 검사
+ * - ADMIN_ACCOUNT: 관리자 전용 계정 관리 권한 검사
+ */
+type AccountStatusManagementType =
+    | "USER_MANAGEMENT"
+    | "ADMIN_ACCOUNT";
+
+/**
  * 사용자 계정 수정
  *
  * - 로그인 ID 변경 불가
  * - 계정 활성화 여부 변경
  * - 비밀번호 및 권한은 별도 관리
  * - 요청자 계정 활성 상태 재검증
+ * - 요청자 비밀번호 변경 필요 상태 재검증
+ * - 계정 상태 변경 관리 유형별 권한 검사
  * - 자기 계정 비활성화 방지
  * - 일반 권한 보유자의 ADMIN 계정 수정 방지
  * - 마지막 활성 ADMIN 계정 비활성화 방지
  * - 관리자 권한 해제와 동일한 DB 잠금 사용
  * - 실제 계정 상태 변경 여부 확인
+ * - 수정자 사원 ID 및 수정일시 기록
  * - 수정된 사용자 정보 및 상태 변경 여부 반환
  * - 트랜잭션 완료 이후 실시간 이벤트 발행에 활용
- * - 요청자 계정 활성 상태 재검증
  * - 요청자의 최신 사용자 수정 권한 재검증
  *
  * @param userId 수정할 사용자 ID
  * @param isActive 계정 활성화 여부
  * @param authenticatedUserId 요청자 사용자 ID
+ * @param managementType 계정 상태 변경 권한 검사 유형
  */
 export async function updateUser(
     userId: number,
     isActive: boolean,
-    authenticatedUserId: number
+    authenticatedUserId: number,
+    managementType: AccountStatusManagementType =
+    "USER_MANAGEMENT"
 ) {
     return prisma.$transaction(async (tx) => {
 
@@ -744,7 +730,9 @@ export async function updateUser(
         /**
          * 요청자 정보 조회
          *
+         * - 수정자 기록에 사용할 사원 ID 조회
          * - 계정 활성 상태 재검증
+         * - 비밀번호 변경 필요 상태 재검증
          * - ADMIN 시스템 권한 보유 여부 확인
          */
         const authenticatedUser = await tx.users.findUnique({
@@ -752,7 +740,9 @@ export async function updateUser(
                 user_id: authenticatedUserId,
             },
             select: {
+                employee_id: true,
                 is_active: true,
+                password_change_required: true,
                 user_roles: {
                     select: {
                         roles: {
@@ -769,47 +759,18 @@ export async function updateUser(
 
         /**
          * 요청자 계정 유효성 재검증
+         *
+         * - 존재하지 않는 사용자 접근 방지
+         * - 비활성화된 사용자 접근 방지
+         * - 비밀번호 변경이 필요한 사용자 접근 방지
          */
-        if (!authenticatedUser || !authenticatedUser.is_active) {
-            throw new Error(
-                "유효하지 않은 사용자 계정입니다."
-            );
-        }
-
-        /**
-         * 요청자의 최신 유효 권한 재검증
-         *
-         * API에서 사용자 수정 권한을 검사하더라도
-         * DB Lock 획득 이전에 요청자의 권한이
-         * 변경되거나 해제될 수 있습니다.
-         *
-         * 따라서 공통 DB Lock 획득 이후
-         * 동일한 트랜잭션 객체를 사용하여
-         * 요청자의 최신 유효 권한을 다시 조회합니다.
-         *
-         * 직접 부여된 역할, 상속 역할, 메뉴 접근 권한,
-         * 상세 권한 및 사용자별 예외 권한이 반영된
-         * 최종 유효 권한을 기준으로 검사합니다.
-         *
-         * 사용자 수정 권한이 없는 경우
-         * 계정 상태 변경 작업을 중단합니다.
-         *
-         * API 이외의 경로에서 서비스를 호출하더라도
-         * 동일한 권한 검증 정책을 적용합니다.
-         */
-        const effectivePermissions =
-            await getEffectivePermissions(
-                authenticatedUserId,
-                tx
-            );
-
         if (
-            !effectivePermissions.permissions.includes(
-                "SYS_USER_UPDATE"
-            )
+            !authenticatedUser ||
+            !authenticatedUser.is_active ||
+            authenticatedUser.password_change_required
         ) {
             throw new Error(
-                "사용자 수정 권한이 없습니다."
+                "유효하지 않은 사용자 계정입니다."
             );
         }
 
@@ -823,6 +784,84 @@ export async function updateUser(
                     userRole.roles.is_system &&
                     userRole.roles.use_yn === "Y"
             );
+
+        /**
+         * 계정 상태 변경 관리 유형별 권한 재검증
+         *
+         * USER_MANAGEMENT:
+         * - 기존 사용자 관리 기능에서 호출
+         * - SYS_USER_UPDATE 유효 권한 검사
+         *
+         * ADMIN_ACCOUNT:
+         * - 관리자 전용 계정 관리 기능에서 호출
+         * - 활성 ADMIN 시스템 권한 보유 여부 검사
+         *
+         * API에서 권한을 검사하더라도
+         * DB Lock 획득 이전에 요청자의 권한이
+         * 변경되거나 해제될 수 있습니다.
+         *
+         * 따라서 공통 DB Lock 획득 이후
+         * 동일한 트랜잭션 객체를 사용하여
+         * 요청자의 최신 권한을 다시 검사합니다.
+         *
+         * API 이외의 경로에서 서비스를 호출하더라도
+         * 동일한 권한 검증 정책을 적용합니다.
+         */
+        if (managementType === "USER_MANAGEMENT") {
+
+            /**
+             * 요청자의 최신 유효 권한 조회
+             *
+             * 직접 부여된 역할, 상속 역할, 메뉴 접근 권한,
+             * 상세 권한 및 사용자별 예외 권한이 반영된
+             * 최종 유효 권한을 기준으로 검사합니다.
+             *
+             * 사용자 수정 권한이 없는 경우
+             * 계정 상태 변경 작업을 중단합니다.
+             */
+            const effectivePermissions =
+                await getEffectivePermissions(
+                    authenticatedUserId,
+                    tx
+                );
+
+            if (
+                !effectivePermissions.permissions.includes(
+                    "SYS_USER_UPDATE"
+                )
+            ) {
+                throw new Error(
+                    "사용자 수정 권한이 없습니다."
+                );
+            }
+
+        } else if (managementType === "ADMIN_ACCOUNT") {
+
+            /**
+             * 관리자 전용 계정 관리 권한 검사
+             *
+             * - 활성 ADMIN 시스템 권한 보유자만 허용
+             * - 일반 사용자 수정 권한과 별도로 검사
+             * - SYS_USER_UPDATE 권한만으로 접근 불가
+             */
+            if (!isAuthenticatedUserAdmin) {
+                throw new Error(
+                    "관리자만 계정 상태를 변경할 수 있습니다."
+                );
+            }
+
+        } else {
+
+            /**
+             * 지원하지 않는 계정 상태 변경 유형 차단
+             *
+             * 정의되지 않은 관리 유형으로 호출되는 경우
+             * 권한 검사를 우회하지 못하도록 처리합니다.
+             */
+            throw new Error(
+                "유효하지 않은 계정 관리 유형입니다."
+            );
+        }
 
         /**
          * 자기 계정 비활성화 방지
@@ -843,9 +882,13 @@ export async function updateUser(
          * 수정 대상 사용자 조회
          *
          * - 기존 계정 활성 상태 확인
+         * - 현재 사용자 인증 버전 확인
          * - ADMIN 시스템 권한 보유 여부 확인
          * - 실제 변경사항이 없는 경우 반환할
          *   사용자 기본정보 함께 조회
+         *
+         * 인증 버전은 계정 비활성화 처리 및
+         * 동시 인증 정보 변경 여부 확인에 사용합니다.
          */
         const targetUser = await tx.users.findUnique({
             where: {
@@ -856,6 +899,7 @@ export async function updateUser(
                 employee_id: true,
                 login_id: true,
                 is_active: true,
+                auth_version: true,
                 update_dt: true,
 
                 user_roles: {
@@ -929,13 +973,16 @@ export async function updateUser(
          *
          * - 기존 사용자 정보 반환
          * - 실제 상태 변경 여부를 false로 반환
+         * - 인증 무효화 버전을 null로 반환
          * - 불필요한 DB UPDATE 방지
+         * - 불필요한 update_user 변경 방지
          * - 불필요한 update_dt 변경 방지
+         * - 불필요한 auth_version 증가 방지
          * - 불필요한 Redis Pub/Sub 이벤트 발행 방지
          *
          * 기존 API 응답 구조를 유지하기 위해
-         * 권한 검사에 사용한 user_roles 정보는
-         * 반환 데이터에 포함하지 않습니다.
+         * 권한 검사에 사용한 user_roles 정보와
+         * 내부 인증 버전은 사용자 정보에 포함하지 않습니다.
          *
          * 요청자 및 관리자 계정 보호 정책은
          * 변경사항이 없는 요청에도 동일하게 적용합니다.
@@ -950,6 +997,7 @@ export async function updateUser(
                     update_dt: targetUser.update_dt,
                 },
                 isStatusChanged: false,
+                invalidatedAuthVersion: null,
             };
         }
 
@@ -1002,36 +1050,159 @@ export async function updateUser(
         }
 
         /**
-         * 사용자 계정 활성화 여부 수정
+         * 기존 사용자 인증 무효화 필요 여부 확인
+         *
+         * - 활성 계정에서 비활성 계정으로 변경되는 경우
+         *   기존 로그인 세션을 무효화합니다.
+         *
+         * - 비활성 계정에서 활성 계정으로 변경되는 경우
+         *   기존 인증 버전을 유지합니다.
+         *
+         * 계정 비활성화 시 인증 버전을 증가시켜
+         * 이후 계정이 다시 활성화되더라도
+         * 비활성화 이전에 발급된 JWT가
+         * 다시 유효해지지 않도록 처리합니다.
+         */
+        const shouldInvalidateAuth =
+            targetUser.is_active && !isActive;
+
+        /**
+         * 사용자 인증 버전 최대 범위 확인
+         *
+         * - 계정 비활성화 시에만 검사
+         * - MySQL signed INT 최대값 초과 방지
+         * - 기존 비밀번호 변경 및 재설정 정책과 동일
+         *
+         * 인증 버전을 임의로 초기화하면
+         * 이전 JWT가 다시 유효해질 수 있으므로
+         * 인증 버전을 초기화하지 않습니다.
+         */
+        if (
+            shouldInvalidateAuth &&
+            targetUser.auth_version >= 2147483647
+        ) {
+            throw new Error(
+                "ACCOUNT_STATUS_AUTH_VERSION_LIMIT"
+            );
+        }
+
+        /**
+         * 사용자 계정 상태 변경 일시 생성
+         *
+         * DB UPDATE 및 서비스 반환 데이터에서
+         * 동일한 변경 일시를 사용합니다.
+         */
+        const updateDt = new Date();
+
+        /**
+         * 사용자 계정 활성 상태 및 인증 버전 변경
          *
          * 실제 계정 활성 상태가 변경된 경우에만
          * DB UPDATE를 수행합니다.
          *
-         * 수정된 사용자 정보는 기존 API에서
-         * 사용하던 조회 필드와 동일하게 구성합니다.
+         * ADMIN 시스템 권한 행 잠금은
+         * 관리자 권한 변경 및 계정 상태 변경 요청을
+         * 직렬화하기 위한 목적으로 사용합니다.
+         *
+         * 비밀번호 변경 및 재설정 요청에서는
+         * 동일한 ADMIN 행 잠금을 사용하지 않으므로
+         * 사용자 인증 버전을 포함한 조건부 UPDATE를
+         * 추가로 적용합니다.
+         *
+         * 다음 조건이 모두 일치하는 경우에만
+         * 계정 상태 변경을 수행합니다.
+         *
+         * - 사용자 ID 일치
+         * - 사원 ID 일치
+         * - 기존 계정 활성 상태 일치
+         * - 기존 사용자 인증 버전 일치
+         *
+         * 계정 비활성화 시 계정 상태 변경과
+         * 인증 버전 증가를 하나의 UPDATE에서 처리합니다.
+         *
+         * 인증 버전은 DB의 원자적 증가 연산을
+         * 사용하여 기존 값에서 1 증가시킵니다.
+         *
+         * 계정 활성화 시에는 인증 버전을 변경하지 않습니다.
+         *
+         * 수정자는 로그인 사용자 ID가 아닌
+         * 요청자의 사원 ID를 사용하여 기록합니다.
          */
-        const updatedUser = await tx.users.update({
+        const updateResult = await tx.users.updateMany({
             where: {
                 user_id: userId,
+                employee_id: targetUser.employee_id,
+                is_active: targetUser.is_active,
+                auth_version: targetUser.auth_version,
             },
             data: {
                 is_active: isActive,
-                update_dt: new Date(),
-            },
-            select: {
-                user_id: true,
-                employee_id: true,
-                login_id: true,
-                is_active: true,
-                update_dt: true,
+
+                ...(shouldInvalidateAuth
+                    ? {
+                        auth_version: {
+                            increment: 1,
+                        },
+                    }
+                    : {}),
+
+                update_user: authenticatedUser.employee_id,
+                update_dt: updateDt,
             },
         });
+
+        /**
+         * 사용자 계정 상태 변경 결과 확인
+         *
+         * 조건부 UPDATE의 변경 건수가 1이 아닌 경우
+         * 대상 사용자 조회 이후 다른 요청에 의해
+         * 사용자 정보가 변경된 것으로 판단합니다.
+         *
+         * - 계정 활성 상태 변경
+         * - 비밀번호 변경 또는 재설정
+         * - 사용자 인증 버전 변경
+         * - 대상 사용자 삭제
+         *
+         * 충돌이 발생한 경우 현재 요청을 중단하고
+         * 트랜잭션을 롤백합니다.
+         *
+         * 실패한 요청에서는 권한 변경 이벤트 및
+         * 인증 무효화 이벤트를 발행하지 않습니다.
+         */
+        if (updateResult.count !== 1) {
+            throw new Error(
+                "ACCOUNT_STATUS_CONFLICT"
+            );
+        }
+
+        /**
+         * 인증 무효화 이벤트 발행용 인증 버전 생성
+         *
+         * 조건부 UPDATE에서 기존 인증 버전이
+         * 일치하는 경우에만 인증 버전을 증가시켰으므로
+         * 별도의 DB 조회 없이 변경된 인증 버전을
+         * 계산하여 반환할 수 있습니다.
+         *
+         * 계정 활성화 시에는 인증 무효화 이벤트를
+         * 발행하지 않으므로 null을 반환합니다.
+         */
+        const invalidatedAuthVersion =
+            shouldInvalidateAuth
+                ? targetUser.auth_version + 1
+                : null;
 
         /**
          * 사용자 계정 수정 결과 반환
          *
          * - 수정된 사용자 정보 반환
          * - 실제 계정 상태 변경 여부를 true로 반환
+         * - 인증 무효화 이벤트 발행용 인증 버전 반환
+         *
+         * 조건부 UPDATE에서 변경된 계정 상태와
+         * 변경 일시를 사용하여 반환 데이터를 구성합니다.
+         *
+         * 기존 API 사용자 정보 반환 구조를 유지하며,
+         * 내부 인증 버전은 user 객체에 포함하지 않습니다.
          *
          * Redis Pub/Sub 이벤트 발행은
          * DB 트랜잭션 내부에서 수행하지 않습니다.
@@ -1041,21 +1212,30 @@ export async function updateUser(
          * 수정 대상 사용자에게만 권한 변경
          * 이벤트를 발행합니다.
          *
-         * 계정이 비활성화된 사용자는 이벤트 수신 후
-         * AuthProvider를 통해 현재 사용자 정보를
-         * 다시 조회합니다.
+         * invalidatedAuthVersion이 null이 아닌 경우
+         * 기존 로그인 세션 무효화 이벤트도 발행합니다.
          *
-         * 서버에서 비활성화된 계정을 확인하여
-         * HTTP 401 응답을 반환하면
-         * AuthProvider에서 로그인 화면으로 이동합니다.
+         * 계정이 비활성화된 사용자는 인증 무효화
+         * 이벤트를 통해 기존 로그인 세션을 종료합니다.
          *
          * 이벤트를 수신하지 못하더라도
-         * 기존 서버 인증 및 권한 검사를 통해
-         * 비활성화된 계정의 업무 API 접근을 차단합니다.
+         * 서버의 계정 활성 상태 및 인증 버전 검사를 통해
+         * 기존 JWT를 사용한 업무 API 접근을 차단합니다.
+         *
+         * 이후 계정이 다시 활성화되더라도
+         * 기존 인증 버전으로 발급된 JWT는
+         * 유효한 인증으로 처리하지 않습니다.
          */
         return {
-            user: updatedUser,
+            user: {
+                user_id: targetUser.user_id,
+                employee_id: targetUser.employee_id,
+                login_id: targetUser.login_id,
+                is_active: isActive,
+                update_dt: updateDt,
+            },
             isStatusChanged: true,
+            invalidatedAuthVersion,
         };
     });
 }

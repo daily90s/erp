@@ -1,3 +1,8 @@
+import {
+    ERP_EVENT_TYPES,
+    type AuthInvalidatedEventData,
+} from "@/lib/event-types";
+
 /**
  * SSE 이벤트 데이터
  */
@@ -9,6 +14,12 @@ export interface SseEvent {
 /**
  * 개별 SSE 연결 정보
  *
+ * authVersion:
+ * SSE 연결 당시 인증된 사용자의 인증 버전입니다.
+ *
+ * 인증 무효화 이벤트 수신 시 새로운 인증 버전과
+ * 비교하여 이전 인증 버전의 연결만 종료합니다.
+ *
  * onClose:
  * SSE 연결 종료 시 호출할 콜백 함수입니다.
  *
@@ -19,6 +30,7 @@ export interface SseEvent {
 interface SseConnection {
     connectionId: string;
     userId: number;
+    authVersion: number;
     expiresAt: number;
     controller: ReadableStreamDefaultController<Uint8Array>;
     expirationTimer: ReturnType<typeof setTimeout> | null;
@@ -235,14 +247,16 @@ function sendSseMessage(
  *
  * 동일 사용자의 여러 브라우저 및 탭 연결을 허용한다.
  *
+ * 연결 당시의 인증 버전을 함께 저장하여
+ * 인증 무효화 이벤트 수신 시 이전 인증 버전의
+ * 연결만 선택적으로 종료할 수 있도록 합니다.
+ *
  * 연결 종료 콜백을 함께 등록하여
  * 연결 관리 모듈 외부에서 생성한 리소스도
  * 연결 종료 시 즉시 정리할 수 있도록 합니다.
  *
- * onClose는 선택적 매개변수로 정의하여
- * 기존 연결 등록 함수와의 호환성을 유지합니다.
- *
  * @param userId 연결 사용자 ID
+ * @param authVersion 연결 당시 사용자 인증 버전
  * @param expiresAt JWT 만료 시간(ms)
  * @param controller SSE 응답 스트림 컨트롤러
  * @param onClose 연결 종료 시 실행할 콜백 함수
@@ -250,10 +264,27 @@ function sendSseMessage(
  */
 export function registerSseConnection(
     userId: number,
+    authVersion: number,
     expiresAt: number,
     controller: ReadableStreamDefaultController<Uint8Array>,
     onClose?: () => void
 ): string {
+    /**
+     * 인증 버전 유효성 검사
+     *
+     * MySQL INT 컬럼의 범위와
+     * JWT 인증 버전 검증 기준을 동일하게 적용합니다.
+     */
+    if (
+        !Number.isSafeInteger(authVersion) ||
+        authVersion < 0 ||
+        authVersion > 2147483647
+    ) {
+        throw new Error(
+            "유효하지 않은 SSE 연결 인증 버전입니다."
+        );
+    }
+
     const remainingTime = expiresAt - Date.now();
 
     // JWT 만료 여부 확인
@@ -282,12 +313,14 @@ export function registerSseConnection(
     /**
      * SSE 연결 정보 생성
      *
+     * 연결 당시의 인증 버전과
      * 연결 종료 시 실행할 콜백 함수를
      * 개별 연결 정보와 함께 저장합니다.
      */
     const connection: SseConnection = {
         connectionId,
         userId,
+        authVersion,
         expiresAt,
         controller,
         expirationTimer: null,
@@ -420,9 +453,125 @@ export function sendSseHeartbeat(
 }
 
 /**
+ * 특정 사용자의 이전 인증 버전 SSE 연결 무효화
+ *
+ * 비밀번호 변경, 비밀번호 초기화 및
+ * 계정 비활성화 등으로 인증 버전이 증가한 경우
+ * 이전 인증 버전의 SSE 연결만 종료합니다.
+ *
+ * 새로운 인증 버전으로 이미 로그인한 연결은
+ * 종료하지 않습니다.
+ *
+ * Redis 이벤트가 지연되거나 중복 전달되더라도
+ * 정상적인 신규 연결에 영향을 주지 않도록 합니다.
+ *
+ * @param userId 인증 무효화 대상 사용자 ID
+ * @param data 인증 무효화 이벤트 데이터
+ * @returns 무효화 처리된 SSE 연결 수
+ */
+export function invalidateSseUserConnections(
+    userId: number,
+    data: AuthInvalidatedEventData
+): number {
+    /**
+     * 인증 무효화 이벤트 데이터 검증
+     *
+     * 잘못된 인증 버전으로 인해
+     * 정상적인 연결이 종료되는 것을 방지합니다.
+     */
+    if (
+        !Number.isSafeInteger(data.authVersion) ||
+        data.authVersion < 0 ||
+        data.authVersion > 2147483647 ||
+        typeof data.changedAt !== "string" ||
+        !Number.isFinite(Date.parse(data.changedAt))
+    ) {
+        throw new Error(
+            "유효하지 않은 SSE 인증 무효화 이벤트입니다."
+        );
+    }
+
+    const userConnections = connections.get(userId);
+
+    if (!userConnections) {
+        return 0;
+    }
+
+    /**
+     * 인증 무효화 이벤트 메시지 생성
+     *
+     * 동일한 사용자에게 전달할 메시지를
+     * 연결마다 반복해서 인코딩하지 않습니다.
+     */
+    const message = encodeSseEvent({
+        type: ERP_EVENT_TYPES.AUTH_INVALIDATED,
+        data,
+    });
+
+    let invalidatedCount = 0;
+
+    /**
+     * 현재 사용자 연결 목록을 복사하여 순회
+     *
+     * 연결 종료 과정에서 원본 Map의 연결 정보가
+     * 제거되더라도 최초 확인한 연결 목록을
+     * 기준으로 처리합니다.
+     */
+    for (const connection of [...userConnections.values()]) {
+        /**
+         * 현재 인증 버전 또는 그보다 새로운
+         * 인증 버전의 연결은 유지합니다.
+         *
+         * 이전 Redis 이벤트가 지연되어 도착하더라도
+         * 새로운 로그인 연결을 종료하지 않습니다.
+         *
+         * 인증 버전 도입 이전에 생성된 연결은
+         * 유효한 인증 버전이 없으므로 종료 대상으로
+         * 처리합니다.
+         */
+        if (
+            Number.isSafeInteger(connection.authVersion) &&
+            connection.authVersion >= data.authVersion
+        ) {
+            continue;
+        }
+
+        /**
+         * 이전 인증 버전의 연결에
+         * 인증 무효화 이벤트 전달
+         *
+         * 브라우저에서 인증 상태를 즉시
+         * 재확인할 수 있도록 이벤트를 전송합니다.
+         */
+        sendSseMessage(connection, message);
+
+        /**
+         * 인증 무효화 이벤트 전달 성공 여부와
+         * 관계없이 해당 SSE 연결을 종료합니다.
+         *
+         * 메시지 전송 실패로 이미 연결이 제거된
+         * 경우에도 공통 연결 해제 함수는
+         * 중복 종료 작업을 수행하지 않습니다.
+         */
+        removeSseConnection(
+            userId,
+            connection.connectionId
+        );
+
+        invalidatedCount++;
+    }
+
+    return invalidatedCount;
+}
+
+/**
  * 특정 사용자의 모든 SSE 연결 종료
  *
- * 계정 비활성화 등의 처리에 활용한다.
+ * 인증 버전과 관계없이 해당 사용자의
+ * 모든 연결을 종료해야 하는 경우에 활용한다.
+ *
+ * 인증 버전 증가에 따른 인증 무효화 처리에는
+ * invalidateSseUserConnections()를 사용한다.
  */
 export function disconnectSseUser(
     userId: number

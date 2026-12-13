@@ -1,9 +1,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import {
-    verifyAccessToken,
-    verifyInitialLoginToken,
-} from "@/lib/auth";
+import { verifyInitialLoginToken } from "@/lib/auth";
+import { authenticateAccessToken } from "@/lib/api-auth";
 import { prisma } from "@/lib/prisma";
 import IdentityVerificationForm from "./IdentityVerificationForm";
 
@@ -20,26 +18,16 @@ export default async function RegisterPage() {
 
     /**
      * 기존 정식 로그인 상태 확인
+     *
+     * 공통 사용자 인증 함수를 사용하여
+     * JWT 및 사용자 활성 상태와 인증 버전을 검증합니다.
      */
     const token = cookieStore.get("access_token")?.value;
 
-    if (token) {
-        const payload = await verifyAccessToken(token);
+    const user = await authenticateAccessToken(token);
 
-        if (payload) {
-            const user = await prisma.users.findUnique({
-                where: {
-                    user_id: payload.userId,
-                },
-                select: {
-                    is_active: true,
-                },
-            });
-
-            if (user?.is_active) {
-                redirect("/");
-            }
-        }
+    if (user) {
+        redirect("/");
     }
 
     /**

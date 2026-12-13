@@ -113,6 +113,8 @@ model users {
   login_id                  String                      @unique(map: "uq_users_login") @db.VarChar(50)
   password_hash             String                      @db.VarChar(255)
   is_active                 Boolean                     @default(true)
+  auth_version              Int                         @default(0)
+  password_change_required  Boolean                     @default(false)
   last_login_dt             DateTime?                   @db.DateTime(0)
   create_user               Int?
   create_dt                 DateTime                    @default(now()) @db.DateTime(0)
@@ -176,7 +178,9 @@ model identity_verifications {
   verification_id          Int        @id @default(autoincrement())
   identity_verification_id String     @unique(map: "identity_verification_id_UNIQUE") @db.VarChar(40)
   session_token_hash       String     @unique(map: "session_token_hash_UNIQUE") @db.VarChar(64)
+  verification_purpose     String     @default("REGISTER") @db.VarChar(30)
   employee_id              Int?
+  auth_version             Int?
   verification_status      String     @default("READY") @db.VarChar(20)
   verified_dt              DateTime?  @db.DateTime(0)
   expire_dt                DateTime   @db.DateTime(0)

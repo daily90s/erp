@@ -17,6 +17,7 @@ import {
 
 import {
     PROTECTED_MENU_CODES,
+    getAdminOnlyMenuIds,
 } from "@/features/menus/policy";
 
 import type {
@@ -29,6 +30,7 @@ import type {
 interface MenuFormProps {
     menu: Menu | null;
     menus: Menu[];
+    isAdmin: boolean;
     canCreate: boolean;
     canUpdate: boolean;
     canUpdateStatus: boolean;
@@ -129,6 +131,7 @@ function getExcludedIds(
 export default function MenuForm({
                                      menu,
                                      menus,
+                                     isAdmin,
                                      canCreate,
                                      canUpdate,
                                      canUpdateStatus,
@@ -182,8 +185,27 @@ export default function MenuForm({
 
     const savingRef = useRef(false);
 
+    /**
+     * ADMIN 전용 메뉴 및 하위 메뉴 ID 조회
+     */
+    const adminOnlyMenuIds = useMemo(
+        () => getAdminOnlyMenuIds(menus),
+        [menus]
+    );
+
+    /**
+     * 현재 메뉴 관리 가능 여부
+     *
+     * ADMIN 전용 메뉴는 ADMIN만 수정할 수 있습니다.
+     */
+    const canManageMenu =
+        !menu ||
+        isAdmin ||
+        !adminOnlyMenuIds.has(menu.menu_id);
+
     const canEditInfo =
-        isEdit ? canUpdate : canCreate;
+        canManageMenu &&
+        (isEdit ? canUpdate : canCreate);
 
     const canEditParent =
         canEditInfo &&
@@ -197,14 +219,33 @@ export default function MenuForm({
         menu?.menu_code !== "DASHBOARD";
 
     const canEditStatus =
-        isEdit
-            ? canUpdateStatus && !menu.is_protected
-            : canCreate && canUpdateStatus;
+        canManageMenu &&
+        (
+            isEdit
+                ? canUpdateStatus && !menu.is_protected
+                : canCreate && canUpdateStatus
+        );
 
-    const excludedIds = useMemo(
-        () => getExcludedIds(menu, menus),
-        [menu, menus]
-    );
+    /**
+     * 상위 메뉴 선택 제외 대상
+     *
+     * - 자기 자신 및 하위 메뉴
+     * - ADMIN이 아닌 경우 ADMIN 전용 메뉴 및 하위 메뉴
+     */
+    const excludedIds = useMemo(() => {
+
+        const ids = getExcludedIds(menu, menus);
+
+        if (!isAdmin) {
+
+            for (const menuId of adminOnlyMenuIds) {
+                ids.add(menuId);
+            }
+        }
+
+        return ids;
+
+    }, [menu, menus, isAdmin, adminOnlyMenuIds]);
 
     /**
      * 현재 최대 Depth + 1
@@ -339,6 +380,17 @@ export default function MenuForm({
 
         setError("");
 
+        /**
+         * 저장 시점의 메뉴 관리 권한 재확인
+         */
+        if (
+            !canManageMenu ||
+            (!canEditInfo && !canEditStatus)
+        ) {
+            setError("메뉴 관리 권한이 없습니다.");
+            return;
+        }
+
         const code = menuCode.trim();
 
         const name = menuName.trim();
@@ -402,6 +454,20 @@ export default function MenuForm({
             depth === 1
                 ? null
                 : parentIds[depth - 2] ?? null;
+
+        /**
+         * ADMIN 전용 메뉴 하위 등록 및 이동 제한
+         */
+        if (
+            !isAdmin &&
+            parentMenuId !== null &&
+            adminOnlyMenuIds.has(parentMenuId)
+        ) {
+            setError(
+                "ADMIN 전용 메뉴는 상위 메뉴로 선택할 수 없습니다."
+            );
+            return;
+        }
 
         if (
             path !== null &&

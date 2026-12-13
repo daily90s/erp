@@ -14,7 +14,7 @@ import {
     PASSWORD_MAX_LENGTH,
     LOGIN_ID_VALIDATION_MESSAGE,
     PASSWORD_VALIDATION_MESSAGE,
-} from "@/features/auth/validation";
+} from "@/lib/validation";
 
 /**
  * 사용자 등록 및 수정 팝업 Props
