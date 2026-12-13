@@ -1,17 +1,12 @@
 import { prisma } from "@/lib/prisma";
-
-import type {
-    SidebarMenu,
-} from "@/features/permissions/types";
-
-import type {
-    Prisma,
-} from "@/generated/prisma/client";
+import type { SidebarMenu } from "@/features/permissions/types";
+import type { Prisma } from "@/generated/prisma/client";
 
 import {
     GENERAL_PERMISSION_CODES,
     PROTECTED_MENU_CODES,
     isMenuAvailable,
+    isAdminOnlyMenu,
 } from "@/features/menus/policy";
 
 /**
@@ -263,6 +258,8 @@ export async function getEffectivePermissions(
      * - 비활성 메뉴 제외
      * - 비활성 상위 메뉴의 하위 메뉴 제외
      * - 잘못된 메뉴 관계 및 순환 참조 제외
+     * - ADMIN 전용 메뉴 및 하위 메뉴는
+     *   ADMIN 시스템 권한 보유자에게만 허용
      */
     const availableScreenMenuIds =
         new Set<number>();
@@ -274,6 +271,13 @@ export async function getEffectivePermissions(
             isMenuAvailable(
                 menu.menu_id,
                 menuMap
+            ) &&
+            (
+                isAdmin ||
+                !isAdminOnlyMenu(
+                    menu.menu_id,
+                    menuMap
+                )
             )
         ) {
             availableScreenMenuIds.add(

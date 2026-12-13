@@ -8,7 +8,7 @@ import {
     normalizeLoginId,
     validateLoginId,
     LOGIN_ID_VALIDATION_MESSAGE,
-} from "@/features/auth/validation";
+} from "@/lib/validation";
 
 /**
  * 회원가입 로그인 ID 중복 확인 API

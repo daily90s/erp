@@ -3,9 +3,11 @@ import {
     authenticateUser,
     authenticateInitialEmployee,
 } from "@/features/auth/service";
+
 import {
     createAccessToken,
     createInitialLoginToken,
+    createPasswordChangeToken,
 } from "@/lib/auth";
 
 /**
@@ -48,6 +50,46 @@ export async function POST(request: NextRequest) {
          * 기존 가입 사용자 로그인 처리
          */
         if (user) {
+
+            /**
+             * 강제 비밀번호 변경 대상 사용자 처리
+             *
+             * - 정식 로그인 JWT를 발급하지 않음
+             * - 비밀번호 변경 전용 JWT 발급
+             * - 기존 인증 쿠키 제거
+             * - 비밀번호 변경 화면으로 이동하기 위한 인증 유형 반환
+             */
+            if (user.passwordChangeRequired) {
+
+                const token =
+                    await createPasswordChangeToken(user);
+
+                const response = NextResponse.json({
+                    success: true,
+                    message: "비밀번호 변경이 필요합니다.",
+                    loginType: "PASSWORD_CHANGE_REQUIRED",
+                });
+
+                response.cookies.set(
+                    "password_change_token",
+                    token,
+                    {
+                        httpOnly: true,
+                        secure: process.env.NODE_ENV === "production",
+                        sameSite: "lax",
+                        path: "/",
+                        maxAge: 60 * 10,
+                    }
+                );
+
+                // 기존 인증 쿠키 제거
+                response.cookies.delete("access_token");
+                response.cookies.delete("initial_login_token");
+                response.cookies.delete("identity_session");
+
+                return response;
+            }
+
             // 정식 로그인 JWT 생성
             const token = await createAccessToken(user);
 
@@ -66,9 +108,10 @@ export async function POST(request: NextRequest) {
                 maxAge: 60 * 60, // 1시간
             });
 
-            // 기존 최초 로그인 및 본인인증 쿠키 제거
+            // 다른 인증 목적의 기존 쿠키 제거
             response.cookies.delete("initial_login_token");
             response.cookies.delete("identity_session");
+            response.cookies.delete("password_change_token");
 
             return response;
         }
@@ -100,9 +143,10 @@ export async function POST(request: NextRequest) {
                 maxAge: 60 * 10, // 10분
             });
 
-            // 기존 정식 로그인 및 본인인증 쿠키 제거
+            // 다른 인증 목적의 기존 쿠키 제거
             response.cookies.delete("access_token");
             response.cookies.delete("identity_session");
+            response.cookies.delete("password_change_token");
 
             return response;
         }

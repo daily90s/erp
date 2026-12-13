@@ -69,6 +69,16 @@ type InternalEventListener = (
  * 최초 연결 및 재연결 성공 여부를 구분하여
  * 사용자 정보 재조회 등의 작업에 활용합니다.
  *
+ * authenticationFailureVersion:
+ * SSE 재연결 과정에서 HTTP 401 응답을
+ * 확인할 때마다 증가하는 값입니다.
+ *
+ * AuthProvider에서 인증 상태 재확인 요청을
+ * 감지할 수 있도록 사용합니다.
+ *
+ * DB의 auth_version과는 관계없는
+ * 클라이언트 내부 상태입니다.
+ *
  * subscribe:
  * ERP 이벤트 리스너 등록 함수입니다.
  */
@@ -76,6 +86,16 @@ interface EventContextValue {
     connectionStatus: EventConnectionStatus;
 
     connectionVersion: number;
+
+    authenticationFailureVersion: number;
+
+    /**
+     * 인증 정상화 이후 SSE 연결 복구 요청
+     *
+     * AuthProvider에서 현재 사용자 인증 상태가
+     * 정상으로 확인된 경우 호출합니다.
+     */
+    resumeConnection: () => void;
 
     subscribe: <K extends ErpEventType>(
         eventType: K,
@@ -102,10 +122,12 @@ const EventContext =
  * - SSE 연결 생성 및 종료
  * - SSE 연결 상태 관리
  * - SSE 연결 성공 횟수 관리
+ * - SSE 재연결 인증 실패 상태 관리
  * - EventSource 기본 자동 재연결
  * - 완전히 종료된 EventSource 재생성
  * - 재연결 전 사용자 인증 상태 확인
  * - ERP 이벤트 수신
+ * - 권한 변경 및 인증 무효화 이벤트 처리
  * - 이벤트별 리스너 등록 및 해제
  * - 등록된 리스너에게 이벤트 전달
  * - 연결 종료 시 관련 리소스 정리
@@ -140,6 +162,23 @@ export function EventProvider({
     ] = useState(0);
 
     /**
+     * SSE 재연결 인증 실패 발생 횟수
+     *
+     * 재연결 전 사용자 인증 상태 확인 과정에서
+     * HTTP 401 응답을 확인한 경우 증가시킵니다.
+     *
+     * AuthProvider에서 해당 값의 변경을 감지하여
+     * 현재 사용자 인증 상태를 다시 확인합니다.
+     *
+     * DB의 인증 버전(auth_version)과는
+     * 관계없는 클라이언트 내부 상태입니다.
+     */
+    const [
+        authenticationFailureVersion,
+        setAuthenticationFailureVersion,
+    ] = useState(0);
+
+    /**
      * 현재 SSE 연결 객체
      *
      * 이전 EventSource에서 발생한 이벤트가
@@ -148,6 +187,33 @@ export function EventProvider({
      */
     const eventSourceRef =
         useRef<EventSource | null>(null);
+
+    /**
+     * 현재 Effect의 SSE 연결 복구 함수 참조
+     *
+     * Effect 내부에서 관리하는 인증 실패 상태 및
+     * 재연결 함수에 외부에서 접근할 수 있도록 합니다.
+     *
+     * Effect 종료 시 참조를 제거하여
+     * 종료된 연결의 복구 요청을 방지합니다.
+     */
+    const resumeConnectionRef =
+        useRef<(() => void) | null>(null);
+
+    /**
+     * 인증 정상화 이후 SSE 연결 복구 요청
+     *
+     * 현재 활성화된 Effect의 복구 함수를 호출합니다.
+     *
+     * useCallback을 사용하여 Context를 통해 제공되는
+     * 함수의 참조가 렌더링마다 변경되지 않도록 합니다.
+     */
+    const resumeConnection = useCallback(
+        (): void => {
+            resumeConnectionRef.current?.();
+        },
+        []
+    );
 
     /**
      * 이벤트별 리스너 관리 객체
@@ -170,7 +236,7 @@ export function EventProvider({
      * @returns 이벤트 리스너 해제 함수
      */
     const subscribe = useCallback(
-        <K extends ErpEventType,>(
+        <K extends ErpEventType, >(
             eventType: K,
             listener: EventListener<K>
         ): (() => void) => {
@@ -421,6 +487,85 @@ export function EventProvider({
         }
 
         /**
+         * 인증 무효화 이벤트 수신
+         *
+         * 비밀번호 변경, 비밀번호 초기화 및
+         * 계정 비활성화 등으로 기존 인증이
+         * 무효화된 경우 서버에서 전달합니다.
+         *
+         * 실제 인증 유효성 판단 및 로그인 화면 이동은
+         * AuthProvider에서 처리합니다.
+         */
+        function handleAuthInvalidated(
+            event: MessageEvent<string>
+        ): void {
+            /**
+             * 종료된 Effect 또는 이전 연결에서
+             * 발생한 이벤트 처리 방지
+             */
+            if (
+                disposed ||
+                event.currentTarget !==
+                eventSourceRef.current
+            ) {
+                return;
+            }
+
+            try {
+                const data: unknown =
+                    JSON.parse(event.data);
+
+                /**
+                 * 인증 무효화 이벤트 데이터 검증
+                 *
+                 * 서버의 JWT 및 Redis 이벤트 검증과
+                 * 동일한 인증 버전 범위를 적용합니다.
+                 */
+                if (
+                    typeof data !== "object" ||
+                    data === null ||
+                    Array.isArray(data) ||
+                    !("authVersion" in data) ||
+                    typeof data.authVersion !== "number" ||
+                    !Number.isSafeInteger(data.authVersion) ||
+                    data.authVersion < 0 ||
+                    data.authVersion > 2147483647 ||
+                    !("changedAt" in data) ||
+                    typeof data.changedAt !== "string" ||
+                    !Number.isFinite(
+                        Date.parse(data.changedAt)
+                    )
+                ) {
+                    console.warn(
+                        "[EventProvider] 유효하지 않은 인증 무효화 이벤트"
+                    );
+
+                    return;
+                }
+
+                /**
+                 * 등록된 인증 무효화 이벤트 리스너에게 전달
+                 *
+                 * AuthProvider에서 현재 사용자 정보를
+                 * 다시 조회하여 실제 인증 상태를 확인합니다.
+                 *
+                 * 이벤트 수신만으로 로그인 상태를
+                 * 직접 변경하지 않습니다.
+                 */
+                dispatchEvent(
+                    ERP_EVENT_TYPES.AUTH_INVALIDATED,
+                    data
+                );
+
+            } catch (error) {
+                console.error(
+                    "[EventProvider] 인증 무효화 이벤트 파싱 오류:",
+                    error
+                );
+            }
+        }
+
+        /**
          * 기존 EventSource 연결 종료
          *
          * 이벤트 리스너를 먼저 제거한 이후
@@ -451,6 +596,14 @@ export function EventProvider({
             );
 
             /**
+             * 인증 무효화 이벤트 리스너 제거
+             */
+            eventSource.removeEventListener(
+                ERP_EVENT_TYPES.AUTH_INVALIDATED,
+                handleAuthInvalidated
+            );
+
+            /**
              * 연결 상태 이벤트 리스너 제거
              */
             eventSource.onopen = null;
@@ -471,9 +624,8 @@ export function EventProvider({
          * 따라서 기존 현재 사용자 조회 API를 호출하여
          * 인증 만료와 일시적인 서버 장애를 구분합니다.
          *
-         * - AUTHENTICATED: 인증 정상
-         * - UNAUTHORIZED: 인증 만료 또는 비활성 계정
-         * - RETRY: 네트워크 오류 또는 일시적인 서버 장애
+         * 현재 사용자 조회 API에서 JWT 인증 버전과
+         * DB의 인증 버전도 함께 검증합니다.
          */
         async function checkAuthentication(): Promise<
             "AUTHENTICATED" |
@@ -510,6 +662,9 @@ export function EventProvider({
                 /**
                  * 로그인 인증 만료 또는
                  * 유효하지 않은 사용자 계정
+                 *
+                 * JWT와 DB의 인증 버전이
+                 * 일치하지 않는 경우도 포함합니다.
                  */
                 if (response.status === 401) {
                     return "UNAUTHORIZED";
@@ -667,8 +822,11 @@ export function EventProvider({
              *
              * 불필요한 SSE 재연결 요청을 중단합니다.
              *
-             * 로그인 화면 이동은 AuthProvider에서
-             * 별도로 처리합니다.
+             * 인증 실패 상태 변경을 통해
+             * AuthProvider에 인증 상태 재확인을 요청합니다.
+             *
+             * 실제 로그인 화면 이동은
+             * AuthProvider에서 처리합니다.
              */
             if (
                 authenticationStatus === "UNAUTHORIZED"
@@ -676,6 +834,21 @@ export function EventProvider({
                 authenticationFailed = true;
 
                 setConnectionStatus("DISCONNECTED");
+
+                /**
+                 * 인증 실패 발생 상태 갱신
+                 *
+                 * AuthProvider에서 값의 변경을 감지하여
+                 * 현재 사용자 인증 상태를 다시 확인합니다.
+                 *
+                 * HTTP 401 응답에는 인증 버전 정보가
+                 * 포함되어 있지 않으므로 별도의
+                 * 클라이언트 상태를 사용합니다.
+                 */
+                setAuthenticationFailureVersion(
+                    (previousVersion) =>
+                        previousVersion + 1
+                );
 
                 console.info(
                     "[EventProvider] 인증 만료로 SSE 재연결 중단"
@@ -824,6 +997,17 @@ export function EventProvider({
                     handlePermissionChanged
                 );
 
+                /**
+                 * 인증 무효화 이벤트 리스너 등록
+                 *
+                 * 기존 권한 변경 이벤트와 구분하여
+                 * 인증 무효화 이벤트를 처리합니다.
+                 */
+                eventSource.addEventListener(
+                    ERP_EVENT_TYPES.AUTH_INVALIDATED,
+                    handleAuthInvalidated
+                );
+
             } catch (error) {
                 /**
                  * EventSource 생성 또는 초기화 오류
@@ -840,6 +1024,60 @@ export function EventProvider({
         }
 
         /**
+         * 인증 정상화 이후 SSE 연결 복구
+         *
+         * 인증 실패로 인해 재연결이 중단된 상태에서만
+         * 기존 재연결 정책을 다시 활성화합니다.
+         *
+         * 정상적으로 연결되어 있거나 일반적인 네트워크
+         * 장애로 재연결 중인 경우에는 별도로 처리하지 않습니다.
+         */
+        function resumeAfterAuthentication(): void {
+
+            /**
+             * 종료된 Effect 또는 인증 실패로 인해
+             * 중단된 상태가 아닌 경우 복구하지 않습니다.
+             */
+            if (
+                disposed ||
+                !authenticationFailed
+            ) {
+                return;
+            }
+
+            /**
+             * 인증 실패로 인한 재연결 중단 상태 해제
+             */
+            authenticationFailed = false;
+
+            /**
+             * 기존 재연결 시도 횟수 초기화
+             *
+             * 인증이 정상화된 경우 최초 재연결
+             * 대기 시간부터 다시 적용합니다.
+             */
+            reconnectAttempts = 0;
+
+            /**
+             * 기존 재연결 정책 재사용
+             *
+             * EventSource를 즉시 생성하지 않고
+             * 기존 재연결 예약 및 인증 확인 절차를
+             * 거쳐 새로운 연결을 생성합니다.
+             */
+            scheduleReconnect();
+        }
+
+        /**
+         * 현재 Effect의 SSE 연결 복구 함수 등록
+         *
+         * AuthProvider에서 인증 정상화 이후
+         * 현재 Effect의 연결 복구를 요청할 수 있습니다.
+         */
+        resumeConnectionRef.current =
+            resumeAfterAuthentication;
+
+        /**
          * 최초 SSE 연결 생성
          */
         connect();
@@ -851,7 +1089,9 @@ export function EventProvider({
          * - 재연결 타이머 제거
          * - 인증 확인 제한 시간 타이머 제거
          * - 진행 중인 인증 확인 요청 취소
-         * - EventSource 이벤트 리스너 제거
+         * - 권한 변경 이벤트 리스너 제거
+         * - 인증 무효화 이벤트 리스너 제거
+         * - EventSource 상태 이벤트 리스너 제거
          * - SSE 연결 종료
          *
          * React Strict Mode 또는 Hot Reload로
@@ -864,6 +1104,19 @@ export function EventProvider({
              * Effect 종료 상태 먼저 설정
              */
             disposed = true;
+
+            /**
+             * 현재 Effect의 SSE 연결 복구 함수 참조 제거
+             *
+             * 이전 Effect의 종료 처리가 새로운 Effect에서
+             * 등록한 복구 함수에 영향을 주지 않도록 합니다.
+             */
+            if (
+                resumeConnectionRef.current ===
+                resumeAfterAuthentication
+            ) {
+                resumeConnectionRef.current = null;
+            }
 
             /**
              * 재연결 타이머 정리
@@ -895,19 +1148,27 @@ export function EventProvider({
     /**
      * Context 제공 객체
      *
-     * SSE 연결 상태 및 연결 성공 횟수가
-     * 변경되면 Context 사용 컴포넌트에 반영합니다.
+     * SSE 연결 상태, 연결 성공 횟수 및
+     * 재연결 인증 실패 발생 횟수가 변경되면
+     * Context 사용 컴포넌트에 반영합니다.
+     *
+     * 인증 정상화 이후 SSE 연결 복구 요청 함수도
+     * 함께 제공합니다.
      */
     const contextValue =
         useMemo<EventContextValue>(
             () => ({
                 connectionStatus,
                 connectionVersion,
+                authenticationFailureVersion,
+                resumeConnection,
                 subscribe,
             }),
             [
                 connectionStatus,
                 connectionVersion,
+                authenticationFailureVersion,
+                resumeConnection,
                 subscribe,
             ]
         );

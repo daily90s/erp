@@ -15,11 +15,19 @@ function getJwtSecret(): Uint8Array {
 
 /**
  * JWT에 저장할 사용자 정보
+ *
+ * authVersion:
+ * JWT 발급 당시 사용자의 인증 버전입니다.
+ *
+ * 비밀번호 변경, 계정 비활성화 등의 처리로
+ * DB의 인증 버전이 변경되면 기존 JWT는
+ * 공통 사용자 인증 검사에서 무효화됩니다.
  */
 export interface AuthPayload {
     userId: number;
     employeeId: number;
     loginId: string;
+    authVersion: number;
 }
 
 /**
@@ -43,6 +51,10 @@ export interface InitialLoginPayload {
 /**
  * 로그인 성공 시 JWT 발급
  *
+ * - 사용자 식별 정보 저장
+ * - 로그인 인증 시점의 인증 버전 저장
+ * - 유효시간 1시간
+ *
  * @param user 인증된 사용자 정보
  * @returns 서명된 JWT 문자열
  */
@@ -52,6 +64,7 @@ export async function createAccessToken(
     return new SignJWT({
         employeeId: user.employeeId,
         loginId: user.loginId,
+        authVersion: user.authVersion,
     })
         .setProtectedHeader({ alg: "HS256" })
         .setSubject(String(user.userId))
@@ -66,7 +79,11 @@ export async function createAccessToken(
  * - JWT 필수 클레임 검증
  * - 최초 로그인 전용 토큰 제외
  * - 사용자 식별 정보 유효성 검사
+ * - 인증 버전 유효성 검사
  * - JWT 만료 시간 반환
+ *
+ * 인증 버전의 실제 일치 여부는
+ * 공통 사용자 인증 모듈에서 DB 조회 후 검사합니다.
  *
  * @param token JWT 문자열
  * @returns 검증된 사용자 정보 및 만료 시간 또는 null
@@ -77,16 +94,22 @@ export async function verifyAccessToken(
     try {
         const { payload } = await jwtVerify(token, getJwtSecret(), {
             algorithms: ["HS256"],
-            requiredClaims: ["sub", "iat", "exp"],
+            requiredClaims: [
+                "sub",
+                "iat",
+                "exp",
+                "authVersion",
+            ],
         });
 
-        // 최초 로그인 전용 토큰은 정식 로그인 인증에서 제외
-        if (payload.tokenType === "INITIAL_LOGIN") {
+        // 별도 인증 목적의 JWT는 정식 로그인 인증에서 제외
+        if (payload.tokenType !== undefined) {
             return null;
         }
 
         const userId = Number(payload.sub);
 
+        // 사용자 식별 정보 및 JWT 만료 정보 검증
         if (
             !Number.isSafeInteger(userId) ||
             userId <= 0 ||
@@ -96,6 +119,25 @@ export async function verifyAccessToken(
             typeof payload.exp !== "number" ||
             !Number.isSafeInteger(payload.exp) ||
             payload.exp <= 0
+        ) {
+            return null;
+        }
+
+        /**
+         * JWT 인증 버전 유효성 검사
+         *
+         * - 숫자 타입 여부 확인
+         * - 안전한 정수 여부 확인
+         * - 음수 값 제외
+         * - MySQL INT 타입의 최대 범위 확인
+         *
+         * 인증 버전이 없는 기존 JWT도 허용하지 않습니다.
+         */
+        if (
+            typeof payload.authVersion !== "number" ||
+            !Number.isSafeInteger(payload.authVersion) ||
+            payload.authVersion < 0 ||
+            payload.authVersion > 2147483647
         ) {
             return null;
         }
@@ -111,6 +153,7 @@ export async function verifyAccessToken(
             userId,
             employeeId: payload.employeeId,
             loginId: payload.loginId,
+            authVersion: payload.authVersion,
             expiresAt,
         };
     } catch {
@@ -184,6 +227,120 @@ export async function verifyInitialLoginToken(
             employeeId,
             employeeNumber: payload.employeeNumber,
         };
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * 강제 비밀번호 변경 전용 JWT 발급
+ *
+ * - 정식 로그인 JWT와 인증 목적 분리
+ * - 사용자 식별 정보 및 인증 버전 저장
+ * - 비밀번호 변경에만 사용
+ * - 유효시간 10분
+ */
+export async function createPasswordChangeToken(
+    user: AuthPayload
+): Promise<string> {
+
+    return new SignJWT({
+        employeeId: user.employeeId,
+        loginId: user.loginId,
+        authVersion: user.authVersion,
+        tokenType: "PASSWORD_CHANGE_REQUIRED",
+    })
+        .setProtectedHeader({ alg: "HS256" })
+        .setSubject(String(user.userId))
+        .setIssuedAt()
+        .setExpirationTime("10m")
+        .sign(getJwtSecret());
+}
+
+/**
+ * 강제 비밀번호 변경 전용 JWT 검증
+ *
+ * - JWT 서명 및 만료 여부 확인
+ * - 강제 비밀번호 변경 전용 인증 목적 확인
+ * - 사용자 식별 정보 검증
+ * - 인증 버전 검증
+ * - JWT 만료 시간 반환
+ *
+ * 실제 사용자 계정 상태 및 인증 버전 일치 여부는
+ * 공통 사용자 인증 모듈에서 DB 조회 후 확인합니다.
+ */
+export async function verifyPasswordChangeToken(
+    token: string
+): Promise<VerifiedAuthPayload | null> {
+
+    try {
+
+        const { payload } = await jwtVerify(
+            token,
+            getJwtSecret(),
+            {
+                algorithms: ["HS256"],
+                requiredClaims: [
+                    "sub",
+                    "iat",
+                    "exp",
+                    "authVersion",
+                    "tokenType",
+                ],
+            }
+        );
+
+        // 강제 비밀번호 변경 전용 토큰 확인
+        if (
+            payload.tokenType !==
+            "PASSWORD_CHANGE_REQUIRED"
+        ) {
+            return null;
+        }
+
+        const userId = Number(payload.sub);
+
+        // 사용자 식별 정보 검증
+        if (
+            !Number.isSafeInteger(userId) ||
+            userId <= 0 ||
+            typeof payload.employeeId !== "number" ||
+            !Number.isSafeInteger(payload.employeeId) ||
+            payload.employeeId <= 0 ||
+            typeof payload.loginId !== "string" ||
+            !payload.loginId.trim() ||
+            typeof payload.exp !== "number" ||
+            !Number.isSafeInteger(payload.exp) ||
+            payload.exp <= 0
+        ) {
+            return null;
+        }
+
+        // 인증 버전 유효성 검사
+        if (
+            typeof payload.authVersion !== "number" ||
+            !Number.isSafeInteger(payload.authVersion) ||
+            payload.authVersion < 0 ||
+            payload.authVersion > 2147483647
+        ) {
+            return null;
+        }
+
+        // JWT 만료 시간을 밀리초 단위로 변환
+        const expiresAt = payload.exp * 1000;
+
+        if (!Number.isSafeInteger(expiresAt)) {
+            return null;
+        }
+
+        return {
+            userId,
+            employeeId: payload.employeeId,
+            loginId: payload.loginId,
+            authVersion: payload.authVersion,
+            expiresAt,
+        };
+
     } catch {
         return null;
     }

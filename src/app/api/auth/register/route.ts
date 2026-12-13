@@ -8,7 +8,7 @@ import {
     validatePassword,
     LOGIN_ID_VALIDATION_MESSAGE,
     PASSWORD_VALIDATION_MESSAGE,
-} from "@/features/auth/validation";
+} from "@/lib/validation";
 
 /**
  * 사원 직접 회원가입 API
@@ -82,7 +82,15 @@ export async function POST(request: NextRequest) {
         /**
          * 회원가입 요청 데이터 조회
          */
-        const body = await request.json().catch(() => null);
+        const rawBody: unknown = await request.json().catch(() => null);
+
+        // 외부 요청 데이터는 검증 전까지 unknown으로 취급합니다.
+        const body =
+            typeof rawBody === "object" &&
+            rawBody !== null &&
+            !Array.isArray(rawBody)
+                ? rawBody as Record<string, unknown>
+                : null;
 
         const loginId = body?.loginId;
         const password = body?.password;
@@ -172,48 +180,6 @@ export async function POST(request: NextRequest) {
                 {
                     success: false,
                     message: "비밀번호가 일치하지 않습니다.",
-                },
-                { status: 400 }
-            );
-        }
-
-        /**
-         * 필수 사원 기본정보 입력값 타입 검증
-         *
-         * - 모든 항목은 문자열만 허용
-         * - 누락된 항목 및 잘못된 데이터 타입 차단
-         * - 세부 유효성 검사는 서비스에서 처리
-         */
-        if (
-            typeof personalEmail !== "string" ||
-            typeof postalCode !== "string" ||
-            typeof address !== "string" ||
-            typeof addressDetail !== "string"
-        ) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    message: "사원 기본정보를 모두 입력해 주세요.",
-                },
-                { status: 400 }
-            );
-        }
-
-        /**
-         * 필수 사원 기본정보 입력 여부 검증
-         *
-         * - 빈 문자열 및 공백만 입력한 경우 차단
-         */
-        if (
-            !personalEmail.trim() ||
-            !postalCode.trim() ||
-            !address.trim() ||
-            !addressDetail.trim()
-        ) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    message: "사원 기본정보를 모두 입력해 주세요.",
                 },
                 { status: 400 }
             );
@@ -321,6 +287,7 @@ export async function POST(request: NextRequest) {
                 case "유효하지 않은 비밀번호입니다.":
                 case LOGIN_ID_VALIDATION_MESSAGE:
                 case PASSWORD_VALIDATION_MESSAGE:
+                case "사원 기본정보를 모두 입력해 주세요.":
                 case "이메일을 입력해 주세요.":
                 case "유효하지 않은 이메일입니다.":
                 case "유효하지 않은 우편번호입니다.":

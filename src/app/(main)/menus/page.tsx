@@ -27,6 +27,10 @@ import type {
     UpdateMenuInput,
 } from "@/features/menus/types";
 
+import {
+    getAdminOnlyMenuIds,
+} from "@/features/menus/policy";
+
 /**
  * 메뉴 등록 및 수정 모달 상태
  */
@@ -42,9 +46,12 @@ export default function MenusPage() {
 
     const {
         loading: authLoading,
+        hasRole,
         hasPermission,
         refreshUser,
     } = useAuth();
+
+    const isAdmin = hasRole("ADMIN");
 
     /**
      * 상세 기능 권한 확인
@@ -103,6 +110,21 @@ export default function MenusPage() {
             (menu) =>
                 menu.menu_id === selectedMenuId
         ) ?? null;
+
+    /**
+     * ADMIN 전용 메뉴 및 하위 메뉴 관리 권한 확인
+     */
+    const adminOnlyMenuIds =
+        getAdminOnlyMenuIds(menus);
+
+    const canManageSelectedMenu =
+        selectedMenu !== null &&
+        (
+            isAdmin ||
+            !adminOnlyMenuIds.has(
+                selectedMenu.menu_id
+            )
+        );
 
     /**
      * 전체 메뉴 목록 조회
@@ -283,6 +305,7 @@ export default function MenusPage() {
 
         if (
             !selectedMenu ||
+            !canManageSelectedMenu ||
             mutatingRef.current
         ) {
             return;
@@ -612,8 +635,14 @@ export default function MenusPage() {
                         formState !== null ||
                         !!error
                     }
-                    canUpdate={canUpdate}
-                    canUpdateStatus={canUpdateStatus}
+                    canUpdate={
+                        canUpdate &&
+                        canManageSelectedMenu
+                    }
+                    canUpdateStatus={
+                        canUpdateStatus &&
+                        canManageSelectedMenu
+                    }
                     onEdit={handleOpenEdit}
                 />
 
@@ -634,6 +663,7 @@ export default function MenusPage() {
                             : null
                     }
                     menus={menus}
+                    isAdmin={isAdmin}
                     canCreate={canCreate}
                     canUpdate={canUpdate}
                     canUpdateStatus={canUpdateStatus}

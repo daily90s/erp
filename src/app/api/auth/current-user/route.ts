@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { verifyAccessToken } from "@/lib/auth";
+import { authenticateAccessToken } from "@/lib/api-auth";
 import { prisma } from "@/lib/prisma";
 import { getEffectivePermissions } from "@/features/permissions/service";
 
@@ -8,9 +8,10 @@ import { getEffectivePermissions } from "@/features/permissions/service";
  *
  * GET /api/auth/current-user
  *
- * - JWT 인증
- * - 사용자 활성 상태 확인
+ * - 공통 사용자 인증 검사
+ * - JWT와 DB의 인증 버전 일치 여부 확인
  * - 사용자 기본 정보 및 권한 목록 반환
+ * - 불필요한 로그인 ID 및 인증 정보 반환 제외
  */
 export async function GET(request: NextRequest) {
     try {
@@ -19,8 +20,6 @@ export async function GET(request: NextRequest) {
 
         if (!token) {
             return NextResponse.json(
-
-
                 {
                     success: false,
                     message: "로그인이 필요합니다.",
@@ -29,11 +28,18 @@ export async function GET(request: NextRequest) {
             );
         }
 
-        // JWT 서명 및 만료 시간 검증
-        const payload = await verifyAccessToken(token);
+        /**
+         * 공통 사용자 인증 검사
+         *
+         * - JWT 서명 및 만료 시간 검증
+         * - DB 사용자 존재 여부 확인
+         * - 사용자 활성 상태 확인
+         * - JWT와 DB의 인증 버전 일치 여부 확인
+         */
+        const user = await authenticateAccessToken(token);
 
-        // JWT 검증 실패 시 인증 오류 반환
-        if (!payload) {
+        // 사용자 인증 실패 시 인증 오류 반환
+        if (!user) {
             return NextResponse.json(
                 {
                     success: false,
@@ -43,25 +49,23 @@ export async function GET(request: NextRequest) {
             );
         }
 
-        // DB에서 현재 사용자 상태 및 권한 목록 확인
-        const user = await prisma.users.findUnique({
+        /**
+         * 인증된 사용자와 연결된 사원 정보 조회
+         *
+         * 사용자 ID 및 사원 ID는 공통 인증 결과를 사용하며,
+         * 화면에 표시할 사원명만 추가로 조회합니다.
+         */
+        const employee = await prisma.employees.findUnique({
             where: {
-                user_id: payload.userId,
+                employee_id: user.employeeId,
             },
             select: {
-                user_id: true,
-                login_id: true,
-                employee_id: true,
-                is_active: true,
-                employees: {
-                    select: {
-                        employee_name: true,
-                    },
-                },
+                employee_name: true,
             },
         });
 
-        if (!user || !user.is_active) {
+        // 사용자와 연결된 사원 정보가 없는 경우
+        if (!employee) {
             return NextResponse.json(
                 {
                     success: false,
@@ -74,18 +78,17 @@ export async function GET(request: NextRequest) {
         // 사용자의 유효 권한 조회
         // 직접 부여 및 상속 권한, 메뉴, 상세 기능 포함
         const effectivePermissions =
-            await getEffectivePermissions(user.user_id);
+            await getEffectivePermissions(user.userId);
 
         return NextResponse.json({
             success: true,
             data: {
                 // 사용자 기본 정보
-                userId: user.user_id,
-                loginId: user.login_id,
+                userId: user.userId,
 
                 // 사용자와 연결된 사원 정보
-                employeeId: user.employee_id,
-                employeeName: user.employees.employee_name,
+                employeeId: user.employeeId,
+                employeeName: employee.employee_name,
 
                 // 직접 부여 및 상속을 통해 획득한 유효 권한 코드 목록
                 roles: effectivePermissions.roles,

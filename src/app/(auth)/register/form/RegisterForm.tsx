@@ -2,13 +2,13 @@
 
 import { useState, useRef, type SubmitEvent } from "react";
 import { useRouter } from "next/navigation";
-import Script from "next/script";
 import TermsAgreement, { type ConsentState } from "./TermsAgreement";
 import {
     CONSENT_TYPE,
     CONSENT_VERSION,
     CONSENT_REQUIRED,
 } from "@/features/terms/constants";
+import AddressInput from "@/components/common/AddressInput";
 
 import {
     LOGIN_ID_MIN_LENGTH,
@@ -17,10 +17,17 @@ import {
     PASSWORD_MIN_LENGTH,
     PASSWORD_MAX_LENGTH,
     PASSWORD_VALIDATION_MESSAGE,
+    EMAIL_MAX_LENGTH,
     sanitizeLoginId,
     validateLoginId,
     validatePassword,
-} from "@/features/auth/validation";
+    validateEmail,
+    validatePostalCode,
+    validateAddress,
+    validateAddressDetail,
+    validateEmployeeBasicInfo,
+    type EmployeeBasicInfoInput,
+} from "@/lib/validation";
 
 /**
  * 회원가입 정보 입력 컴포넌트 Props
@@ -31,27 +38,6 @@ interface RegisterFormProps {
     birthDate: string;
     departmentName: string;
     mobilePhone: string;
-}
-
-/**
- * 주소 검색 결과 타입
- */
-interface PostcodeResult {
-    zonecode: string;
-    address: string;
-}
-
-/**
- * 주소 검색 API 타입
- */
-interface PostcodeWindow extends Window {
-    daum?: {
-        Postcode: new (options: {
-            oncomplete: (data: PostcodeResult) => void;
-        }) => {
-            open: () => void;
-        };
-    };
 }
 
 /**
@@ -98,13 +84,6 @@ export default function RegisterForm({
     });
 
     /**
-     * 주소 검색 요청 구분
-     *
-     * - 이전 주소 검색 결과 반영 방지
-     */
-    const addressSearchVersion = useRef(0);
-
-    /**
      * 사원 기본정보 상태
      *
      * - 이메일 및 주소는 필수 입력
@@ -125,14 +104,10 @@ export default function RegisterForm({
     const [isCheckingLoginId, setIsCheckingLoginId] =
         useState(false);
 
-    /**
-     * 주소 검색 API 로딩 상태
-     */
-    const [isPostcodeReady, setIsPostcodeReady] =
-        useState(false);
-
     const [errorMessage, setErrorMessage] = useState("");
     const [isLoading, setIsLoading] = useState(false);
+    // 회원가입 요청 중 이전 주소 검색 결과가 반영되지 않도록 즉시 차단합니다.
+    const submittingRef = useRef(false);
 
     /**
      * 비밀번호 일치 여부
@@ -160,27 +135,26 @@ export default function RegisterForm({
 
     /**
      * 이메일 유효성 검사
+     *
+     * - 공통 이메일 유효성 검사 함수 사용
+     * - 필수 입력 여부 검사
+     * - 최대 입력 길이 및 이메일 형식 검사
      */
     const isEmailValid =
-        personalEmail.trim().length > 0 &&
-        personalEmail.trim().length <= 255 &&
-        /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(
-            personalEmail.trim()
-        );
+        validateEmail(personalEmail);
 
     /**
      * 주소 입력 유효성 검사
      *
-     * - 우편번호 5자리
-     * - 기본 주소 필수
-     * - 상세 주소 필수
+     * - 공통 주소 유효성 검사 함수 사용
+     * - 우편번호 5자리 검사
+     * - 기본 주소 필수 입력 및 최대 길이 검사
+     * - 상세 주소 필수 입력 및 최대 길이 검사
      */
     const isAddressValid =
-        /^\d{5}$/.test(postalCode.trim()) &&
-        address.trim().length > 0 &&
-        address.trim().length <= 255 &&
-        addressDetail.trim().length > 0 &&
-        addressDetail.trim().length <= 255;
+        validatePostalCode(postalCode) &&
+        validateAddress(address) &&
+        validateAddressDetail(addressDetail);
 
     /**
      * 필수 약관 동의 여부
@@ -304,64 +278,6 @@ export default function RegisterForm({
     }
 
     /**
-     * 주소 검색 처리
-     *
-     * - 우편번호 검색 팝업 호출
-     * - 선택한 우편번호 및 기본 주소 반영
-     * - 알림 수신 동의 여부와 관계없이 사용 가능
-     */
-    function handleSearchAddress() {
-        if (isLoading) return;
-
-        const searchVersion = ++addressSearchVersion.current;
-
-        const postcodeWindow = window as PostcodeWindow;
-
-        if (!postcodeWindow.daum?.Postcode) {
-            setErrorMessage(
-                "주소 검색 서비스를 불러올 수 없습니다."
-            );
-            return;
-        }
-
-        setErrorMessage("");
-
-        new postcodeWindow.daum.Postcode({
-            oncomplete: (data) => {
-                // 이전 주소 검색 결과 반영 방지
-                if (
-                    searchVersion !== addressSearchVersion.current
-                ) {
-                    return;
-                }
-
-                setPostalCode(data.zonecode);
-                setAddress(data.address);
-                setAddressDetail("");
-
-                document
-                    .getElementById("addressDetail")
-                    ?.focus();
-            },
-        }).open();
-    }
-
-    /**
-     * 주소 입력 초기화
-     *
-     * - 우편번호 및 기본 주소 초기화
-     * - 상세 주소 초기화
-     * - 이전 주소 검색 결과 반영 방지
-     */
-    function handleClearAddress() {
-        addressSearchVersion.current++;
-
-        setPostalCode("");
-        setAddress("");
-        setAddressDetail("");
-    }
-
-    /**
      * 약관 동의 변경 처리
      *
      * - 약관 동의 상태만 변경
@@ -381,86 +297,52 @@ export default function RegisterForm({
     ) {
         event.preventDefault();
 
-        if (isLoading || isCheckingLoginId) return;
+        if (submittingRef.current || isLoading || isCheckingLoginId) return;
 
         setErrorMessage("");
 
         /**
-         * 이메일 정규화 및 유효성 검사
+         * 사원 기본정보 정규화 및 유효성 검사
+         *
+         * - 공통 개인정보 검증 모듈 사용
+         * - 이메일 및 주소 앞뒤 공백 제거
+         * - 필수 입력 여부 및 최대 입력 길이 검사
+         * - 이메일 형식 및 우편번호 유효성 검사
+         * - 검증 실패 시 오류 메시지 표시
+         *
+         * 서버의 회원가입 서비스와 동일한
+         * 개인정보 유효성 검사 정책을 적용합니다.
          */
-        const normalizedPersonalEmail =
-            personalEmail.trim();
+        let normalizedBasicInfo: EmployeeBasicInfoInput;
 
-        if (!normalizedPersonalEmail) {
-            setErrorMessage(
-                "이메일을 입력해 주세요."
-            );
-            return;
-        }
+        try {
+            normalizedBasicInfo = validateEmployeeBasicInfo({
+                personalEmail,
+                postalCode,
+                address,
+                addressDetail,
+            });
 
-        if (!isEmailValid) {
-            setErrorMessage(
-                "유효하지 않은 이메일입니다."
-            );
-            return;
-        }
+        } catch (error) {
+            /**
+             * 개인정보 유효성 검사 오류 처리
+             *
+             * - 우편번호 검증 오류는 화면에 적합한
+             *   주소 검색 안내 메시지로 변환
+             * - 그 외 검증 오류는 공통 오류 메시지 사용
+             */
+            if (error instanceof Error) {
+                setErrorMessage(
+                    error.message === "유효하지 않은 우편번호입니다."
+                        ? "주소 검색을 진행해 주세요."
+                        : error.message
+                );
+            } else {
+                setErrorMessage(
+                    "사원 기본정보를 확인해 주세요."
+                );
+            }
 
-        /**
-         * 주소 입력 정보 정규화
-         */
-        const normalizedPostalCode =
-            postalCode.trim();
-
-        const normalizedAddress =
-            address.trim();
-
-        const normalizedAddressDetail =
-            addressDetail.trim();
-
-        /**
-         * 우편번호 유효성 검사
-         */
-        if (
-            !normalizedPostalCode ||
-            !/^\d{5}$/.test(normalizedPostalCode)
-        ) {
-            setErrorMessage(
-                "주소 검색을 진행해 주세요."
-            );
-            return;
-        }
-
-        /**
-         * 기본 주소 유효성 검사
-         */
-        if (!normalizedAddress) {
-            setErrorMessage(
-                "기본 주소를 입력해 주세요."
-            );
-            return;
-        }
-
-        if (normalizedAddress.length > 255) {
-            setErrorMessage(
-                "기본 주소가 너무 깁니다."
-            );
-            return;
-        }
-
-        /**
-         * 상세 주소 유효성 검사
-         */
-        if (!normalizedAddressDetail) {
-            setErrorMessage(
-                "상세 주소를 입력해 주세요."
-            );
-            return;
-        }
-
-        if (normalizedAddressDetail.length > 255) {
-            setErrorMessage(
-                "상세 주소가 너무 깁니다."
-            );
             return;
         }
 
@@ -517,7 +399,7 @@ export default function RegisterForm({
             return;
         }
 
-        addressSearchVersion.current++;
+        submittingRef.current = true;
         setIsLoading(true);
 
         try {
@@ -545,11 +427,14 @@ export default function RegisterForm({
 
                         /**
                          * 필수 사원 기본정보
+                         *
+                         * - 공통 유효성 검사를 완료한 데이터 사용
+                         * - 정규화된 이메일 및 주소 정보 전송
                          */
-                        personalEmail: normalizedPersonalEmail,
-                        postalCode: normalizedPostalCode,
-                        address: normalizedAddress,
-                        addressDetail: normalizedAddressDetail,
+                        personalEmail: normalizedBasicInfo.personalEmail,
+                        postalCode: normalizedBasicInfo.postalCode,
+                        address: normalizedBasicInfo.address,
+                        addressDetail: normalizedBasicInfo.addressDetail,
 
                         /**
                          * 약관별 동의 여부 및 버전
@@ -603,20 +488,13 @@ export default function RegisterForm({
                 "서버에 연결할 수 없습니다."
             );
         } finally {
+            submittingRef.current = false;
             setIsLoading(false);
         }
     }
 
     return (
         <div className="flex min-h-screen items-center justify-center bg-slate-100 px-4 py-8">
-
-            {/* 주소 검색 API 스크립트 */}
-            <Script
-                src="https://t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js"
-                strategy="afterInteractive"
-                onReady={() => setIsPostcodeReady(true)}
-                onError={() => setIsPostcodeReady(false)}
-            />
 
             <div className="w-full max-w-2xl rounded-xl bg-white p-10 shadow-lg">
 
@@ -819,7 +697,7 @@ export default function RegisterForm({
                                     )
                                 }
                                 placeholder="example@email.com"
-                                maxLength={255}
+                                maxLength={EMAIL_MAX_LENGTH}
                                 required
                                 disabled={isLoading}
                                 className="w-full rounded-lg border border-slate-300 px-4 py-3 text-slate-900 outline-none focus:border-blue-500"
@@ -827,89 +705,23 @@ export default function RegisterForm({
                         </div>
 
                         {/* 주소 */}
-                        <div className="space-y-3">
+                        <AddressInput
+                            value={{
+                                postalCode,
+                                address,
+                                addressDetail,
+                            }}
+                            onChange={(value) => {
+                                if (submittingRef.current) return;
+                                setPostalCode(value.postalCode);
+                                setAddress(value.address);
+                                setAddressDetail(value.addressDetail);
+                            }}
+                            onError={setErrorMessage}
+                            disabled={isLoading}
+                            required
+                        />
 
-                            <label
-                                htmlFor="postalCode"
-                                className="block text-sm font-medium text-slate-700"
-                            >
-                                주소
-                                <span className="ml-1 text-red-500">
-                                    *
-                                </span>
-                            </label>
-
-                            {/* 우편번호 검색 */}
-                            <div className="flex gap-2">
-                                <input
-                                    id="postalCode"
-                                    type="text"
-                                    autoComplete="postal-code"
-                                    value={postalCode}
-                                    placeholder="우편번호"
-                                    readOnly
-                                    aria-required="true"
-                                    className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-slate-100 px-4 py-3 text-slate-600 outline-none"
-                                />
-
-                                <button
-                                    type="button"
-                                    onClick={handleSearchAddress}
-                                    disabled={
-                                        isLoading ||
-                                        !isPostcodeReady
-                                    }
-                                    className="shrink-0 rounded-lg border border-blue-600 px-4 text-sm font-medium text-blue-600 transition hover:bg-blue-50 disabled:opacity-50"
-                                >
-                                    주소 검색
-                                </button>
-                            </div>
-
-                            {/* 기본 주소 */}
-                            <input
-                                id="address"
-                                aria-label="기본 주소"
-                                type="text"
-                                autoComplete="address-line1"
-                                value={address}
-                                placeholder="기본 주소"
-                                readOnly
-                                aria-required="true"
-                                className="w-full rounded-lg border border-slate-200 bg-slate-100 px-4 py-3 text-slate-600 outline-none"
-                            />
-
-                            {/* 상세 주소 */}
-                            <input
-                                id="addressDetail"
-                                aria-label="상세 주소"
-                                type="text"
-                                autoComplete="address-line2"
-                                value={addressDetail}
-                                onChange={(event) =>
-                                    setAddressDetail(
-                                        event.target.value
-                                    )
-                                }
-                                placeholder="상세 주소를 입력하세요"
-                                maxLength={255}
-                                required
-                                disabled={
-                                    isLoading || !address
-                                }
-                                className="w-full rounded-lg border border-slate-300 px-4 py-3 text-slate-900 outline-none focus:border-blue-500 disabled:bg-slate-50"
-                            />
-
-                            {address && (
-                                <button
-                                    type="button"
-                                    onClick={handleClearAddress}
-                                    disabled={isLoading}
-                                    className="text-xs text-slate-500 underline hover:text-slate-700"
-                                >
-                                    주소 입력 초기화
-                                </button>
-                            )}
-                        </div>
                     </section>
 
                     {/* 계정 정보 */}

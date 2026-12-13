@@ -11,6 +11,7 @@ import {
     PROTECTED_MENU_CODES,
     getProtectedMenuIds,
     isMenuAvailable,
+    isAdminOnlyMenu,
 } from "@/features/menus/policy";
 
 import {
@@ -92,6 +93,7 @@ const IMPLEMENTED_PAGE_CODES =
         ["/menus", "SYS_MENU"],
         ["/role-permissions", "SYS_PERMISSION_DETAIL"],
         ["/user-permissions", "SYS_PERMISSION_OVERRIDE"],
+        ["/account-management", "ADMIN_ACCOUNT"],
     ]);
 
 /**
@@ -706,6 +708,61 @@ async function validateDuplicateMenuPath(
 }
 
 /**
+ * ADMIN 전용 메뉴 관리 권한 검사
+ *
+ * - ADMIN 전용 메뉴 및 모든 하위 메뉴 보호
+ * - 일반 업무 권한을 통한 관리자 메뉴 수정 방지
+ * - ADMIN 전용 메뉴 하위에 일반 사용자가
+ *   신규 메뉴를 등록하거나 이동하는 행위 방지
+ */
+async function validateAdminOnlyMenuManagement(
+    tx: Prisma.TransactionClient,
+    currentUserId: number,
+    menuId: number | null
+): Promise<void> {
+
+    if (menuId === null) {
+        return;
+    }
+
+    const menus = await tx.menus.findMany({
+        select: {
+            menu_id: true,
+            parent_menu_id: true,
+            menu_code: true,
+            use_yn: true,
+        },
+    });
+
+    const menuMap = new Map(
+        menus.map((menu) => [
+            menu.menu_id,
+            menu,
+        ])
+    );
+
+    // 일반 메뉴는 기존 권한 검사 정책 적용
+    if (!isAdminOnlyMenu(menuId, menuMap)) {
+        return;
+    }
+
+    // ADMIN 시스템 권한 확인
+    const effectivePermissions =
+        await getEffectivePermissions(
+            currentUserId,
+            tx
+        );
+
+    if (!effectivePermissions.roles.includes("ADMIN")) {
+        throw new MenuServiceError(
+            "ADMIN_MENU_MANAGEMENT_FORBIDDEN",
+            403,
+            "관리자 전용 메뉴는 ADMIN만 관리할 수 있습니다."
+        );
+    }
+}
+
+/**
  * 메뉴 등록
  */
 export async function createMenu(
@@ -783,6 +840,13 @@ export async function createMenu(
                 parentMenuId
             );
 
+            // ADMIN 전용 메뉴 하위 등록 권한 확인
+            await validateAdminOnlyMenuManagement(
+                tx,
+                currentUserId,
+                parentMenuId
+            );
+
             await validateDuplicateMenuCode(
                 tx,
                 menuCode
@@ -837,6 +901,7 @@ export async function createMenu(
  * - 메뉴 코드 수정 금지
  * - 정보 수정과 상태 변경 권한 분리
  * - 시스템 메뉴 보호
+ * - ADMIN 전용 메뉴 관리 권한 검사
  * - 상위 메뉴 변경 시 순환 참조 방지
  * - 실제 변경된 항목만 UPDATE
  * - 수정된 메뉴 정보 및 실제 변경 여부 반환
@@ -873,6 +938,13 @@ export async function updateMenu(
 
             const currentMenu =
                 await getMenu(menuId, tx);
+
+            // ADMIN 전용 메뉴 수정 권한 확인
+            await validateAdminOnlyMenuManagement(
+                tx,
+                currentUserId,
+                menuId
+            );
 
             const parentMenuId =
                 input.parentMenuId !== undefined
@@ -1074,6 +1146,13 @@ export async function updateMenu(
                     tx,
                     parentMenuId,
                     menuId
+                );
+
+                // ADMIN 전용 메뉴 하위 이동 권한 확인
+                await validateAdminOnlyMenuManagement(
+                    tx,
+                    currentUserId,
+                    parentMenuId
                 );
             }
 

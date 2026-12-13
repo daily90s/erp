@@ -1,0 +1,863 @@
+"use client";
+
+import {
+    useCallback,
+    useEffect,
+    useRef,
+    useState,
+} from "react";
+
+import { useAuth } from "@/components/auth/AuthProvider";
+
+import type { User } from "@/features/users/types";
+
+import {
+    getAdminUserAccountsApi,
+    updateAdminUserAccountActivationApi,
+} from "@/features/account-management/api";
+
+import AccountSearch from "@/features/account-management/components/AccountSearch";
+
+import type {
+    AccountSearchCondition,
+} from "@/features/account-management/components/AccountSearch";
+
+import AccountTable from "@/features/account-management/components/AccountTable";
+
+/**
+ * 페이지당 표시할 계정 수
+ */
+const PAGE_SIZE = 10;
+
+/**
+ * 기본 검색 조건
+ */
+const DEFAULT_SEARCH_CONDITION: AccountSearchCondition = {
+    keyword: "",
+    status: "ALL",
+};
+
+/**
+ * 관리자 도구 - 계정 관리 페이지
+ *
+ * - 관리자 전용 계정 목록 조회
+ * - 사번, 사원명, 로그인 ID, 부서명 검색
+ * - 계정 활성 상태 필터링
+ * - 단일 계정 선택
+ * - 계정 활성화 및 비활성화
+ * - 자신의 계정 비활성화 제한
+ * - 페이지네이션
+ *
+ * 비밀번호 초기화 및 잠금 해제 기능은
+ * 후속 개발 단계에서 연결한다.
+ */
+export default function AccountManagementPage() {
+
+    /**
+     * 로그인 사용자 및 관리자 권한 확인
+     */
+    const { user, hasRole } = useAuth();
+
+    const currentUserId = user?.userId ?? null;
+    const isAdmin = hasRole("ADMIN");
+
+    /**
+     * 계정 목록 상태
+     */
+    const [users, setUsers] = useState<User[]>([]);
+
+    /**
+     * 계정 목록 조회 상태
+     */
+    const [loading, setLoading] = useState(true);
+
+    /**
+     * 계정 상태 변경 요청 진행 여부
+     */
+    const [processing, setProcessing] = useState(false);
+
+    /**
+     * 목록 조회 오류 메시지
+     */
+    const [loadError, setLoadError] = useState("");
+
+    /**
+     * 중복 상태 변경 요청 방지
+     *
+     * State 반영 이전에 발생할 수 있는
+     * 연속 클릭까지 방지하기 위해 Ref를 사용한다.
+     */
+    const processingRef = useRef(false);
+
+    /**
+     * 목록 조회 요청 식별자
+     *
+     * 이전 요청의 응답이 최신 요청보다 늦게 도착하여
+     * 화면 데이터를 덮어쓰는 문제를 방지한다.
+     */
+    const requestIdRef = useRef(0);
+
+    /**
+     * 현재 선택된 사용자 ID
+     */
+    const [selectedUserId, setSelectedUserId] =
+        useState<number | null>(null);
+
+    /**
+     * 현재 적용된 검색 조건
+     */
+    const [searchCondition, setSearchCondition] =
+        useState<AccountSearchCondition>(
+            DEFAULT_SEARCH_CONDITION
+        );
+
+    /**
+     * 현재 페이지 번호
+     */
+    const [currentPage, setCurrentPage] = useState(1);
+
+    /**
+     * 화면 입력 제한 여부
+     */
+    const disabled = loading || processing;
+
+    /**
+     * 관리자 계정 목록 조회
+     */
+    const loadUsers = useCallback(async () => {
+
+        const requestId = ++requestIdRef.current;
+
+        /**
+         * 관리자 권한이 없는 경우
+         * 계정 목록을 조회하지 않는다.
+         */
+        if (!isAdmin || !currentUserId) {
+
+            setUsers([]);
+            setSelectedUserId(null);
+            setLoadError("");
+            setLoading(false);
+
+            return;
+        }
+
+        setLoading(true);
+        setLoadError("");
+
+        try {
+
+            const data = await getAdminUserAccountsApi();
+
+            /**
+             * 이전 요청의 응답은 반영하지 않는다.
+             */
+            if (requestId !== requestIdRef.current) {
+                return;
+            }
+
+            setUsers(data);
+
+        } catch (error) {
+
+            if (requestId !== requestIdRef.current) {
+                return;
+            }
+
+            /**
+             * 조회 실패 시 이전 계정 정보가
+             * 화면에 남아 있지 않도록 초기화한다.
+             */
+            setUsers([]);
+            setSelectedUserId(null);
+
+            setLoadError(
+                error instanceof Error
+                    ? error.message
+                    : "계정 목록 조회에 실패했습니다."
+            );
+
+        } finally {
+
+            if (requestId === requestIdRef.current) {
+                setLoading(false);
+            }
+
+        }
+
+    }, [isAdmin, currentUserId]);
+
+    /**
+     * 최초 화면 진입 및 로그인 사용자,
+     * 관리자 권한 변경 시 계정 목록 갱신
+     */
+    useEffect(() => {
+
+        setUsers([]);
+        setSelectedUserId(null);
+        setCurrentPage(1);
+        setLoadError("");
+
+        void loadUsers();
+
+        /**
+         * 페이지 이탈 또는 권한 변경 시
+         * 진행 중인 이전 조회 요청을 무효화한다.
+         */
+        return () => {
+            requestIdRef.current++;
+        };
+
+    }, [loadUsers]);
+
+    /**
+     * 검색 조건에 따른 계정 목록 필터링
+     *
+     * 관리자 권한이 없는 경우에는
+     * 기존 State에 데이터가 남아 있더라도 표시하지 않는다.
+     */
+    const filteredUsers = isAdmin && currentUserId
+        ? users.filter((account) => {
+
+            const keyword =
+                searchCondition.keyword.toLowerCase();
+
+            /**
+             * 계정 상태 검색
+             */
+            if (
+                searchCondition.status === "ACTIVE" &&
+                !account.is_active
+            ) {
+                return false;
+            }
+
+            if (
+                searchCondition.status === "INACTIVE" &&
+                account.is_active
+            ) {
+                return false;
+            }
+
+            /**
+             * 검색어가 없는 경우
+             * 계정 상태 조건만 적용한다.
+             */
+            if (!keyword) {
+                return true;
+            }
+
+            /**
+             * 사번, 사원명, 로그인 ID, 부서명 검색
+             */
+            const employeeNumber =
+                account.employees.employee_number;
+
+            const employeeName =
+                account.employees.employee_name;
+
+            const loginId = account.login_id;
+
+            const departmentName =
+                account.employees.departments
+                    ?.department_name ?? "";
+
+            return (
+                employeeNumber.toLowerCase().includes(keyword) ||
+                employeeName.toLowerCase().includes(keyword) ||
+                loginId.toLowerCase().includes(keyword) ||
+                departmentName.toLowerCase().includes(keyword)
+            );
+
+        })
+        : [];
+
+    /**
+     * 전체 검색 결과 건수 및 페이지 수
+     */
+    const totalCount = filteredUsers.length;
+
+    const totalPages = Math.max(
+        1,
+        Math.ceil(totalCount / PAGE_SIZE)
+    );
+
+    /**
+     * 검색 결과 변경으로 현재 페이지가
+     * 전체 페이지 범위를 벗어나는 경우 보정한다.
+     */
+    const displayPage = Math.min(
+        currentPage,
+        totalPages
+    );
+
+    useEffect(() => {
+
+        if (currentPage > totalPages) {
+
+            setCurrentPage(totalPages);
+            setSelectedUserId(null);
+
+        }
+
+    }, [currentPage, totalPages]);
+
+    /**
+     * 현재 페이지에 표시할 계정 목록
+     */
+    const startIndex =
+        (displayPage - 1) * PAGE_SIZE;
+
+    const paginatedUsers = filteredUsers.slice(
+        startIndex,
+        startIndex + PAGE_SIZE
+    );
+
+    /**
+     * 현재 페이지에서 선택된 계정 조회
+     *
+     * 검색 조건이나 페이지 변경으로
+     * 화면에서 사라진 계정은 관리 대상에서 제외한다.
+     */
+    const selectedUser =
+        paginatedUsers.find(
+            (account) =>
+                account.user_id === selectedUserId
+        ) ?? null;
+
+    /**
+     * 자신의 계정 선택 여부
+     */
+    const isSelfSelected =
+        selectedUser !== null &&
+        selectedUser.user_id === currentUserId;
+
+    /**
+     * 계정 상태 변경 가능 여부
+     *
+     * 자신의 활성 계정은 비활성화할 수 없다.
+     * 최종 권한 및 관리자 보호 정책은 서버에서 검증한다.
+     */
+    const canChangeActivation =
+        isAdmin &&
+        !!currentUserId &&
+        selectedUser !== null &&
+        !disabled &&
+        !(isSelfSelected && selectedUser.is_active);
+
+    /**
+     * 선택된 계정 상태에 따른 버튼 명칭
+     */
+    const activationButtonLabel =
+        selectedUser && !selectedUser.is_active
+            ? "계정 활성화"
+            : "계정 비활성화";
+
+    /**
+     * 검색 조건 적용
+     */
+    function handleSearch(
+        condition: AccountSearchCondition
+    ) {
+
+        if (disabled || !isAdmin) {
+            return;
+        }
+
+        setSearchCondition(condition);
+        setCurrentPage(1);
+        setSelectedUserId(null);
+    }
+
+    /**
+     * 계정 선택
+     *
+     * 한 번에 하나의 계정만 선택할 수 있다.
+     */
+    function handleSelect(userId: number) {
+
+        if (disabled || !isAdmin) {
+            return;
+        }
+
+        setSelectedUserId(userId);
+    }
+
+    /**
+     * 페이지 이동
+     *
+     * 페이지 이동 시 이전 계정 선택을 해제한다.
+     */
+    function handlePageChange(page: number) {
+
+        if (
+            disabled ||
+            page < 1 ||
+            page > totalPages ||
+            page === displayPage
+        ) {
+            return;
+        }
+
+        setCurrentPage(page);
+        setSelectedUserId(null);
+    }
+
+    /**
+     * 계정 활성화 및 비활성화
+     */
+    async function handleChangeActivation() {
+
+        if (
+            !canChangeActivation ||
+            !selectedUser ||
+            processingRef.current
+        ) {
+            return;
+        }
+
+        /**
+         * 현재 상태의 반대 값으로 변경한다.
+         */
+        const nextIsActive = !selectedUser.is_active;
+
+        const actionName = nextIsActive
+            ? "활성화"
+            : "비활성화";
+
+        /**
+         * 계정 상태 변경 전 사용자 확인
+         */
+        const confirmed = window.confirm(
+            `${selectedUser.employees.employee_name}님의 계정` +
+            `(${selectedUser.login_id})을 ${actionName}하시겠습니까?`
+        );
+
+        if (!confirmed) {
+            return;
+        }
+
+        processingRef.current = true;
+        setProcessing(true);
+
+        try {
+
+            /**
+             * 관리자 전용 계정 상태 변경 API 호출
+             */
+            await updateAdminUserAccountActivationApi(
+                selectedUser.user_id,
+                {
+                    is_active: nextIsActive,
+                }
+            );
+
+            /**
+             * 처리 완료 후 선택 해제 및 목록 갱신
+             */
+            setSelectedUserId(null);
+
+            await loadUsers();
+
+            window.alert(
+                `계정 ${actionName} 처리가 완료되었습니다.`
+            );
+
+        } catch (error) {
+
+            window.alert(
+                error instanceof Error
+                    ? error.message
+                    : `계정 ${actionName} 처리에 실패했습니다.`
+            );
+
+            /**
+             * 다른 관리자의 동시 변경 등으로
+             * 기존 목록과 서버 상태가 달라졌을 수 있으므로
+             * 최신 계정 목록을 다시 조회한다.
+             */
+            setSelectedUserId(null);
+
+            await loadUsers();
+
+        } finally {
+
+            processingRef.current = false;
+            setProcessing(false);
+
+        }
+
+    }
+
+    /**
+     * 페이지 번호 표시 범위
+     *
+     * 현재 페이지를 기준으로 최대 5개 표시한다.
+     */
+    const firstPage = Math.max(
+        1,
+        Math.min(
+            displayPage - 2,
+            totalPages - 4
+        )
+    );
+
+    const lastPage = Math.min(
+        totalPages,
+        firstPage + 4
+    );
+
+    const pageNumbers = Array.from(
+        {
+            length: lastPage - firstPage + 1,
+        },
+        (_, index) => firstPage + index
+    );
+
+    /**
+     * 관리자 권한이 없는 경우 접근 제한 화면 표시
+     *
+     * API에서도 관리자 권한을 별도로 검증하므로
+     * 화면 접근 제한만으로 보안을 처리하지 않는다.
+     */
+    if (!isAdmin || !currentUserId) {
+
+        return (
+            <div className="flex w-full flex-col gap-6">
+
+                <div>
+                    <h1 className="text-2xl font-bold text-slate-900">
+                        계정 관리
+                    </h1>
+                </div>
+
+                <div className="
+                    rounded-lg border border-slate-200
+                    bg-white px-6 py-16 text-center
+                ">
+                    <p className="font-medium text-slate-700">
+                        접근 권한이 없습니다.
+                    </p>
+
+                    <p className="mt-2 text-sm text-slate-500">
+                        관리자만 이용할 수 있는 메뉴입니다.
+                    </p>
+                </div>
+
+            </div>
+        );
+    }
+
+    return (
+        <div className="flex w-full flex-col gap-6">
+
+            {/* 페이지 제목 및 설명 */}
+            <div>
+
+                <h1 className="text-2xl font-bold text-slate-900">
+                    계정 관리
+                </h1>
+
+                <p className="mt-1 text-sm text-slate-500">
+                    사용자 계정의 상태를 조회하고 관리합니다.
+                </p>
+
+            </div>
+
+            {/* 계정 검색 영역 */}
+            <AccountSearch
+                onSearch={handleSearch}
+                disabled={disabled}
+            />
+
+            {/* 계정 목록 영역 */}
+            <section className="
+                overflow-hidden rounded-lg
+                border border-slate-200 bg-white
+            ">
+
+                {/* 목록 제목 및 관리 버튼 */}
+                <div className="
+                    flex items-center justify-between
+                    gap-4 px-5 py-4
+                ">
+
+                    {/* 목록 제목 및 조회 건수 */}
+                    <div className="flex items-center gap-3">
+
+                        <h2 className="
+                            text-base font-semibold text-slate-900
+                        ">
+                            계정 목록
+                        </h2>
+
+                        <span className="text-sm text-slate-500">
+                            총{" "}
+                            <span className="font-semibold text-blue-600">
+                                {totalCount.toLocaleString()}
+                            </span>
+                            건
+                        </span>
+
+                    </div>
+
+                    {/* 관리자 계정 관리 버튼 */}
+                    <div className="flex shrink-0 items-center gap-2">
+
+                        {/* 계정 활성화 및 비활성화 */}
+                        <button
+                            type="button"
+                            onClick={handleChangeActivation}
+                            disabled={!canChangeActivation}
+                            title={
+                                isSelfSelected
+                                    ? "자신의 계정은 비활성화할 수 없습니다."
+                                    : undefined
+                            }
+                            className={`
+                                h-9 rounded-md px-4
+                                text-sm font-medium text-white
+                                transition-colors
+                                disabled:cursor-not-allowed
+                                disabled:opacity-50
+
+                                ${selectedUser && !selectedUser.is_active
+                                ? "bg-blue-600 hover:bg-blue-700"
+                                : "bg-red-600 hover:bg-red-700"
+                            }
+                            `}
+                        >
+                            {activationButtonLabel}
+                        </button>
+
+                        {/* 비밀번호 초기화 - 후속 개발 */}
+                        <button
+                            type="button"
+                            disabled
+                            title="추후 제공 예정인 기능입니다."
+                            className="
+                                h-9 cursor-not-allowed
+                                rounded-md border border-slate-300
+                                bg-white px-4 text-sm
+                                font-medium text-slate-700
+                                opacity-50
+                            "
+                        >
+                            비밀번호 초기화
+                        </button>
+
+                        {/* 계정 잠금 해제 - PR #17 */}
+                        <button
+                            type="button"
+                            disabled
+                            title="추후 제공 예정인 기능입니다."
+                            className="
+                                h-9 cursor-not-allowed
+                                rounded-md border border-slate-300
+                                bg-white px-4 text-sm
+                                font-medium text-slate-700
+                                opacity-50
+                            "
+                        >
+                            잠금 해제
+                        </button>
+
+                    </div>
+
+                </div>
+
+                {/* 계정 목록 조회 오류 */}
+                {loadError && (
+
+                    <div
+                        role="alert"
+                        className="
+                            flex items-center justify-between
+                            gap-4 border-t border-red-100
+                            bg-red-50 px-5 py-3
+                            text-sm text-red-700
+                        "
+                    >
+                        <span>{loadError}</span>
+
+                        <button
+                            type="button"
+                            disabled={disabled}
+                            onClick={() => void loadUsers()}
+                            className="
+                                shrink-0 font-medium underline
+                                disabled:cursor-not-allowed
+                                disabled:opacity-50
+                            "
+                        >
+                            다시 조회
+                        </button>
+                    </div>
+
+                )}
+
+                {/* 계정 목록 테이블 */}
+                <AccountTable
+                    users={paginatedUsers}
+                    loading={loading}
+                    disabled={disabled}
+                    selectedUserId={selectedUserId}
+                    onSelect={handleSelect}
+                />
+
+                {/* 페이지네이션 */}
+                <div className="
+                    flex items-center justify-between
+                    gap-4 px-5 py-4
+                ">
+
+                    {/* 현재 표시 범위 */}
+                    <div className="text-sm text-slate-500">
+
+                        전체 {totalCount.toLocaleString()}건 중{" "}
+
+                        {totalCount === 0
+                            ? 0
+                            : startIndex + 1
+                        }
+
+                        {" - "}
+
+                        {Math.min(
+                            startIndex + PAGE_SIZE,
+                            totalCount
+                        )}
+
+                        건 표시
+
+                    </div>
+
+                    {/* 페이지 이동 버튼 */}
+                    <nav
+                        aria-label="계정 목록 페이지 이동"
+                        className="flex items-center gap-1"
+                    >
+
+                        {/* 첫 페이지 */}
+                        <button
+                            type="button"
+                            onClick={() => handlePageChange(1)}
+                            disabled={disabled || displayPage === 1}
+                            aria-label="첫 페이지"
+                            className="
+                                h-9 min-w-9 rounded-md
+                                border border-slate-200
+                                px-2 text-sm text-slate-600
+                                hover:bg-slate-50
+                                disabled:cursor-not-allowed
+                                disabled:opacity-40
+                            "
+                        >
+                            «
+                        </button>
+
+                        {/* 이전 페이지 */}
+                        <button
+                            type="button"
+                            onClick={() =>
+                                handlePageChange(displayPage - 1)
+                            }
+                            disabled={disabled || displayPage === 1}
+                            aria-label="이전 페이지"
+                            className="
+                                h-9 min-w-9 rounded-md
+                                border border-slate-200
+                                px-2 text-sm text-slate-600
+                                hover:bg-slate-50
+                                disabled:cursor-not-allowed
+                                disabled:opacity-40
+                            "
+                        >
+                            ‹
+                        </button>
+
+                        {/* 페이지 번호 */}
+                        {pageNumbers.map((page) => (
+
+                            <button
+                                key={page}
+                                type="button"
+                                onClick={() => handlePageChange(page)}
+                                disabled={disabled}
+                                aria-current={
+                                    page === displayPage
+                                        ? "page"
+                                        : undefined
+                                }
+                                className={`
+                                    h-9 min-w-9 rounded-md
+                                    border px-2 text-sm
+                                    font-medium transition-colors
+                                    disabled:cursor-not-allowed
+
+                                    ${page === displayPage
+                                    ? "border-blue-600 bg-blue-600 text-white"
+                                    : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                                }
+                                `}
+                            >
+                                {page}
+                            </button>
+
+                        ))}
+
+                        {/* 다음 페이지 */}
+                        <button
+                            type="button"
+                            onClick={() =>
+                                handlePageChange(displayPage + 1)
+                            }
+                            disabled={
+                                disabled ||
+                                displayPage === totalPages
+                            }
+                            aria-label="다음 페이지"
+                            className="
+                                h-9 min-w-9 rounded-md
+                                border border-slate-200
+                                px-2 text-sm text-slate-600
+                                hover:bg-slate-50
+                                disabled:cursor-not-allowed
+                                disabled:opacity-40
+                            "
+                        >
+                            ›
+                        </button>
+
+                        {/* 마지막 페이지 */}
+                        <button
+                            type="button"
+                            onClick={() =>
+                                handlePageChange(totalPages)
+                            }
+                            disabled={
+                                disabled ||
+                                displayPage === totalPages
+                            }
+                            aria-label="마지막 페이지"
+                            className="
+                                h-9 min-w-9 rounded-md
+                                border border-slate-200
+                                px-2 text-sm text-slate-600
+                                hover:bg-slate-50
+                                disabled:cursor-not-allowed
+                                disabled:opacity-40
+                            "
+                        >
+                            »
+                        </button>
+
+                    </nav>
+
+                </div>
+
+            </section>
+
+        </div>
+    );
+}

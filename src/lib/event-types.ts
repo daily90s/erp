@@ -5,15 +5,37 @@ export const ERP_EVENT_CHANNEL = "erp:events";
 
 /**
  * ERP 실시간 이벤트 유형
+ *
+ * - PERMISSION_CHANGED: 사용자 권한 변경
+ * - AUTH_INVALIDATED: 기존 사용자 인증 무효화
  */
 export const ERP_EVENT_TYPES = {
     PERMISSION_CHANGED: "permission-changed",
+    AUTH_INVALIDATED: "auth-invalidated",
 } as const;
 
 /**
  * 권한 변경 이벤트 데이터
  */
 export interface PermissionChangedEventData {
+    changedAt: string;
+}
+
+/**
+ * 인증 무효화 이벤트 데이터
+ *
+ * authVersion:
+ * 인증 무효화 처리 이후 DB에 저장된 새로운 인증 버전입니다.
+ *
+ * SSE 연결에 저장된 인증 버전과 비교하여
+ * 이전 인증 버전으로 연결된 SSE만 종료합니다.
+ *
+ * changedAt:
+ * 인증 무효화 처리 시각입니다.
+ * ISO 8601 형식의 문자열을 사용합니다.
+ */
+export interface AuthInvalidatedEventData {
+    authVersion: number;
     changedAt: string;
 }
 
@@ -26,6 +48,9 @@ export interface PermissionChangedEventData {
 export interface ErpEventDataMap {
     [ERP_EVENT_TYPES.PERMISSION_CHANGED]:
         PermissionChangedEventData;
+
+    [ERP_EVENT_TYPES.AUTH_INVALIDATED]:
+        AuthInvalidatedEventData;
 }
 
 /**
