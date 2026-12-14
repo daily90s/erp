@@ -1,3 +1,11 @@
+
+// ADMIN 이외의 응답에서는 시스템 관리 설정값을 제외합니다.
+function visibleDepartment<T extends { is_system_mgr: boolean }>(department: T, isAdmin: boolean) {
+    if (isAdmin) return department;
+    const { is_system_mgr: _systemFlag, ...visible } = department;
+    return visible;
+}
+
 import { NextResponse } from "next/server";
 import {
     getDepartments,
@@ -94,7 +102,7 @@ export async function GET(request: Request) {
 
         return NextResponse.json({
             success: true,
-            data: departments,
+            data: departments.map(department => visibleDepartment(department, auth.effectivePermissions.roles.includes("ADMIN"))),
         });
 
     } catch (error) {
@@ -200,7 +208,7 @@ export async function POST(request: Request) {
         return NextResponse.json(
             {
                 success: true,
-                data: department,
+                data: visibleDepartment(department, auth.effectivePermissions.roles.includes("ADMIN")),
             },
             { status: 201 }
         );

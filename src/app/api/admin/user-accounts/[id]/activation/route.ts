@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { updateUser } from "@/features/users/service";
-import { requireAdmin } from "@/lib/api-permission";
+import { requireSystemManagement } from "@/lib/api-permission";
 import {
     publishPermissionChangedEvent,
     publishAuthInvalidatedEvent,
@@ -12,7 +12,7 @@ import {
  * PUT /api/admin/user-accounts/{id}/activation
  *
  * - 관리자 전용 계정 관리 화면에서 사용
- * - 활성 ADMIN 시스템 권한 보유자만 접근 가능
+ * - ADMIN 또는 유효한 시스템 관리 담당자 접근 가능
  * - 일반 사용자 수정 권한과 별도로 관리
  * - 계정 활성화 여부(is_active)만 변경 허용
  * - 로그인 아이디 및 기타 사용자 정보 변경 불가
@@ -33,13 +33,13 @@ export async function PUT(
          * 관리자 전용 접근 권한 검사
          *
          * - 로그인 사용자 인증 확인
-         * - 활성 ADMIN 시스템 권한 확인
+         * - 시스템 관리 접근 권한 확인
          * - 일반 사용자 수정 권한(SYS_USER_UPDATE)만으로 접근 불가
          *
          * 인증 실패: 401 Unauthorized
          * 관리자 권한 없음: 403 Forbidden
          */
-        const auth = await requireAdmin();
+        const auth = await requireSystemManagement();
 
         if (!auth.success) {
             return auth.response;
@@ -199,7 +199,7 @@ export async function PUT(
          *
          * ADMIN_ACCOUNT:
          * - 관리자 전용 계정 관리 유형
-         * - 활성 ADMIN 시스템 권한 재검증
+         * - 시스템 관리 접근 권한 재검증
          * - 요청 사용자 계정의 최신 상태 확인
          * - 비밀번호 변경 필요 상태 확인
          * - 관리자 계정 보호
@@ -361,7 +361,7 @@ export async function PUT(
         if (
             error instanceof Error &&
             [
-                "관리자만 계정 상태를 변경할 수 있습니다.",
+                "시스템 관리 권한이 필요합니다.",
                 "자신의 계정은 비활성화할 수 없습니다.",
                 "관리자 계정은 관리자만 수정할 수 있습니다.",
                 "마지막 관리자 계정은 비활성화할 수 없습니다.",

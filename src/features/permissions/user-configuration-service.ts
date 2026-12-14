@@ -50,7 +50,6 @@ export async function getPermissionConfigurationUsers(
                     roles: {
                         role_code: "ADMIN",
                         is_system: true,
-                        use_yn: "Y",
                     },
                 },
             },
@@ -236,11 +235,11 @@ async function getUserPermissionConfigurationWithDb(
     /**
      * 3. ADMIN 사용자 보호
      */
-    const isAdmin = effectiveRoles.some(
-        (role) =>
-            role.role_code === "ADMIN" &&
-            role.is_system
-    );
+    // 비활성 ADMIN ROLE도 보호 대상으로 판단합니다.
+    const isAdmin = await db.user_roles.findFirst({
+        where: { user_id: userId, roles: { role_code: "ADMIN", is_system: true } },
+        select: { role_id: true },
+    });
 
     if (isAdmin) {
         throw new Error("ADMIN_USER_PROTECTED");
@@ -499,7 +498,7 @@ async function getUserPermissionConfigurationWithDb(
 /**
  * 사용자별 예외 권한 설정 조회
  *
- * 조회 요청자의 ADMIN 권한을 확인하고
+ * 조회 요청자의 시스템 관리 권한을 확인하고
  * 동일한 트랜잭션 내에서 설정 정보를 조회합니다.
  */
 export async function getUserPermissionConfiguration(
@@ -569,7 +568,7 @@ function validateSaveUserPermissionsRequest(
  *
  * [공통]
  *
- * - 요청자 ADMIN 권한 재검증
+ * - 요청자 시스템 관리 권한 재검증
  * - 대상 사용자 활성 상태 확인
  * - ADMIN 사용자 보호
  * - 메뉴 접근 권한 재검증
@@ -601,7 +600,7 @@ export async function saveUserPermissionConfiguration(
         await lockAdminRole(tx);
 
         /**
-         * 3. 요청자 ADMIN 권한 재검증
+         * 3. 요청자 시스템 관리 권한 재검증
          *
          * 감사 정보에 사용할 사원 ID를 반환받습니다.
          */

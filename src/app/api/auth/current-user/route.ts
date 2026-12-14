@@ -92,6 +92,7 @@ export async function GET(request: NextRequest) {
 
                 // 직접 부여 및 상속을 통해 획득한 유효 권한 코드 목록
                 roles: effectivePermissions.roles,
+                canAccessSystemManagement: effectivePermissions.canAccessSystemManagement,
 
                 // 접근 가능한 메뉴 코드 목록
                 menus: effectivePermissions.menus,

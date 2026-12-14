@@ -29,6 +29,7 @@ import type {
 
 import {
     getAdminOnlyMenuIds,
+    getSystemManagementMenuIds,
 } from "@/features/menus/policy";
 
 /**
@@ -45,6 +46,7 @@ type MenuFormState =
 export default function MenusPage() {
 
     const {
+        user,
         loading: authLoading,
         hasRole,
         hasPermission,
@@ -52,6 +54,8 @@ export default function MenusPage() {
     } = useAuth();
 
     const isAdmin = hasRole("ADMIN");
+    const canAccessSystemManagement =
+        user?.canAccessSystemManagement === true;
 
     /**
      * 상세 기능 권한 확인
@@ -112,18 +116,20 @@ export default function MenusPage() {
         ) ?? null;
 
     /**
-     * ADMIN 전용 메뉴 및 하위 메뉴 관리 권한 확인
+     * SYS 계층 관리 권한과 ADMIN 전용 구조 보호를 각각 확인합니다.
      */
     const adminOnlyMenuIds =
         getAdminOnlyMenuIds(menus);
+
+    const systemManagementMenuIds = getSystemManagementMenuIds(menus);
 
     const canManageSelectedMenu =
         selectedMenu !== null &&
         (
             isAdmin ||
-            !adminOnlyMenuIds.has(
-                selectedMenu.menu_id
-            )
+            (!adminOnlyMenuIds.has(selectedMenu.menu_id) &&
+                (canAccessSystemManagement ||
+                    !systemManagementMenuIds.has(selectedMenu.menu_id)))
         );
 
     /**
@@ -664,6 +670,7 @@ export default function MenusPage() {
                     }
                     menus={menus}
                     isAdmin={isAdmin}
+                    canAccessSystemManagement={canAccessSystemManagement}
                     canCreate={canCreate}
                     canUpdate={canUpdate}
                     canUpdateStatus={canUpdateStatus}

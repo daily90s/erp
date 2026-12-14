@@ -41,6 +41,7 @@ model departments {
   department_id   Int         @id @default(autoincrement())
   department_name String      @db.VarChar(100)
   department_code String      @unique(map: "uq_departments_code") @db.VarChar(20)
+  is_system_mgr   Boolean     @default(false)
   use_yn          String      @default("Y") @db.Char(1)
   create_user     Int?
   create_dt       DateTime    @default(now()) @db.DateTime(0)

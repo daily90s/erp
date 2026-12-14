@@ -54,6 +54,23 @@ async function validateRequester(
 }
 
 /**
+ * ADMIN 계정의 직접 ROLE 변경은 실제 ADMIN만 수행할 수 있습니다.
+ * 호출자는 ADMIN 행 잠금을 획득한 트랜잭션을 전달합니다.
+ */
+async function protectAdminTarget(
+    tx: Prisma.TransactionClient,
+    userId: number,
+    isAdmin: boolean
+): Promise<void> {
+    if (isAdmin) return;
+    const protectedRole = await tx.user_roles.findFirst({
+        where: { user_id: userId, roles: { role_code: "ADMIN", is_system: true } },
+        select: { role_id: true },
+    });
+    if (protectedRole) throw new Error("ADMIN_PERMISSION_REQUIRED");
+}
+
+/**
  * 사용자 권한 관리 대상 사용자 목록 조회
  *
  * - 사용자 기본정보 및 소속 부서 조회
@@ -275,6 +292,8 @@ export async function assignUserRole(
             currentUserId
         );
 
+        await protectAdminTarget(tx, userId, isAdmin);
+
         // 요청자의 유효 권한 재조회
         const effectivePermissions =
             await getEffectivePermissions(currentUserId, tx);
@@ -429,6 +448,8 @@ export async function removeUserRole(
             currentUserId
         );
 
+        await protectAdminTarget(tx, userId, isAdmin);
+
         // 요청자의 유효 권한 재조회
         const effectivePermissions =
             await getEffectivePermissions(currentUserId, tx);
@@ -489,6 +510,8 @@ export async function saveUserRoles(
             tx,
             currentUserId
         );
+
+        await protectAdminTarget(tx, userId, isAdmin);
 
         const effectivePermissions =
             await getEffectivePermissions(currentUserId, tx);

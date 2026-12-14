@@ -4,6 +4,7 @@ import type { Department } from "@/features/departments/types";
  * 부서 등록 / 수정 팝업에 전달할 데이터 및 이벤트
  */
 interface DepartmentFormProps {
+    isAdmin?: boolean;
     mode: "create" | "edit";
     department: Department;
     canUpdate: boolean;
@@ -32,6 +33,7 @@ interface DepartmentFormProps {
  * @param onDelete - 부서 삭제 처리 함수
  */
 export default function DepartmentForm({
+                                           isAdmin = false,
                                            mode,
                                            department,
                                            canUpdate,
@@ -147,6 +149,25 @@ export default function DepartmentForm({
 
                         </div>
                     </div>
+
+                    {/* 시스템 관리 권한은 ADMIN 수정 화면에만 표시 */}
+                    {mode === "edit" && isAdmin && (
+                        <div className="form-field">
+                            <label className="form-label">시스템 관리 권한</label>
+                            <div className="flex items-center gap-6">
+                                {[true, false].map(value => (
+                                    <label key={String(value)} className="flex items-center gap-2">
+                                        <input type="radio" name="is_system_mgr"
+                                            checked={department.is_system_mgr === value}
+                                            disabled={!canUpdate || department.is_system_mgr === undefined}
+                                            onChange={() => onChange({ ...department, is_system_mgr: value })} />
+                                        {value ? "허용" : "미허용"}
+                                    </label>
+                                ))}
+                            </div>
+                            <p className="text-xs text-slate-500">활성 부서의 소속 사용자에게 시스템 관리 권한을 허용합니다.</p>
+                        </div>
+                    )}
 
                     {/* 팝업 버튼 */}
                     <div className="form-actions justify-between">

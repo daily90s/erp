@@ -95,7 +95,7 @@ export async function GET(
  *
  * - 로그인 인증 필요
  * - 사용자 권한 부여 권한 필요
- * - ADMIN 권한 부여는 서비스에서 별도 검증
+ * - ADMIN 권한 부여 및 ADMIN 대상 변경은 서비스에서 별도 검증
  * - 권한 부여 완료 후 실시간 권한 변경 이벤트 발행
  */
 export async function POST(

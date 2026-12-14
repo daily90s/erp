@@ -133,7 +133,8 @@ export async function updateDepartmentApi(
     departmentId: number,
     departmentCode: string,
     departmentName: string,
-    useYn: "Y" | "N"
+    useYn: "Y" | "N",
+    isSystemMgr?: boolean
 ) {
     const response = await fetch(`/api/departments/${departmentId}`, {
         method: "PUT",
@@ -144,6 +145,7 @@ export async function updateDepartmentApi(
             department_code: departmentCode,
             department_name: departmentName,
             use_yn: useYn,
+            ...(isSystemMgr !== undefined ? { is_system_mgr: isSystemMgr } : {}),
         }),
     });
 

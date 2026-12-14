@@ -18,6 +18,7 @@ import {
 import {
     PROTECTED_MENU_CODES,
     getAdminOnlyMenuIds,
+    getSystemManagementMenuIds,
 } from "@/features/menus/policy";
 
 import type {
@@ -31,6 +32,7 @@ interface MenuFormProps {
     menu: Menu | null;
     menus: Menu[];
     isAdmin: boolean;
+    canAccessSystemManagement: boolean;
     canCreate: boolean;
     canUpdate: boolean;
     canUpdateStatus: boolean;
@@ -132,6 +134,7 @@ export default function MenuForm({
                                      menu,
                                      menus,
                                      isAdmin,
+                                     canAccessSystemManagement,
                                      canCreate,
                                      canUpdate,
                                      canUpdateStatus,
@@ -198,10 +201,17 @@ export default function MenuForm({
      *
      * ADMIN 전용 메뉴는 ADMIN만 수정할 수 있습니다.
      */
+    const systemManagementMenuIds = useMemo(
+        () => getSystemManagementMenuIds(menus),
+        [menus]
+    );
+
     const canManageMenu =
         !menu ||
         isAdmin ||
-        !adminOnlyMenuIds.has(menu.menu_id);
+        (!adminOnlyMenuIds.has(menu.menu_id) &&
+            (canAccessSystemManagement ||
+                !systemManagementMenuIds.has(menu.menu_id)));
 
     const canEditInfo =
         canManageMenu &&
@@ -243,9 +253,15 @@ export default function MenuForm({
             }
         }
 
+        if (!isAdmin && !canAccessSystemManagement) {
+            for (const menuId of systemManagementMenuIds) {
+                ids.add(menuId);
+            }
+        }
+
         return ids;
 
-    }, [menu, menus, isAdmin, adminOnlyMenuIds]);
+    }, [menu, menus, isAdmin, adminOnlyMenuIds, canAccessSystemManagement, systemManagementMenuIds]);
 
     /**
      * 현재 최대 Depth + 1
@@ -461,10 +477,11 @@ export default function MenuForm({
         if (
             !isAdmin &&
             parentMenuId !== null &&
-            adminOnlyMenuIds.has(parentMenuId)
+            (adminOnlyMenuIds.has(parentMenuId) ||
+                (!canAccessSystemManagement && systemManagementMenuIds.has(parentMenuId)))
         ) {
             setError(
-                "ADMIN 전용 메뉴는 상위 메뉴로 선택할 수 없습니다."
+                "관리 권한이 없는 시스템 메뉴는 상위 메뉴로 선택할 수 없습니다."
             );
             return;
         }

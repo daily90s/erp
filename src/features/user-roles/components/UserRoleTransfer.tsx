@@ -18,6 +18,8 @@ interface UserRoleTransferProps {
     assignedRoles: UserRole[];
     searchKeyword: string;
 
+    // ADMIN 대상은 조회만 허용하고 기존 관리 버튼은 비활성화합니다.
+    readOnlyTarget: boolean;
     canAssign: boolean;
     canRemove: boolean;
     isDirty: boolean;
@@ -54,6 +56,7 @@ export default function UserRoleTransfer({
                                              availableRoles,
                                              assignedRoles,
                                              searchKeyword,
+                                             readOnlyTarget,
                                              canAssign,
                                              canRemove,
                                              isDirty,
@@ -159,7 +162,7 @@ export default function UserRoleTransfer({
                                         checked={selectedAvailableRoleIds.includes(
                                             role.role_id
                                         )}
-                                        disabled={!canMoveToAssigned(role)}
+                                        disabled={readOnlyTarget || !canMoveToAssigned(role)}
                                         onChange={() =>
                                             onSelectAvailable(role.role_id)
                                         }
@@ -194,6 +197,7 @@ export default function UserRoleTransfer({
                             type="button"
                             onClick={onAssign}
                             disabled={
+                                readOnlyTarget ||
                                 !hasSelectedUser ||
                                 loading ||
                                 !availableRoles.some(
@@ -218,6 +222,7 @@ export default function UserRoleTransfer({
                             type="button"
                             onClick={onRemove}
                             disabled={
+                                readOnlyTarget ||
                                 !hasSelectedUser ||
                                 loading ||
                                 !assignedRoles.some(
@@ -279,7 +284,7 @@ export default function UserRoleTransfer({
                                         checked={selectedAssignedRoleIds.includes(
                                             role.role_id
                                         )}
-                                        disabled={!canMoveToAvailable(role)}
+                                        disabled={readOnlyTarget || !canMoveToAvailable(role)}
                                         onChange={() =>
                                             onSelectAssigned(role.role_id)
                                         }
@@ -325,6 +330,7 @@ export default function UserRoleTransfer({
                             type="button"
                             onClick={onReset}
                             disabled={
+                                readOnlyTarget ||
                                 !hasSelectedUser ||
                                 loading ||
                                 saving ||
@@ -340,6 +346,7 @@ export default function UserRoleTransfer({
                             type="button"
                             onClick={() => void onSave()}
                             disabled={
+                                readOnlyTarget ||
                                 !hasSelectedUser ||
                                 loading ||
                                 saving ||
