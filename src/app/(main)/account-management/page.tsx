@@ -9,11 +9,12 @@ import {
 
 import { useAuth } from "@/components/auth/AuthProvider";
 
-import type { User } from "@/features/users/types";
+import type { UserAccount } from "@/features/users/types";
 
 import {
     getAdminUserAccountsApi,
     updateAdminUserAccountActivationApi,
+    unlockAdminUserAccountApi,
 } from "@/features/account-management/api";
 
 import AccountSearch from "@/features/account-management/components/AccountSearch";
@@ -35,6 +36,7 @@ const PAGE_SIZE = 10;
 const DEFAULT_SEARCH_CONDITION: AccountSearchCondition = {
     keyword: "",
     status: "ALL",
+    lockStatus: "ALL",
 };
 
 /**
@@ -43,12 +45,13 @@ const DEFAULT_SEARCH_CONDITION: AccountSearchCondition = {
  * - 관리자 전용 계정 목록 조회
  * - 사번, 사원명, 로그인 ID, 부서명 검색
  * - 계정 활성 상태 필터링
+ * - 계정 잠금 상태 필터링 및 잠금 해제
  * - 단일 계정 선택
  * - 계정 활성화 및 비활성화
  * - 자신의 계정 비활성화 제한
  * - 페이지네이션
  *
- * 비밀번호 초기화 및 잠금 해제 기능은
+ * 비밀번호 초기화 기능은
  * 후속 개발 단계에서 연결한다.
  */
 export default function AccountManagementPage() {
@@ -65,7 +68,7 @@ export default function AccountManagementPage() {
     /**
      * 계정 목록 상태
      */
-    const [users, setUsers] = useState<User[]>([]);
+    const [users, setUsers] = useState<UserAccount[]>([]);
 
     /**
      * 계정 목록 조회 상태
@@ -241,8 +244,20 @@ export default function AccountManagementPage() {
             }
 
             /**
+             * 현재 유효한 잠금 상태 검색
+             *
+             * 서버에서 조회한 잠금 상태를 기준으로 필터링한다.
+             */
+            if (
+                searchCondition.lockStatus !== "ALL" &&
+                account.account_lock_status !== searchCondition.lockStatus
+            ) {
+                return false;
+            }
+
+            /**
              * 검색어가 없는 경우
-             * 계정 상태 조건만 적용한다.
+             * 계정 상태 및 잠금 상태 조건만 적용한다.
              */
             if (!keyword) {
                 return true;
@@ -346,6 +361,31 @@ export default function AccountManagementPage() {
         !disabled &&
         (isAdmin || ("is_protected_admin" in selectedUser && selectedUser.is_protected_admin === false)) &&
         !(isSelfSelected && selectedUser.is_active);
+
+    /**
+     * 계정 잠금 해제 가능 여부
+     *
+     * - 시스템 관리 권한 및 선택된 계정 필요
+     * - ADMIN 보호 계정은 ADMIN만 해제 가능
+     * - 활성 여부 및 자신의 계정 여부와 무관
+     * - 현재 유효한 잠금 상태인 계정만 해제 가능
+     *
+     * 최종 잠금 상태 및 권한은 서버에서 다시 검증한다.
+     */
+    const canUnlockAccount =
+        canAccessSystemManagement &&
+        !!currentUserId &&
+        selectedUser !== null &&
+        !disabled &&
+        (isAdmin || selectedUser.is_protected_admin === false) &&
+        (
+            selectedUser.account_lock_status === "PERMANENT" ||
+            (
+                selectedUser.account_lock_status === "TEMPORARY" &&
+                selectedUser.lock_expire_dt !== null &&
+                new Date(selectedUser.lock_expire_dt).getTime() > Date.now()
+            )
+        );
 
     /**
      * 선택된 계정 상태에 따른 버튼 명칭
@@ -489,6 +529,62 @@ export default function AccountManagementPage() {
 
         }
 
+    }
+
+    /**
+     * 계정 잠금 해제
+     *
+     * 기존 활성 상태 변경과 동일한 중복 요청 방지 Ref를 사용한다.
+     * 성공 및 실패 후 최신 목록을 조회하여 서버 상태를 반영한다.
+     */
+    async function handleUnlockAccount() {
+
+        if (
+            !canUnlockAccount ||
+            !selectedUser ||
+            processingRef.current
+        ) {
+            return;
+        }
+
+        const confirmed = window.confirm(
+            `${selectedUser.employees.employee_name}님의 계정` +
+            `(${selectedUser.login_id}) 잠금을 해제하시겠습니까?`
+        );
+
+        if (!confirmed) {
+            return;
+        }
+
+        processingRef.current = true;
+        setProcessing(true);
+
+        try {
+
+            await unlockAdminUserAccountApi(selectedUser.user_id);
+
+            setSelectedUserId(null);
+            await loadUsers();
+
+            window.alert("계정 잠금이 해제되었습니다.");
+
+        } catch (error) {
+
+            window.alert(
+                error instanceof Error
+                    ? error.message
+                    : "계정 잠금 해제에 실패했습니다."
+            );
+
+            setSelectedUserId(null);
+            await loadUsers();
+
+        } finally {
+
+            processingRef.current = false;
+            setProcessing(false);
+
+        }
     }
 
     /**
@@ -648,17 +744,18 @@ export default function AccountManagementPage() {
                             비밀번호 초기화
                         </button>
 
-                        {/* 계정 잠금 해제 - PR #17 */}
+                        {/* 계정 잠금 해제 */}
                         <button
                             type="button"
-                            disabled
-                            title="추후 제공 예정인 기능입니다."
+                            onClick={handleUnlockAccount}
+                            disabled={!canUnlockAccount}
                             className="
-                                h-9 cursor-not-allowed
-                                rounded-md border border-slate-300
+                                h-9 rounded-md border border-slate-300
                                 bg-white px-4 text-sm
                                 font-medium text-slate-700
-                                opacity-50
+                                transition-colors hover:bg-slate-50
+                                disabled:cursor-not-allowed
+                                disabled:opacity-50
                             "
                         >
                             잠금 해제
