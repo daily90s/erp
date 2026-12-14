@@ -41,7 +41,9 @@ export const PROTECTED_MENU_CODES: ReadonlySet<string> =
     new Set([
         "SYS",
         "SYS_USER",
+        "SYS_MENU_GROUP",
         "SYS_MENU",
+        "SYS_MENU_ACCESS",
         "SYS_PERMISSION",
         "SYS_PERMISSION_BUSINESS",
         "SYS_PERMISSION_DETAIL",

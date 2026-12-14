@@ -92,6 +92,7 @@ const IMPLEMENTED_PAGE_CODES =
         ["/user-roles", "SYS_PERMISSION_USER"],
         ["/roles", "SYS_PERMISSION_BUSINESS"],
         ["/menus", "SYS_MENU"],
+        ["/role-menus", "SYS_MENU_ACCESS"],
         ["/role-permissions", "SYS_PERMISSION_DETAIL"],
         ["/user-permissions", "SYS_PERMISSION_OVERRIDE"],
         ["/account-management", "ADMIN_ACCOUNT"],
