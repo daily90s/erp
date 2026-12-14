@@ -4,6 +4,7 @@ import type { Department } from "@/features/departments/types";
  * 부서 목록 테이블에 전달할 데이터 타입
  */
 interface DepartmentTableProps {
+    isAdmin?: boolean;
     departments: Department[];
     loading: boolean;
 
@@ -25,6 +26,7 @@ interface DepartmentTableProps {
  * @param onEdit - 수정 버튼 클릭 시 선택한 부서를 전달하는 콜백 함수
  */
 export default function DepartmentTable({
+                                            isAdmin = false,
                                             departments,
                                             loading,
                                             canEdit,
@@ -32,7 +34,7 @@ export default function DepartmentTable({
                                         }: DepartmentTableProps) {
 
     // 관리 권한이 있는 경우에만 관리 열 표시
-    const columnCount = canEdit ? 6 : 5;
+    const columnCount = (canEdit ? 6 : 5) + (isAdmin ? 1 : 0);
 
     return (
         <div className="table-container">
@@ -44,6 +46,7 @@ export default function DepartmentTable({
                     <th>부서 코드</th>
                     <th>부서명</th>
                     <th>사용 여부</th>
+                    {isAdmin && <th>시스템 관리</th>}
                     <th>등록일</th>
                     <th>수정일</th>
                     {canEdit && (
@@ -80,6 +83,8 @@ export default function DepartmentTable({
                                     ? "사용"
                                     : "미사용"}
                             </td>
+
+                            {isAdmin && <td>{department.is_system_mgr === undefined ? "-" : department.is_system_mgr ? "허용" : "미허용"}</td>}
 
                             {/* 등록일 */}
                             <td>

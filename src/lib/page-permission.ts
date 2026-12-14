@@ -1,10 +1,6 @@
 import { authenticateAccessToken } from "@/lib/api-auth";
 import { getEffectivePermissions } from "@/features/permissions/service";
 
-import {
-    ADMIN_ONLY_MENU_CODES,
-} from "@/features/menus/policy";
-
 /**
  * 업무 페이지 공통 접근 권한 검사
  *
@@ -39,18 +35,9 @@ export async function checkPagePermission(
     const effectivePermissions =
         await getEffectivePermissions(user.userId);
 
-    // ADMIN 전용 메뉴 접근 권한 확인
-    const isAdminOnlyMenu =
-        ADMIN_ONLY_MENU_CODES.has(menuCode);
-
-    const isAdmin =
-        effectivePermissions.roles.includes("ADMIN");
-
-// 3. 메뉴 접근 권한 및 ADMIN 전용 메뉴 검사
-    if (
-        !effectivePermissions.menus.includes(menuCode) ||
-        (isAdminOnlyMenu && !isAdmin)
-    ) {
+    // 3. SYS 계층을 포함한 유효 메뉴 권한으로 접근을 판단합니다.
+    // ADMIN 전용 관리 기능은 개별 API에서 별도로 검사합니다.
+    if (!effectivePermissions.menus.includes(menuCode)) {
 
         // 대시보드 접근 권한 확인
         const canAccessDashboard =

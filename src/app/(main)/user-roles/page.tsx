@@ -147,6 +147,11 @@ function UserRolesPageContent() {
         selectedUserId !== null &&
         loadedRoleUserId === selectedUserId;
 
+    // 비활성 ADMIN도 보호하며, 원본 직접 부여 ROLE을 기준으로 판정합니다.
+    const isProtectedTarget = !isAdmin && hasLoadedRoles && originalAssignedRoles.some(
+        (role) => role.role_code === "ADMIN"
+    );
+
     // 현재 선택 사용자의 보유 권한만 표시
     const visibleAssignedRoles =
         hasLoadedRoles ? assignedRoles : [];
@@ -181,7 +186,7 @@ function UserRolesPageContent() {
         : [];
 
     // 최초 권한과 임시 권한의 ID 집합 비교
-    const isDirty = hasLoadedRoles && (
+    const isDirty = hasLoadedRoles && !isProtectedTarget && (
         originalRoleIds.size !== assignedRoleIds.size ||
         Array.from(originalRoleIds).some(
             (id) => !assignedRoleIds.has(id)
@@ -520,7 +525,7 @@ function UserRolesPageContent() {
      */
     function canMoveToAssigned(role: UserRole) {
 
-        if (!hasLoadedRoles || rolesLoading || saving) {
+        if (!hasLoadedRoles || isProtectedTarget || rolesLoading || saving) {
             return false;
         }
 
@@ -541,7 +546,7 @@ function UserRolesPageContent() {
      */
     function canMoveToAvailable(role: UserRole) {
 
-        if (!hasLoadedRoles || rolesLoading || saving) {
+        if (!hasLoadedRoles || isProtectedTarget || rolesLoading || saving) {
             return false;
         }
 
@@ -679,6 +684,7 @@ function UserRolesPageContent() {
 
         if (
             !hasLoadedRoles ||
+            isProtectedTarget ||
             !isDirty ||
             savingRef.current
         ) {
@@ -708,6 +714,7 @@ function UserRolesPageContent() {
         if (
             !canRead ||
             !hasLoadedRoles ||
+            isProtectedTarget ||
             !isDirty ||
             selectedUserId === null ||
             rolesLoading ||
@@ -941,6 +948,7 @@ function UserRolesPageContent() {
                             availableRoles={availableRoles}
                             assignedRoles={visibleAssignedRoles}
                             searchKeyword={roleSearchKeyword}
+                            readOnlyTarget={isProtectedTarget}
                             canAssign={canAssign}
                             canRemove={canRemove}
                             isDirty={isDirty}

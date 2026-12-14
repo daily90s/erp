@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { Prisma } from "@/generated/prisma/client";
 import {
+    EmployeeServiceError,
     updateEmployee,
     deleteEmployee,
 } from "@/features/employees/service";
@@ -177,7 +178,8 @@ export async function PUT(
                 : birthDate || null,
             hireDate,
             employmentStatus.trim(),
-            canUpdatePersonal
+            canUpdatePersonal,
+            auth.user.userId
         );
 
         return NextResponse.json({
@@ -186,6 +188,9 @@ export async function PUT(
         });
 
     } catch (error) {
+        if (error instanceof EmployeeServiceError) {
+            return NextResponse.json({ success: false, message: error.message }, { status: error.status });
+        }
         console.error("사원 수정 오류:", error);
 
         // Service 개인정보 수정 권한 위반 처리
@@ -290,7 +295,7 @@ export async function DELETE(
         }
 
         // Service 호출
-        const employee = await deleteEmployee(employeeId);
+        const employee = await deleteEmployee(employeeId, auth.user.userId);
 
         // 삭제 결과 반환
         return NextResponse.json({
@@ -300,6 +305,9 @@ export async function DELETE(
         });
 
     } catch (error) {
+        if (error instanceof EmployeeServiceError) {
+            return NextResponse.json({ success: false, message: error.message }, { status: error.status });
+        }
         console.error("사원 삭제 오류:", error);
 
         // Prisma 오류 처리

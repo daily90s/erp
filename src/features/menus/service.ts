@@ -12,6 +12,7 @@ import {
     getProtectedMenuIds,
     isMenuAvailable,
     isAdminOnlyMenu,
+    isSystemManagementMenu,
 } from "@/features/menus/policy";
 
 import {
@@ -742,7 +743,7 @@ async function validateAdminOnlyMenuManagement(
     );
 
     // 일반 메뉴는 기존 권한 검사 정책 적용
-    if (!isAdminOnlyMenu(menuId, menuMap)) {
+    if (!isSystemManagementMenu(menuId, menuMap) && !isAdminOnlyMenu(menuId, menuMap)) {
         return;
     }
 
@@ -753,11 +754,12 @@ async function validateAdminOnlyMenuManagement(
             tx
         );
 
-    if (!effectivePermissions.roles.includes("ADMIN")) {
+    if (!effectivePermissions.canAccessSystemManagement ||
+        (isAdminOnlyMenu(menuId, menuMap) && !effectivePermissions.roles.includes("ADMIN"))) {
         throw new MenuServiceError(
             "ADMIN_MENU_MANAGEMENT_FORBIDDEN",
             403,
-            "관리자 전용 메뉴는 ADMIN만 관리할 수 있습니다."
+            "시스템 관리 메뉴를 관리할 권한이 없습니다."
         );
     }
 }

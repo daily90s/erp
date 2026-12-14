@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import {
+    EmployeeServiceError,
     getEmployees,
     createEmployee,
     getEmployeeReferences,
@@ -123,6 +124,9 @@ export async function GET(request: Request) {
         });
 
     } catch (error) {
+        if (error instanceof EmployeeServiceError) {
+            return NextResponse.json({ success: false, message: error.message }, { status: error.status });
+        }
 
         // 사원 목록 조회 오류 기록
         console.error("사원 목록 조회 오류:", error);
@@ -248,7 +252,8 @@ export async function POST(request: Request) {
             mobilePhone?.trim() || null,
             birthDate || null,
             hireDate,
-            employmentStatus.trim()
+            employmentStatus.trim(),
+            auth.user.userId
         );
 
         // 등록 결과 반환
@@ -261,6 +266,9 @@ export async function POST(request: Request) {
         );
 
     } catch (error) {
+        if (error instanceof EmployeeServiceError) {
+            return NextResponse.json({ success: false, message: error.message }, { status: error.status });
+        }
 
         // 사원 등록 오류 기록
         console.error("사원 등록 오류:", error);

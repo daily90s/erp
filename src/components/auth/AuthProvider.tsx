@@ -67,6 +67,7 @@ export interface CurrentUser {
 
     // 사용자의 유효 권한 코드 목록
     roles: string[];
+    canAccessSystemManagement: boolean;
 
     // 접근 가능한 메뉴 코드 목록
     menus: string[];
@@ -287,6 +288,9 @@ function isCurrentUser(
 
         "roles" in value &&
         isStringArray(value.roles) &&
+
+        "canAccessSystemManagement" in value &&
+        typeof value.canAccessSystemManagement === "boolean" &&
 
         "menus" in value &&
         isStringArray(value.menus) &&

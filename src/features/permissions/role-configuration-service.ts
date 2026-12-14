@@ -1,3 +1,4 @@
+import { getSystemManagementAccess } from "@/lib/system-management-policy";
 import { prisma } from "@/lib/prisma";
 import { lockAdminRole } from "@/lib/db-lock";
 import { getAffectedPermissionUserIds } from "@/features/permissions/affected-users";
@@ -23,7 +24,7 @@ import type {
  * 상세 권한 설정 요청자 검증
  *
  * - 활성 사용자 확인
- * - 직접 부여된 활성 ADMIN 시스템 권한 확인
+ * - ADMIN 또는 활성 시스템 관리 부서 소속 확인
  * - 감사 정보에 사용할 사원 ID 반환
  */
 export async function validatePermissionConfigurationAdmin(
@@ -39,17 +40,6 @@ export async function validatePermissionConfigurationAdmin(
             employee_id: true,
             is_active: true,
 
-            user_roles: {
-                select: {
-                    roles: {
-                        select: {
-                            role_code: true,
-                            is_system: true,
-                            use_yn: true,
-                        },
-                    },
-                },
-            },
         },
     });
 
@@ -58,15 +48,10 @@ export async function validatePermissionConfigurationAdmin(
         throw new Error("REQUESTER_INACTIVE");
     }
 
-    // 직접 부여된 ADMIN 시스템 권한 확인
-    const isAdmin = requester.user_roles.some(
-        (userRole) =>
-            userRole.roles.role_code === "ADMIN" &&
-            userRole.roles.is_system &&
-            userRole.roles.use_yn === "Y"
-    );
-
-    if (!isAdmin) {
+    // ADMIN 또는 활성 시스템 관리 부서 소속 여부를 DB에서 재검증합니다.
+    const access = await getSystemManagementAccess(currentUserId, db);
+    if (!access.canAccessSystemManagement) {
+        // 기존 API의 403 오류 계약을 유지합니다.
         throw new Error("ADMIN_PERMISSION_REQUIRED");
     }
 

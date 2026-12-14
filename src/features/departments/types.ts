@@ -9,6 +9,7 @@ export interface Department {
     department_code: string;  // 부서 코드
     department_name: string;  // 부서명
     use_yn: "Y" | "N";        // 사용 여부
+    is_system_mgr?: boolean; // ADMIN 조회 및 수정 전용
     create_dt?: string;
     update_dt?: string | null;
 }

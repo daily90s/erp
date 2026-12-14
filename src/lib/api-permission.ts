@@ -355,3 +355,52 @@ export async function requireAdmin(): Promise<PermissionCheckResult> {
         effectivePermissions,
     };
 }
+
+/** 시스템 관리 영역 접근 권한 검증 */
+export async function requireSystemManagement(): Promise<PermissionCheckResult> {
+
+    // 1. 로그인 인증 및 계정 활성 상태 확인
+    const user = await getAuthenticatedUser();
+
+    if (!user) {
+        return {
+            success: false,
+            response: NextResponse.json(
+                {
+                    success: false,
+                    message: "로그인이 필요합니다.",
+                },
+                {
+                    status: 401,
+                }
+            ),
+        };
+    }
+
+    // 2. 사용자의 유효 권한 조회
+    const effectivePermissions =
+        await getEffectivePermissions(user.userId);
+
+    // 3. ADMIN 시스템 권한 확인
+    if (!effectivePermissions.canAccessSystemManagement) {
+        return {
+            success: false,
+            response: NextResponse.json(
+                {
+                    success: false,
+                    message: "시스템 관리 권한이 필요합니다.",
+                },
+                {
+                    status: 403,
+                }
+            ),
+        };
+    }
+
+    // 4. 인증 및 관리자 권한 검사 성공
+    return {
+        success: true,
+        user,
+        effectivePermissions,
+    };
+}

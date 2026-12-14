@@ -22,6 +22,8 @@ export interface User {
     employee_id: number;
     login_id: string;
     is_active: boolean;
+    /** 서버에서 판정한 시스템 ADMIN 보호 여부 (목록 응답 기준) */
+    is_protected_admin?: boolean;
     last_login_dt: string | null;
     create_dt: string;
 

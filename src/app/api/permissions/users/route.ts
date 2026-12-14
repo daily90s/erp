@@ -13,7 +13,7 @@ import {
  *
  * - 로그인 인증 필요
  * - 사용자별 예외 권한 조회 권한 필요
- * - ADMIN 권한 필요
+ * - 시스템 관리 권한 필요
  * - 활성 사용자만 조회
  * - ADMIN 사용자는 설정 대상에서 제외
  * - 사원, 부서 및 역할 정보 포함
@@ -38,7 +38,7 @@ export async function GET() {
          * 2. 사용자별 예외 권한 설정 대상 조회
          *
          * 서비스 내부에서 요청자의
-         * 활성 상태 및 ADMIN 권한을 재검증합니다.
+         * 활성 상태 및 시스템 관리 권한을 재검증합니다.
          */
         const users =
             await getPermissionConfigurationUsers(
@@ -88,7 +88,7 @@ export async function GET() {
                     );
 
                 /**
-                 * ADMIN 권한 부족
+                 * 시스템 관리 권한 부족
                  */
                 case "ADMIN_PERMISSION_REQUIRED":
 

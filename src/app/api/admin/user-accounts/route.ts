@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getUsers } from "@/features/users/service";
-import { requireAdmin } from "@/lib/api-permission";
+import { requireSystemManagement } from "@/lib/api-permission";
 
 /**
  * 관리자 전용 계정 목록 조회 API
@@ -8,7 +8,7 @@ import { requireAdmin } from "@/lib/api-permission";
  * GET /api/admin/user-accounts
  *
  * - 관리자 도구의 계정 관리 화면에서 사용
- * - 활성 시스템 ADMIN 권한을 가진 사용자만 접근 가능
+ * - ADMIN 또는 유효한 시스템 관리 담당자 접근 가능
  * - 기존 사용자 목록 조회 서비스 재사용
  * - 활성 및 비활성 사용자 계정 모두 조회
  * - 연결된 사원 및 소속 부서 정보 포함
@@ -27,11 +27,11 @@ export async function GET() {
          * 1. JWT 유효성 검증
          * 2. DB 사용자 계정 활성 상태 검증
          * 3. 인증 버전 및 인증 유형 검증
-         * 4. 활성 시스템 ADMIN 권한 확인
+         * 4. 시스템 관리 접근 권한 확인
          * 5. 인증 실패 시 HTTP 401 반환
          * 6. 관리자 권한 부족 시 HTTP 403 반환
          */
-        const auth = await requireAdmin();
+        const auth = await requireSystemManagement();
 
         if (!auth.success) {
             return auth.response;

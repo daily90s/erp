@@ -22,7 +22,8 @@ import {
  */
 export default function DepartmentsPage() {
     // 공통 인증 Context에서 상세 기능 권한 확인
-    const { hasPermission } = useAuth();
+    const { hasPermission, hasRole } = useAuth();
+    const isAdmin = hasRole("ADMIN");
 
     const canRead = hasPermission("ORG_DEPARTMENT_READ");
     const canCreate = hasPermission("ORG_DEPARTMENT_CREATE");
@@ -141,6 +142,9 @@ export default function DepartmentsPage() {
         }
     }, [canCreate, canEdit]);
 
+    // ADMIN 권한 변경 시 이전 설정값을 가진 수정 팝업을 닫습니다.
+    useEffect(() => { setEditingDepartment(null); }, [isAdmin]);
+
     /**
      * 부서 목록 조회 및 화면 상태 갱신
      *
@@ -192,7 +196,7 @@ export default function DepartmentsPage() {
         }
 
         void fetchDepartments();
-    }, [canRead]);
+    }, [canRead, isAdmin]);
 
     /**
      * 부서 등록 처리
@@ -280,7 +284,8 @@ export default function DepartmentsPage() {
                 editingDepartment.department_id,
                 departmentCode,
                 departmentName,
-                editingDepartment.use_yn
+                editingDepartment.use_yn,
+                isAdmin ? editingDepartment.is_system_mgr : undefined
             );
 
             // 수정 팝업 닫기
@@ -381,6 +386,7 @@ export default function DepartmentsPage() {
 
             {/* 부서 목록 테이블 */}
             <DepartmentTable
+                isAdmin={isAdmin}
                 departments={canRead ? paginatedDepartments : []}
                 loading={canRead && loading}
                 canEdit={canEdit}
@@ -462,6 +468,7 @@ export default function DepartmentsPage() {
             {canEdit && editingDepartment && (
                 <DepartmentForm
                     mode="edit"
+                    isAdmin={isAdmin}
                     department={editingDepartment}
                     canUpdate={canUpdate}
                     canDelete={canDelete}

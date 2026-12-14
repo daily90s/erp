@@ -1,3 +1,4 @@
+import { getSystemManagementAccess } from "@/lib/system-management-policy";
 import { prisma } from "@/lib/prisma";
 import type { SidebarMenu } from "@/features/permissions/types";
 import type { Prisma } from "@/generated/prisma/client";
@@ -6,7 +7,7 @@ import {
     GENERAL_PERMISSION_CODES,
     PROTECTED_MENU_CODES,
     isMenuAvailable,
-    isAdminOnlyMenu,
+    isSystemManagementMenu,
 } from "@/features/menus/policy";
 
 /**
@@ -151,6 +152,9 @@ export async function getEffectiveRoles(
  */
 export interface EffectivePermissions {
 
+    // 시스템 관리 영역 접근 가능 여부
+    canAccessSystemManagement: boolean;
+
     // 직접 부여 및 상속된 유효 권한
     roles: string[];
 
@@ -202,16 +206,13 @@ export async function getEffectivePermissions(
     const roleCodes =
         roles.map((role) => role.role_code);
 
-    // 시스템 관리자 권한 확인
-    const isAdmin = roles.some(
-        (role) =>
-            role.role_code === "ADMIN" &&
-            role.is_system
-    );
+    // 실제 ADMIN 및 시스템 관리 부서 정책을 동일한 DB 객체로 확인
+    const { isAdmin, canAccessSystemManagement } =
+        await getSystemManagementAccess(userId, db);
 
-    // 유효 권한이 없는 경우 접근 불가
-    if (roleIds.length === 0) {
+    if (roleIds.length === 0 && !canAccessSystemManagement) {
         return {
+            canAccessSystemManagement: false,
             roles: [],
             menus: [],
             permissions: [],
@@ -273,8 +274,8 @@ export async function getEffectivePermissions(
                 menuMap
             ) &&
             (
-                isAdmin ||
-                !isAdminOnlyMenu(
+                canAccessSystemManagement ||
+                !isSystemManagementMenu(
                     menu.menu_id,
                     menuMap
                 )
@@ -328,6 +329,18 @@ export async function getEffectivePermissions(
                     roleMenu.menu_id
                 );
             }
+        }
+    }
+
+    // 일반 업무 기능은 기존 ROLE 메뉴 연결을 기준으로 산정합니다.
+    const roleAccessibleMenuIds = new Set(accessibleMenuIds);
+    const systemMenuIds = new Set<number>();
+    for (const menuId of availableScreenMenuIds) {
+        if (isSystemManagementMenu(menuId, menuMap)) {
+            systemMenuIds.add(menuId);
+        }
+        if (canAccessSystemManagement) {
+            accessibleMenuIds.add(menuId);
         }
     }
 
@@ -464,34 +477,19 @@ export async function getEffectivePermissions(
      * - 직접 부여 및 상속 권한 반영
      * - ADMIN은 사용 가능한 전체 상세 기능 허용
      */
-    const permissions =
-        await db.permissions.findMany({
-            where: {
-                use_yn: "Y",
-
-                menu_id: {
-                    in: Array.from(
-                        accessibleMenuIds
-                    ),
-                },
-
-                // 일반 권한은 부여된 상세 기능만 조회
-                ...(isAdmin
-                    ? {}
-                    : {
-                        role_permissions: {
-                            some: {
-                                role_id: {
-                                    in: roleIds,
-                                },
-                            },
-                        },
-                    }),
-            },
-            select: {
-                permission_code: true,
-            },
-        });
+    const permissions = await db.permissions.findMany({
+        where: {
+            use_yn: "Y",
+            ...(isAdmin ? { menu_id: { in: Array.from(accessibleMenuIds) } } : {
+                OR: [
+                    { menu_id: { in: Array.from(roleAccessibleMenuIds).filter(id => !systemMenuIds.has(id)) },
+                      role_permissions: { some: { role_id: { in: roleIds } } } },
+                    ...(canAccessSystemManagement ? [{ menu_id: { in: Array.from(systemMenuIds) } }] : []),
+                ],
+            }),
+        },
+        select: { permission_code: true },
+    });
 
     /**
      * 9. 기본 조회 권한 산출
@@ -674,7 +672,7 @@ export async function getEffectivePermissions(
                 // 메뉴 접근 권한이 없는 경우
                 // 사용자별 예외 허용 적용 제외
                 if (
-                    !accessibleMenuIds.has(
+                    !roleAccessibleMenuIds.has(
                         permission.menu_id
                     )
                 ) {
@@ -725,6 +723,7 @@ export async function getEffectivePermissions(
      * 12. 최종 접근 권한 반환
      */
     return {
+        canAccessSystemManagement,
         roles: roleCodes,
 
         menus: menuCodes,

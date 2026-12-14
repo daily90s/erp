@@ -20,6 +20,7 @@ import {
     type EmployeeBasicInfoInput,
 } from "@/lib/validation";
 
+import { getSystemManagementAccess } from "@/lib/system-management-policy";
 import { lockAdminRole } from "@/lib/db-lock";
 import { getEffectivePermissions } from "@/features/permissions/service";
 
@@ -43,7 +44,7 @@ export type RegisterBasicInfo = EmployeeBasicInfoInput;
  * - 비밀번호 해시 및 불필요한 개인정보 제외
  */
 export async function getUsers() {
-    return prisma.users.findMany({
+    const users = await prisma.users.findMany({
         select: {
             user_id: true,
             employee_id: true,
@@ -77,6 +78,7 @@ export async function getUsers() {
                             role_id: true,
                             role_code: true,
                             role_name: true,
+                            is_system: true,
                             use_yn: true,
                         },
                     },
@@ -95,6 +97,13 @@ export async function getUsers() {
             user_id: "desc",
         },
     });
+    // 비활성 ADMIN 역할도 보호 대상으로 분류합니다.
+    return users.map((user) => ({
+        ...user,
+        is_protected_admin: user.user_roles.some(
+            ({ roles }) => roles.role_code === "ADMIN" && roles.is_system
+        ),
+    }));
 }
 
 /**
@@ -794,7 +803,7 @@ export async function updateUser(
          *
          * ADMIN_ACCOUNT:
          * - 관리자 전용 계정 관리 기능에서 호출
-         * - 활성 ADMIN 시스템 권한 보유 여부 검사
+         * - 시스템 관리 접근 권한 검사
          *
          * API에서 권한을 검사하더라도
          * DB Lock 획득 이전에 요청자의 권한이
@@ -840,13 +849,14 @@ export async function updateUser(
             /**
              * 관리자 전용 계정 관리 권한 검사
              *
-             * - 활성 ADMIN 시스템 권한 보유자만 허용
+             * - ADMIN 또는 유효한 시스템 관리 담당자 허용
              * - 일반 사용자 수정 권한과 별도로 검사
              * - SYS_USER_UPDATE 권한만으로 접근 불가
              */
-            if (!isAuthenticatedUserAdmin) {
+            const access = await getSystemManagementAccess(authenticatedUserId, tx);
+            if (!access.canAccessSystemManagement) {
                 throw new Error(
-                    "관리자만 계정 상태를 변경할 수 있습니다."
+                    "시스템 관리 권한이 필요합니다."
                 );
             }
 

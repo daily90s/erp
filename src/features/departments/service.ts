@@ -1,4 +1,15 @@
 import { prisma } from "@/lib/prisma";
+import { lockAdminRole } from "@/lib/db-lock";
+import { getSystemManagementAccess, isSystemManagementDepartment } from "@/lib/system-management-policy";
+import { getEffectivePermissions } from "@/features/permissions/service";
+import { publishPermissionChangedEvent } from "@/lib/events";
+
+export class DepartmentServiceError extends Error {
+    constructor(public readonly code: string, public readonly status: number, message: string) {
+        super(message);
+        this.name = "DepartmentServiceError";
+    }
+}
 
 /**
  * 부서 목록 조건 조회
@@ -55,6 +66,7 @@ export async function createDepartment(
         data: {
             department_code: departmentCode,
             department_name: departmentName,
+            is_system_mgr: false,
             use_yn: useYn,
         },
     });
@@ -76,38 +88,56 @@ export async function updateDepartment(
     departmentId: number,
     departmentCode: string,
     departmentName: string,
-    useYn: "Y" | "N"
+    useYn: "Y" | "N",
+    currentUserId: number,
+    isSystemMgr?: boolean
 ) {
-    return prisma.departments.update({
-        // 수정 대상 부서 지정 (WHERE 조건)
-        where: {
-            department_id: departmentId,
-        },
-
-        // 수정할 컬럼 및 값 (SET 절)
-        data: {
-            department_code: departmentCode,
-            department_name: departmentName,
-            use_yn: useYn,
-            update_dt: new Date(), // 수정 일시 기록
-        },
+    const result = await prisma.$transaction(async tx => {
+        // 권한 변경과 부서 이동의 공통 잠금 순서를 유지합니다.
+        await lockAdminRole(tx);
+        const access = await getSystemManagementAccess(currentUserId, tx);
+        const permissions = await getEffectivePermissions(currentUserId, tx);
+        if (!permissions.permissions.includes("ORG_DEPARTMENT_UPDATE")) {
+            throw new DepartmentServiceError("FORBIDDEN", 403, "부서 수정 권한이 없습니다.");
+        }
+        const current = await tx.departments.findUniqueOrThrow({ where: { department_id: departmentId } });
+        if (!access.isAdmin && (isSystemMgr !== undefined || (current.is_system_mgr && current.use_yn !== useYn))) {
+            throw new DepartmentServiceError("SYSTEM_MANAGEMENT_FORBIDDEN", 403, "ADMIN만 시스템 관리 권한 또는 해당 부서 상태를 변경할 수 있습니다.");
+        }
+        const department = await tx.departments.update({
+            where: { department_id: departmentId },
+            data: {
+                department_code: departmentCode,
+                department_name: departmentName,
+                use_yn: useYn,
+                ...(isSystemMgr !== undefined ? { is_system_mgr: isSystemMgr } : {}),
+                update_dt: new Date(),
+            },
+        });
+        // 실제 유효 권한이 변경된 경우에만 연결된 사용자에게 알립니다.
+        const affected = isSystemManagementDepartment(current) !== isSystemManagementDepartment(department)
+            ? await tx.users.findMany({ where: { employees: { department_id: departmentId } }, select: { user_id: true } })
+            : [];
+        return { department, userIds: affected.map(user => user.user_id) };
     });
+    if (result.userIds.length) await publishPermissionChangedEvent({ scope: "USERS", userIds: result.userIds });
+    return result.department;
 }
 
-/**
- * 부서 정보 삭제
- *
- * 부서 ID(PK)를 기준으로 해당 부서를 삭제합니다.
- *
- * @param departmentId - 삭제할 부서의 고유 ID (PK)
- * @returns 삭제된 부서 정보
- */
-export async function deleteDepartment(departmentId: number) {
-    return prisma.departments.delete({
-        // 삭제 대상 부서 지정 (WHERE 조건)
-        where: {
-            department_id: departmentId,
-        },
+/** 시스템 관리 부서 삭제는 ADMIN에게만 허용합니다. */
+export async function deleteDepartment(departmentId: number, currentUserId: number) {
+    return prisma.$transaction(async tx => {
+        await lockAdminRole(tx);
+        const access = await getSystemManagementAccess(currentUserId, tx);
+        const permissions = await getEffectivePermissions(currentUserId, tx);
+        if (!permissions.permissions.includes("ORG_DEPARTMENT_DELETE")) {
+            throw new DepartmentServiceError("FORBIDDEN", 403, "부서 삭제 권한이 없습니다.");
+        }
+        const current = await tx.departments.findUniqueOrThrow({ where: { department_id: departmentId } });
+        if (current.is_system_mgr && !access.isAdmin) {
+            throw new DepartmentServiceError("SYSTEM_MANAGEMENT_FORBIDDEN", 403, "ADMIN만 시스템 관리 부서를 삭제할 수 있습니다.");
+        }
+        return tx.departments.delete({ where: { department_id: departmentId } });
     });
 }
 

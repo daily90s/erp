@@ -9,7 +9,7 @@ import { publishPermissionChangedEvent } from "@/lib/events";
  *
  * - 로그인 인증 필요
  * - 사용자 권한 해제 권한 필요
- * - ADMIN 권한 해제는 서비스에서 별도 검증
+ * - ADMIN 권한 해제 및 ADMIN 대상 변경은 서비스에서 별도 검증
  * - 기본 USER 권한 해제 금지
  * - 자신의 ADMIN 권한 해제 금지
  * - 마지막 활성 ADMIN 권한 해제 금지

@@ -158,13 +158,8 @@ export default function UserTable({
             return false;
         }
 
-        // 대상 사용자의 ADMIN 권한 보유 여부
-        const isTargetAdmin = user.user_roles.some(
-            (item) => item.roles.role_code === "ADMIN"
-        );
-
-        // ADMIN 계정 보호
-        if (isTargetAdmin && !isAdmin) {
+        // 서버의 ADMIN 보호 판정을 사용하며, 누락 시 변경을 차단합니다.
+        if (!isAdmin && user.is_protected_admin !== false) {
             return false;
         }
 

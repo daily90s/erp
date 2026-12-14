@@ -60,6 +60,7 @@ export default function AccountManagementPage() {
 
     const currentUserId = user?.userId ?? null;
     const isAdmin = hasRole("ADMIN");
+    const canAccessSystemManagement = user?.canAccessSystemManagement === true;
 
     /**
      * 계정 목록 상태
@@ -129,10 +130,10 @@ export default function AccountManagementPage() {
         const requestId = ++requestIdRef.current;
 
         /**
-         * 관리자 권한이 없는 경우
+         * 시스템 관리 권한이 없는 경우
          * 계정 목록을 조회하지 않는다.
          */
-        if (!isAdmin || !currentUserId) {
+        if (!canAccessSystemManagement || !currentUserId) {
 
             setUsers([]);
             setSelectedUserId(null);
@@ -185,7 +186,7 @@ export default function AccountManagementPage() {
 
         }
 
-    }, [isAdmin, currentUserId]);
+    }, [canAccessSystemManagement, currentUserId]);
 
     /**
      * 최초 화면 진입 및 로그인 사용자,
@@ -213,10 +214,10 @@ export default function AccountManagementPage() {
     /**
      * 검색 조건에 따른 계정 목록 필터링
      *
-     * 관리자 권한이 없는 경우에는
+     * 시스템 관리 권한이 없는 경우에는
      * 기존 State에 데이터가 남아 있더라도 표시하지 않는다.
      */
-    const filteredUsers = isAdmin && currentUserId
+    const filteredUsers = canAccessSystemManagement && currentUserId
         ? users.filter((account) => {
 
             const keyword =
@@ -339,10 +340,11 @@ export default function AccountManagementPage() {
      * 최종 권한 및 관리자 보호 정책은 서버에서 검증한다.
      */
     const canChangeActivation =
-        isAdmin &&
+        canAccessSystemManagement &&
         !!currentUserId &&
         selectedUser !== null &&
         !disabled &&
+        (isAdmin || ("is_protected_admin" in selectedUser && selectedUser.is_protected_admin === false)) &&
         !(isSelfSelected && selectedUser.is_active);
 
     /**
@@ -360,7 +362,7 @@ export default function AccountManagementPage() {
         condition: AccountSearchCondition
     ) {
 
-        if (disabled || !isAdmin) {
+        if (disabled || !canAccessSystemManagement) {
             return;
         }
 
@@ -376,7 +378,7 @@ export default function AccountManagementPage() {
      */
     function handleSelect(userId: number) {
 
-        if (disabled || !isAdmin) {
+        if (disabled || !canAccessSystemManagement) {
             return;
         }
 
@@ -515,12 +517,12 @@ export default function AccountManagementPage() {
     );
 
     /**
-     * 관리자 권한이 없는 경우 접근 제한 화면 표시
+     * 시스템 관리 권한이 없는 경우 접근 제한 화면 표시
      *
      * API에서도 관리자 권한을 별도로 검증하므로
      * 화면 접근 제한만으로 보안을 처리하지 않는다.
      */
-    if (!isAdmin || !currentUserId) {
+    if (!canAccessSystemManagement || !currentUserId) {
 
         return (
             <div className="flex w-full flex-col gap-6">
@@ -540,7 +542,7 @@ export default function AccountManagementPage() {
                     </p>
 
                     <p className="mt-2 text-sm text-slate-500">
-                        관리자만 이용할 수 있는 메뉴입니다.
+                        시스템 관리 권한이 필요한 메뉴입니다.
                     </p>
                 </div>
 

@@ -15,7 +15,7 @@ import {
  *
  * - 로그인 인증 필요
  * - 상세 권한 설정 조회 권한 필요
- * - ADMIN 권한 필요
+ * - 시스템 관리 권한 필요
  * - 활성 역할만 조회
  * - ADMIN 역할은 설정 대상에서 제외
  */
@@ -38,7 +38,7 @@ export async function GET() {
          * 2. 상세 권한 설정 대상 역할 목록 조회
          *
          * 서비스 내부에서 요청자의
-         * 활성 상태 및 ADMIN 권한을 재검증합니다.
+         * 활성 상태 및 시스템 관리 권한을 재검증합니다.
          */
         const roles =
             await getPermissionConfigurationRoles(
@@ -78,7 +78,7 @@ export async function GET() {
                     );
 
                 /**
-                 * ADMIN 권한 부족
+                 * 시스템 관리 권한 부족
                  */
                 case "ADMIN_PERMISSION_REQUIRED":
 

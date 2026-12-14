@@ -1,5 +1,14 @@
+
+// ADMIN 이외의 응답에서는 시스템 관리 설정값을 제외합니다.
+function visibleDepartment<T extends { is_system_mgr: boolean }>(department: T, isAdmin: boolean) {
+    if (isAdmin) return department;
+    const { is_system_mgr: _systemFlag, ...visible } = department;
+    return visible;
+}
+
 import { NextResponse } from "next/server";
 import {
+    DepartmentServiceError,
     updateDepartment,
     deleteDepartment,
 } from "@/features/departments/service";
@@ -53,6 +62,15 @@ export async function PUT(
         const departmentCode = body.department_code;
         const departmentName = body.department_name;
         const useYn = body.use_yn;
+        const isSystemMgr = body.is_system_mgr;
+        if (Object.prototype.hasOwnProperty.call(body, "is_system_mgr")) {
+            if (!auth.effectivePermissions.roles.includes("ADMIN")) {
+                return NextResponse.json({ success: false, message: "ADMIN만 시스템 관리 권한을 설정할 수 있습니다." }, { status: 403 });
+            }
+            if (typeof isSystemMgr !== "boolean") {
+                return NextResponse.json({ success: false, message: "시스템 관리 권한은 boolean 값이어야 합니다." }, { status: 400 });
+            }
+        }
 
         /**
          * 입력값 유효성 검사
@@ -86,15 +104,20 @@ export async function PUT(
             departmentCode.trim(),
             departmentName.trim(),
             useYn,
+            auth.user.userId,
+            isSystemMgr,
         );
 
         // 수정 결과 반환
         return NextResponse.json({
             success: true,
-            data: department,
+            data: visibleDepartment(department, auth.effectivePermissions.roles.includes("ADMIN")),
         });
 
     } catch (error) {
+        if (error instanceof DepartmentServiceError) {
+            return NextResponse.json({ success: false, message: error.message, code: error.code }, { status: error.status });
+        }
         // 부서 수정 오류 기록
         console.error("부서 수정 오류:", error);
 
@@ -186,16 +209,19 @@ export async function DELETE(
         }
 
         // Service 호출하여 부서 삭제
-        const department = await deleteDepartment(departmentId);
+        const department = await deleteDepartment(departmentId, auth.user.userId);
 
         // 삭제 결과 반환
         return NextResponse.json({
             success: true,
             message: "부서 삭제 성공",
-            data: department,
+            data: visibleDepartment(department, auth.effectivePermissions.roles.includes("ADMIN")),
         });
 
     } catch (error) {
+        if (error instanceof DepartmentServiceError) {
+            return NextResponse.json({ success: false, message: error.message, code: error.code }, { status: error.status });
+        }
         // 부서 삭제 오류 기록
         console.error("부서 삭제 오류:", error);
 

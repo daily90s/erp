@@ -1,4 +1,22 @@
 import { prisma } from "@/lib/prisma";
+import { lockAdminRole } from "@/lib/db-lock";
+import { getSystemManagementAccess, isSystemManagementDepartment } from "@/lib/system-management-policy";
+import { getEffectivePermissions } from "@/features/permissions/service";
+import { publishPermissionChangedEvent } from "@/lib/events";
+import type { Prisma } from "@/generated/prisma/client";
+
+export class EmployeeServiceError extends Error {
+    constructor(public readonly status: number, message: string) { super(message); }
+}
+
+// 비활성 ADMIN ROLE도 보호 대상으로 판단합니다.
+async function getEmployeeTarget(tx: Prisma.TransactionClient, employeeId: number) {
+    return tx.employees.findUniqueOrThrow({ where: { employee_id: employeeId }, select: {
+        departments: { select: { is_system_mgr: true, use_yn: true } },
+        users: { select: { user_id: true, user_roles: { where: { roles: { role_code: "ADMIN", is_system: true } }, select: { role_id: true } } } },
+    } });
+}
+
 
 /**
  * 사원 등록·수정·삭제 공통 반환 컬럼
@@ -115,9 +133,17 @@ export async function createEmployee(
     mobilePhone: string | null,
     birthDate: string | null,
     hireDate: string,
-    employmentStatus: string
+    employmentStatus: string,
+    currentUserId: number
 ) {
-    return prisma.employees.create({
+    return prisma.$transaction(async tx => {
+        await lockAdminRole(tx);
+        const access = await getSystemManagementAccess(currentUserId, tx);
+        const permissions = await getEffectivePermissions(currentUserId, tx);
+        if (!permissions.permissions.includes("HR_EMPLOYEE_CREATE")) throw new EmployeeServiceError(403, "사원 등록 권한이 없습니다.");
+        const department = await tx.departments.findUniqueOrThrow({ where: { department_id: departmentId } });
+        if (department.is_system_mgr && !access.isAdmin) throw new EmployeeServiceError(403, "ADMIN만 시스템 관리 부서에 사원을 등록할 수 있습니다.");
+        return tx.employees.create({
         data: {
             employee_number: employeeNumber,
             employee_name: employeeName,
@@ -133,6 +159,7 @@ export async function createEmployee(
 
         // 개인정보를 제외한 등록 결과 반환
         select: employeeMutationSelect,
+        });
     });
 }
 
@@ -166,8 +193,19 @@ export async function updateEmployee(
     birthDate: string | null | undefined,
     hireDate: string,
     employmentStatus: string,
-    canUpdatePersonal: boolean = false
+    canUpdatePersonal: boolean,
+    currentUserId: number
 ) {
+    const result = await prisma.$transaction(async tx => {
+    await lockAdminRole(tx);
+    const access = await getSystemManagementAccess(currentUserId, tx);
+    const permissions = await getEffectivePermissions(currentUserId, tx);
+    if (!permissions.permissions.some(code => code === "HR_EMPLOYEE_UPDATE_BASIC" || code === "HR_EMPLOYEE_UPDATE_ALL")) throw new EmployeeServiceError(403, "사원 수정 권한이 없습니다.");
+    canUpdatePersonal = canUpdatePersonal && permissions.permissions.includes("HR_EMPLOYEE_UPDATE_ALL");
+    const current = await getEmployeeTarget(tx, employeeId);
+    const next = await tx.departments.findUniqueOrThrow({ where: { department_id: departmentId } });
+    const effectiveChanged = isSystemManagementDepartment(current.departments) !== isSystemManagementDepartment(next);
+    if (!access.isAdmin && (current.departments.is_system_mgr !== next.is_system_mgr || effectiveChanged || (current.users?.user_roles.length ?? 0) > 0)) throw new EmployeeServiceError(403, "ADMIN 보호 대상 또는 시스템 관리 부서 변경은 ADMIN만 가능합니다.");
     // 개인정보 수정 권한 위반 차단
     if (
         !canUpdatePersonal &&
@@ -180,7 +218,7 @@ export async function updateEmployee(
         throw new Error("PERSONAL_UPDATE_FORBIDDEN");
     }
 
-    return prisma.employees.update({
+    const employee = await tx.employees.update({
         where: {
             employee_id: employeeId,
         },
@@ -221,6 +259,10 @@ export async function updateEmployee(
         // 개인정보를 제외한 수정 결과 반환
         select: employeeMutationSelect,
     });
+    return { employee, userId: effectiveChanged ? current.users?.user_id : undefined };
+    });
+    if (result.userId !== undefined) await publishPermissionChangedEvent({ scope: "USERS", userIds: [result.userId] });
+    return result.employee;
 }
 
 /**
@@ -231,14 +273,22 @@ export async function updateEmployee(
  * @param employeeId - 삭제할 사원의 고유 ID (PK)
  * @returns 삭제된 사원 기본 정보
  */
-export async function deleteEmployee(employeeId: number) {
-    return prisma.employees.delete({
+export async function deleteEmployee(employeeId: number, currentUserId: number) {
+    return prisma.$transaction(async tx => {
+        await lockAdminRole(tx);
+        const access = await getSystemManagementAccess(currentUserId, tx);
+        const permissions = await getEffectivePermissions(currentUserId, tx);
+        if (!permissions.permissions.includes("HR_EMPLOYEE_DELETE")) throw new EmployeeServiceError(403, "사원 삭제 권한이 없습니다.");
+        const current = await getEmployeeTarget(tx, employeeId);
+        if (!access.isAdmin && (current.users?.user_roles.length ?? 0) > 0) throw new EmployeeServiceError(403, "ADMIN 보호 대상 사원은 삭제할 수 없습니다.");
+        return tx.employees.delete({
         where: {
             employee_id: employeeId,
         },
 
         // 개인정보를 제외한 삭제 결과 반환
         select: employeeMutationSelect,
+        });
     });
 }
 
