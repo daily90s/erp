@@ -1,7 +1,7 @@
-import { prisma } from "@/lib/prisma";
-import { lockAdminRole } from "@/lib/db-lock";
+import { prisma } from "@/lib/database/prisma";
+import { lockAdminRole } from "@/lib/database/db-lock";
 import type { Prisma } from "@/generated/prisma/client";
-import { getEffectivePermissions } from "@/features/permissions/service";
+import { getEffectivePermissions } from "@/features/permissions/effective/service";
 
 /**
  * 요청자 계정 및 관리자 권한 확인

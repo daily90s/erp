@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useAuth } from "@/components/auth/AuthProvider";
+import { useAuth } from "@/components/providers/AuthProvider";
 import type { Department } from "@/features/departments/types";
 import DepartmentTable from "@/features/departments/components/DepartmentTable";
 import DepartmentForm from "@/features/departments/components/DepartmentForm";

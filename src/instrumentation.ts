@@ -11,7 +11,7 @@ export async function register() {
     }
 
     try {
-        const { prisma } = await import("@/lib/prisma");
+        const { prisma } = await import("@/lib/database/prisma");
 
         const [
             totalMenuCount,

@@ -2,9 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import {
     getAuthenticatedUser,
     getPasswordChangeAuthenticatedUser,
-} from "@/lib/api-auth";
-import { changePassword } from "@/features/auth/service";
-import { publishAuthInvalidatedEvent } from "@/lib/events";
+} from "@/lib/auth/api-auth";
+import { changePassword } from "@/features/auth/password-change-service";
+import { publishAuthInvalidatedEvent } from "@/lib/events/event-bus";
 import { PASSWORD_VALIDATION_MESSAGE } from "@/lib/validation";
 
 

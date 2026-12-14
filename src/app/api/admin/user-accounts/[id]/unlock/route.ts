@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { unlockUserAccount } from "@/features/users/service";
-import { requireSystemManagement } from "@/lib/api-permission";
+import { unlockUserAccount } from "@/features/account-management/service";
+import { requireSystemManagement } from "@/lib/permissions/api-permission";
 
 /**
  * 관리자 전용 계정 잠금 해제 API

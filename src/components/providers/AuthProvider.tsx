@@ -11,9 +11,9 @@ import {
 } from "react";
 
 import { useRouter } from "next/navigation";
-import type { SidebarMenu } from "@/features/permissions/types";
+import type { SidebarMenu } from "@/features/permissions/effective/types";
 import { useEvent } from "@/components/providers/EventProvider";
-import { ERP_EVENT_TYPES } from "@/lib/event-types";
+import { ERP_EVENT_TYPES } from "@/lib/events/types";
 
 import ChangePasswordModal, {
     type PasswordChangeResult,

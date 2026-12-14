@@ -13,7 +13,7 @@ import { X } from "lucide-react";
 import {
     MENU_ICON_OPTIONS,
     getMenuIcon,
-} from "@/lib/menu-icons";
+} from "@/lib/menus/icons";
 
 import {
     PROTECTED_MENU_CODES,

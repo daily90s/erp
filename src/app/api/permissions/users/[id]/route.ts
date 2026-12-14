@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 
-import { requirePermission } from "@/lib/api-permission";
-import { publishPermissionChangedEvent } from "@/lib/events";
+import { requirePermission } from "@/lib/permissions/api-permission";
+import { publishPermissionChangedEvent } from "@/lib/events/event-bus";
 
 import {
     getUserPermissionConfiguration,
     saveUserPermissionConfiguration,
-} from "@/features/permissions/user-configuration-service";
+} from "@/features/permissions/configuration/user-service";
 
 /**
  * 사용자별 예외 권한 설정 오류 처리

@@ -3,7 +3,7 @@ import {
     getUsers,
     createUser,
 } from "@/features/users/service";
-import { requirePermission } from "@/lib/api-permission";
+import { requirePermission } from "@/lib/permissions/api-permission";
 import {
     normalizeLoginId,
     validateLoginId,

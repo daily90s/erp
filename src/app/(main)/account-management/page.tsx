@@ -7,9 +7,9 @@ import {
     useState,
 } from "react";
 
-import { useAuth } from "@/components/auth/AuthProvider";
+import { useAuth } from "@/components/providers/AuthProvider";
 
-import type { UserAccount } from "@/features/users/types";
+import type { UserAccount } from "@/features/account-management/types";
 
 import {
     getAdminUserAccountsApi,

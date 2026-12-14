@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import {
     getAuthenticatedUser,
     getPasswordChangeAuthenticatedUser,
-} from "@/lib/api-auth";
+} from "@/lib/auth/api-auth";
 import LoginForm from "./LoginForm";
 
 /**

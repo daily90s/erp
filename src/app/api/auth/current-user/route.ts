@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { authenticateAccessToken } from "@/lib/api-auth";
-import { prisma } from "@/lib/prisma";
-import { getEffectivePermissions } from "@/features/permissions/service";
+import { authenticateAccessToken } from "@/lib/auth/api-auth";
+import { prisma } from "@/lib/database/prisma";
+import { getEffectivePermissions } from "@/features/permissions/effective/service";
 
 /**
  * 현재 로그인 사용자 조회

@@ -13,7 +13,7 @@ import {
     requirePermission,
     requireAnyPermission,
     requireBasicReadPermission,
-} from "@/lib/api-permission";
+} from "@/lib/permissions/api-permission";
 
 /**
  * 사원 목록 조회 API

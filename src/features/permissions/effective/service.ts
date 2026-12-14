@@ -1,6 +1,6 @@
-import { getSystemManagementAccess } from "@/lib/system-management-policy";
-import { prisma } from "@/lib/prisma";
-import type { SidebarMenu } from "@/features/permissions/types";
+import { getSystemManagementAccess } from "@/lib/permissions/system-management-policy";
+import { prisma } from "@/lib/database/prisma";
+import type { SidebarMenu } from "@/features/permissions/effective/types";
 import type { Prisma } from "@/generated/prisma/client";
 
 import {

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { getUserAccounts } from "@/features/users/service";
-import { requireSystemManagement } from "@/lib/api-permission";
+import { getUserAccounts } from "@/features/account-management/service";
+import { requireSystemManagement } from "@/lib/permissions/api-permission";
 
 /**
  * 관리자 전용 계정 목록 조회 API

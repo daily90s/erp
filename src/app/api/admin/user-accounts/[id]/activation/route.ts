@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import { updateUser } from "@/features/users/service";
-import { requireSystemManagement } from "@/lib/api-permission";
+import { requireSystemManagement } from "@/lib/permissions/api-permission";
 import {
     publishPermissionChangedEvent,
     publishAuthInvalidatedEvent,
-} from "@/lib/events";
+} from "@/lib/events/event-bus";
 
 /**
  * 관리자 전용 계정 활성화 및 비활성화 API

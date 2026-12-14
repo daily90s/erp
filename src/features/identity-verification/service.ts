@@ -1,5 +1,5 @@
 import { randomBytes, createHash } from "node:crypto";
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/lib/database/prisma";
 import {
     normalizeLoginId,
     validateLoginId,

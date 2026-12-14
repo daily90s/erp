@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { FormEvent } from "react";
-import type { AccountLockStatus } from "@/features/users/types";
+import type { AccountLockStatus } from "@/features/account-management/types";
 
 /**
  * 계정 상태 검색 조건

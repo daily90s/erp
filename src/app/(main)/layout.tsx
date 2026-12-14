@@ -1,9 +1,9 @@
 import { redirect } from "next/navigation";
 import Sidebar from "@/components/layout/Sidebar";
 import Header from "@/components/layout/Header";
-import { AuthProvider } from "@/components/auth/AuthProvider";
+import { AuthProvider } from "@/components/providers/AuthProvider";
 import { EventProvider } from "@/components/providers/EventProvider";
-import { getAuthenticatedUser } from "@/lib/api-auth";
+import { getAuthenticatedUser } from "@/lib/auth/api-auth";
 import PagePermissionGuard from "@/components/auth/PagePermissionGuard";
 
 /**

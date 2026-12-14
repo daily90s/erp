@@ -13,7 +13,7 @@ import {
     deleteDepartment,
 } from "@/features/departments/service";
 import { Prisma } from "@/generated/prisma/client";
-import { requirePermission } from "@/lib/api-permission";
+import { requirePermission } from "@/lib/permissions/api-permission";
 
 /**
  * 부서 정보 수정 API

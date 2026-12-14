@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 
-import { requirePermission } from "@/lib/api-permission";
+import { requirePermission } from "@/lib/permissions/api-permission";
 
 import {
     getPermissionConfigurationUsers,
-} from "@/features/permissions/user-configuration-service";
+} from "@/features/permissions/configuration/user-service";
 
 /**
  * 사용자별 예외 권한 설정 대상 목록 조회

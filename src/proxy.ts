@@ -6,20 +6,20 @@ import {
 import {
     getMenuCodeByPath,
     normalizeMenuPath,
-} from "@/lib/menu-path";
+} from "@/lib/menus/path";
 
 import {
     checkPagePermission,
-} from "@/lib/page-permission";
+} from "@/lib/permissions/page-permission";
 
 import {
     authenticateAccessToken,
     authenticatePasswordChangeToken,
-} from "@/lib/api-auth";
+} from "@/lib/auth/api-auth";
 
 import {
     isAuthenticatedPagePath,
-} from "@/lib/page-access-policy";
+} from "@/lib/permissions/page-access-policy";
 
 /**
  * 로그인 인증 및 메뉴 접근 권한 검사 제외 페이지

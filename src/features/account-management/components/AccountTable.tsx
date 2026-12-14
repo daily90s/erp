@@ -3,7 +3,7 @@
 import type {
     UserAccount,
     AccountLockStatus,
-} from "@/features/users/types";
+} from "@/features/account-management/types";
 
 /**
  * 계정 목록 컴포넌트 Props

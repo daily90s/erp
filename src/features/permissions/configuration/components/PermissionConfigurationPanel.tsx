@@ -17,7 +17,7 @@ import type {
     PermissionConfigurationMode,
     PermissionConfigurationMenu,
     PermissionConfigurationItem,
-} from "@/features/permissions/configuration-types";
+} from "@/features/permissions/configuration/types";
 
 /**
  * 상세 권한 설정 공통 컴포넌트 Props

@@ -1,5 +1,5 @@
-import { prisma } from "@/lib/prisma";
-import { lockAdminRole } from "@/lib/db-lock";
+import { prisma } from "@/lib/database/prisma";
+import { lockAdminRole } from "@/lib/database/db-lock";
 
 import type {
     Prisma,
@@ -7,13 +7,13 @@ import type {
 
 import {
     getEffectiveRoles,
-} from "@/features/permissions/service";
+} from "@/features/permissions/effective/service";
 
 import {
     validatePermissionConfigurationAdmin,
     validatePermissionConfigurationChanges,
     getPermissionConfigurationData,
-} from "@/features/permissions/role-configuration-service";
+} from "@/features/permissions/configuration/role-service";
 
 import type {
     PermissionUserItem,
@@ -21,7 +21,7 @@ import type {
     UserPermissionConfiguration,
     SaveUserPermissionsRequest,
     UserPermissionConfigurationSaveResult,
-} from "@/features/permissions/configuration-types";
+} from "@/features/permissions/configuration/types";
 
 /**
  * 사용자별 예외 권한 설정 대상 사용자 목록 조회

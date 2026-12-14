@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 import {
     requirePermission,
-} from "@/lib/api-permission";
+} from "@/lib/permissions/api-permission";
 
 import {
     getMenus,
@@ -16,7 +16,7 @@ import {
 
 import {
     publishPermissionChangedEvent,
-} from "@/lib/events";
+} from "@/lib/events/event-bus";
 
 import type {
     CreateMenuInput,

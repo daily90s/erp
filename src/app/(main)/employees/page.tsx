@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useAuth } from "@/components/auth/AuthProvider";
+import { useAuth } from "@/components/providers/AuthProvider";
 import EmployeeSearch from "@/features/employees/components/EmployeeSearch";
 import EmployeeTable from "@/features/employees/components/EmployeeTable";
 import type { Employee } from "@/features/employees/types";

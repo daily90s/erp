@@ -1,5 +1,5 @@
 import { createClient } from "redis";
-import { getRedisClient } from "@/lib/redis";
+import { getRedisClient } from "@/lib/redis/client";
 
 /**
  * Redis 구독 클라이언트 타입

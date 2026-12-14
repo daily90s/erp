@@ -1,12 +1,12 @@
-import { getAuthenticatedUser } from "@/lib/api-auth";
-import { initializeErpEventSubscriber } from "@/lib/events";
-import { prisma } from "@/lib/prisma";
+import { getAuthenticatedUser } from "@/lib/auth/api-auth";
+import { initializeErpEventSubscriber } from "@/lib/events/event-bus";
+import { prisma } from "@/lib/database/prisma";
 import {
     registerSseConnection,
     removeSseConnection,
     sendSseEventToConnection,
     sendSseHeartbeat,
-} from "@/lib/sse";
+} from "@/lib/events/sse";
 
 /**
  * Node.js 런타임 사용

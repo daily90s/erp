@@ -3,13 +3,13 @@ import { cookies } from "next/headers";
 import {
     verifyAccessToken,
     verifyPasswordChangeToken,
-} from "@/lib/auth";
+} from "@/lib/auth/jwt";
 
 import type {
     VerifiedAuthPayload,
-} from "@/lib/auth";
+} from "@/lib/auth/jwt";
 
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/lib/database/prisma";
 
 /**
  * JWT 인증 목적에 따른 사용자 인증 유형

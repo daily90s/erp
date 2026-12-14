@@ -13,15 +13,15 @@ import {
 
 import {
     useAuth,
-} from "@/components/auth/AuthProvider";
+} from "@/components/providers/AuthProvider";
 
 import {
     isAuthenticatedPagePath,
-} from "@/lib/page-access-policy";
+} from "@/lib/permissions/page-access-policy";
 
 import type {
     SidebarMenu,
-} from "@/features/permissions/types";
+} from "@/features/permissions/effective/types";
 
 /**
  * 페이지 접근 권한 검사 컴포넌트 Props

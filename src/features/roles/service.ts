@@ -1,7 +1,7 @@
-import { prisma } from "@/lib/prisma";
-import { lockAdminRole } from "@/lib/db-lock";
+import { prisma } from "@/lib/database/prisma";
+import { lockAdminRole } from "@/lib/database/db-lock";
 import type { Prisma } from "@/generated/prisma/client";
-import { getEffectivePermissions } from "@/features/permissions/service";
+import { getEffectivePermissions } from "@/features/permissions/effective/service";
 import { getAffectedPermissionUserIds } from "@/features/permissions/affected-users";
 
 /**

@@ -10,15 +10,15 @@ import {
 
 import {
     useAuth,
-} from "@/components/auth/AuthProvider";
+} from "@/components/providers/AuthProvider";
 
 import {
     getMenuIcon,
-} from "@/lib/menu-icons";
+} from "@/lib/menus/icons";
 
 import type {
     SidebarMenu,
-} from "@/features/permissions/types";
+} from "@/features/permissions/effective/types";
 
 /**
  * 현재 URL과 메뉴 경로가 일치하는지 확인합니다.

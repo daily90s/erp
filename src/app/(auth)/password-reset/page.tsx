@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { getAuthenticatedUser } from "@/lib/api-auth";
+import { getAuthenticatedUser } from "@/lib/auth/api-auth";
 import PasswordResetForm from "./PasswordResetForm";
 
 /**

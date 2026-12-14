@@ -15,7 +15,7 @@ import {
     ERP_EVENT_TYPES,
     type ErpEventType,
     type ErpEventDataMap,
-} from "@/lib/event-types";
+} from "@/lib/events/types";
 
 /**
  * SSE 연결 상태

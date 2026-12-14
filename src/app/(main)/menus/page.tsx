@@ -9,7 +9,7 @@ import {
 
 import {
     useAuth,
-} from "@/components/auth/AuthProvider";
+} from "@/components/providers/AuthProvider";
 
 import MenuTree from "@/features/menus/components/MenuTree";
 import MenuInfo from "@/features/menus/components/MenuInfo";
