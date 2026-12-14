@@ -16,7 +16,7 @@ import { Prisma } from "@/generated/prisma/client";
 import {
     requirePermission,
     requireBasicReadPermission,
-} from "@/lib/api-permission";
+} from "@/lib/permissions/api-permission";
 
 /**
  * 부서 목록 조회 API

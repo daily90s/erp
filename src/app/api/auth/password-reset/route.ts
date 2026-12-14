@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { resetPassword } from "@/features/auth/service";
+import { resetPassword } from "@/features/auth/password-reset-service";
 import {
     PASSWORD_VALIDATION_MESSAGE,
 } from "@/lib/validation";
 import {
     publishAuthInvalidatedEvent,
-} from "@/lib/events";
+} from "@/lib/events/event-bus";
 
 /**
  * 비밀번호 재설정 API

@@ -8,7 +8,7 @@ import {
     useState,
 } from "react";
 
-import { useAuth } from "@/components/auth/AuthProvider";
+import { useAuth } from "@/components/providers/AuthProvider";
 
 import RoleSearch from "@/features/roles/components/RoleSearch";
 import RoleTable from "@/features/roles/components/RoleTable";

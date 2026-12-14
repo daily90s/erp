@@ -4,8 +4,8 @@ import {
     assignUserRole,
     saveUserRoles,
 } from "@/features/user-roles/service";
-import { requirePermission } from "@/lib/api-permission";
-import { publishPermissionChangedEvent } from "@/lib/events";
+import { requirePermission } from "@/lib/permissions/api-permission";
+import { publishPermissionChangedEvent } from "@/lib/events/event-bus";
 
 /**
  * 사용자별 보유 권한 조회

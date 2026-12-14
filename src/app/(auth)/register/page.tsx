@@ -1,8 +1,8 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { verifyInitialLoginToken } from "@/lib/auth";
-import { authenticateAccessToken } from "@/lib/api-auth";
-import { prisma } from "@/lib/prisma";
+import { verifyInitialLoginToken } from "@/lib/auth/jwt";
+import { authenticateAccessToken } from "@/lib/auth/api-auth";
+import { prisma } from "@/lib/database/prisma";
 import IdentityVerificationForm from "./IdentityVerificationForm";
 
 /**

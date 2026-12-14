@@ -3,7 +3,7 @@ import {
     getRoles,
     createRole,
 } from "@/features/roles/service";
-import { requirePermission } from "@/lib/api-permission";
+import { requirePermission } from "@/lib/permissions/api-permission";
 
 /**
  * 권한 목록 조회

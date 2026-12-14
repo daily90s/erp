@@ -8,7 +8,7 @@ import {
 import {
     requirePermission,
     requireAnyPermission,
-} from "@/lib/api-permission";
+} from "@/lib/permissions/api-permission";
 
 /**
  * 사원 수정 API

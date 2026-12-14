@@ -1,5 +1,5 @@
-import { authenticateAccessToken } from "@/lib/api-auth";
-import { getEffectivePermissions } from "@/features/permissions/service";
+import { authenticateAccessToken } from "@/lib/auth/api-auth";
+import { getEffectivePermissions } from "@/features/permissions/effective/service";
 
 /**
  * 업무 페이지 공통 접근 권한 검사

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAssignableRoles } from "@/features/roles/service";
-import { requirePermission } from "@/lib/api-permission";
+import { requirePermission } from "@/lib/permissions/api-permission";
 
 /**
  * 사용자에게 부여 가능한 권한 목록 조회

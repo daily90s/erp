@@ -3,20 +3,20 @@ import {
     ERP_EVENT_TYPES,
     type ErpEvent,
     type ErpEventTarget,
-} from "@/lib/event-types";
+} from "@/lib/events/types";
 
 import {
     getRedisSubscriber,
     isRedisSubscriberReady,
     publishRedisMessage,
     subscribeRedisChannel,
-} from "@/lib/redis-pubsub";
+} from "@/lib/redis/pubsub";
 
 import {
     broadcastSseEvent,
     sendSseEventToUser,
     invalidateSseUserConnections,
-} from "@/lib/sse";
+} from "@/lib/events/sse";
 
 /**
  * ERP 이벤트 구독 관리 설정

@@ -1,7 +1,7 @@
 import {
     ERP_EVENT_TYPES,
     type AuthInvalidatedEventData,
-} from "@/lib/event-types";
+} from "@/lib/events/types";
 
 /**
  * SSE 이벤트 데이터

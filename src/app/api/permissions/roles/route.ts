@@ -2,11 +2,11 @@ import { NextResponse } from "next/server";
 
 import {
     getPermissionConfigurationRoles,
-} from "@/features/permissions/role-configuration-service";
+} from "@/features/permissions/configuration/role-service";
 
 import {
     requirePermission,
-} from "@/lib/api-permission";
+} from "@/lib/permissions/api-permission";
 
 /**
  * 역할별 상세 권한 설정 대상 목록 조회

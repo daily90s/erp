@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { verifyInitialLoginToken } from "@/lib/auth";
+import { verifyInitialLoginToken } from "@/lib/auth/jwt";
 import { checkLoginIdAvailability } from "@/features/users/service";
 import {
     getVerifiedIdentitySession,

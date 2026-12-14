@@ -1,7 +1,5 @@
-import type {
-    UserAccount,
-    UpdateUserRequest,
-} from "@/features/users/types";
+import type { UserAccount } from "@/features/account-management/types";
+import type { UpdateUserRequest } from "@/features/users/types";
 
 /**
  * 관리자 전용 계정 목록 조회 API

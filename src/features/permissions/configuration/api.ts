@@ -7,7 +7,7 @@ import type {
     SaveUserPermissionsRequest,
     PermissionConfigurationSaveResult,
     UserPermissionConfigurationSaveResult,
-} from "@/features/permissions/configuration-types";
+} from "@/features/permissions/configuration/types";
 
 /**
  * 상세 권한 설정 API 공통 응답 타입

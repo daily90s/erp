@@ -7,7 +7,7 @@ import {
     type FormEvent,
 } from "react";
 
-import { useAuth } from "@/components/auth/AuthProvider";
+import { useAuth } from "@/components/providers/AuthProvider";
 
 import AddressInput, {
     type AddressValue,

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { validateIdentityVerification } from "@/features/identity-verification/service";
-import { verifyInitialLoginToken } from "@/lib/auth";
+import { verifyInitialLoginToken } from "@/lib/auth/jwt";
 
 /**
  * 본인인증 검증 API

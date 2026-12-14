@@ -2,13 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import {
     authenticateUser,
     authenticateInitialEmployee,
-} from "@/features/auth/service";
+} from "@/features/auth/login-service";
 
 import {
     createAccessToken,
     createInitialLoginToken,
     createPasswordChangeToken,
-} from "@/lib/auth";
+} from "@/lib/auth/jwt";
 
 /**
  * 로그인 API

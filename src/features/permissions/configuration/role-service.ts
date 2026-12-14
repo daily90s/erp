@@ -1,6 +1,6 @@
-import { getSystemManagementAccess } from "@/lib/system-management-policy";
-import { prisma } from "@/lib/prisma";
-import { lockAdminRole } from "@/lib/db-lock";
+import { getSystemManagementAccess } from "@/lib/permissions/system-management-policy";
+import { prisma } from "@/lib/database/prisma";
+import { lockAdminRole } from "@/lib/database/db-lock";
 import { getAffectedPermissionUserIds } from "@/features/permissions/affected-users";
 
 import type {
@@ -18,7 +18,7 @@ import type {
     PermissionConfigurationChange,
     PermissionConfigurationSaveResult,
     RolePermissionConfiguration,
-} from "@/features/permissions/configuration-types";
+} from "@/features/permissions/configuration/types";
 
 /**
  * 상세 권한 설정 요청자 검증

@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
-import { getAuthenticatedUser } from "@/lib/api-auth";
-import { getEffectivePermissions } from "@/features/permissions/service";
-import type { EffectivePermissions } from "@/features/permissions/service";
+import { prisma } from "@/lib/database/prisma";
+import { getAuthenticatedUser } from "@/lib/auth/api-auth";
+import { getEffectivePermissions } from "@/features/permissions/effective/service";
+import type { EffectivePermissions } from "@/features/permissions/effective/service";
 
 /**
  * API 공통 사용자 권한 검사

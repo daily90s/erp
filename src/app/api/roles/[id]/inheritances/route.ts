@@ -3,8 +3,8 @@ import {
     getRoleInheritances,
     saveRoleInheritances,
 } from "@/features/roles/service";
-import { requirePermission } from "@/lib/api-permission";
-import { publishPermissionChangedEvent } from "@/lib/events";
+import { requirePermission } from "@/lib/permissions/api-permission";
+import { publishPermissionChangedEvent } from "@/lib/events/event-bus";
 
 /**
  * 권한 상속 목록 조회

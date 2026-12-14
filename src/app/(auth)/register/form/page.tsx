@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { verifyInitialLoginToken } from "@/lib/auth";
-import { authenticateAccessToken } from "@/lib/api-auth";
+import { verifyInitialLoginToken } from "@/lib/auth/jwt";
+import { authenticateAccessToken } from "@/lib/auth/api-auth";
 import {
     getVerifiedIdentitySession,
 } from "@/features/identity-verification/service";

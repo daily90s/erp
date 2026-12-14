@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 
-import { requirePermission } from "@/lib/api-permission";
-import { publishPermissionChangedEvent } from "@/lib/events";
+import { requirePermission } from "@/lib/permissions/api-permission";
+import { publishPermissionChangedEvent } from "@/lib/events/event-bus";
 
 import {
     getRolePermissionConfiguration,
     saveRolePermissionConfiguration,
-} from "@/features/permissions/role-configuration-service";
+} from "@/features/permissions/configuration/role-service";
 
 /**
  * 역할별 상세 권한 설정 오류 처리

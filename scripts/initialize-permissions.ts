@@ -1,5 +1,5 @@
-import { prisma } from "../src/lib/prisma";
-import { lockAdminRole } from "../src/lib/db-lock";
+import { prisma } from "../src/lib/database/prisma";
+import { lockAdminRole } from "../src/lib/database/db-lock";
 
 import {
     GENERAL_PERMISSION_CODES,

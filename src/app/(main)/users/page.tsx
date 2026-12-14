@@ -7,7 +7,7 @@ import {
     useState,
 } from "react";
 
-import { useAuth } from "@/components/auth/AuthProvider";
+import { useAuth } from "@/components/providers/AuthProvider";
 
 import UserSearch from "@/features/users/components/UserSearch";
 import UserTable from "@/features/users/components/UserTable";

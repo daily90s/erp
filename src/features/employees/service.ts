@@ -1,8 +1,8 @@
-import { prisma } from "@/lib/prisma";
-import { lockAdminRole } from "@/lib/db-lock";
-import { getSystemManagementAccess, isSystemManagementDepartment } from "@/lib/system-management-policy";
-import { getEffectivePermissions } from "@/features/permissions/service";
-import { publishPermissionChangedEvent } from "@/lib/events";
+import { prisma } from "@/lib/database/prisma";
+import { lockAdminRole } from "@/lib/database/db-lock";
+import { getSystemManagementAccess, isSystemManagementDepartment } from "@/lib/permissions/system-management-policy";
+import { getEffectivePermissions } from "@/features/permissions/effective/service";
+import { publishPermissionChangedEvent } from "@/lib/events/event-bus";
 import type { Prisma } from "@/generated/prisma/client";
 
 export class EmployeeServiceError extends Error {

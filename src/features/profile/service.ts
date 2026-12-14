@@ -1,4 +1,4 @@
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/lib/database/prisma";
 import type { Prisma } from "@/generated/prisma/client";
 import { validateEmployeeBasicInfo } from "@/lib/validation";
 import type { Profile } from "./types";

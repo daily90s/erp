@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { removeUserRole } from "@/features/user-roles/service";
-import { requirePermission } from "@/lib/api-permission";
-import { publishPermissionChangedEvent } from "@/lib/events";
+import { requirePermission } from "@/lib/permissions/api-permission";
+import { publishPermissionChangedEvent } from "@/lib/events/event-bus";
 
 /**
  * 사용자 권한 해제

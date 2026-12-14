@@ -12,22 +12,22 @@ import {
     RotateCcw,
 } from "lucide-react";
 
-import { useAuth } from "@/components/auth/AuthProvider";
+import { useAuth } from "@/components/providers/AuthProvider";
 
 import PermissionConfigurationPanel
-    from "@/features/permissions/components/PermissionConfigurationPanel";
+    from "@/features/permissions/configuration/components/PermissionConfigurationPanel";
 
 import {
     fetchPermissionConfigurationUsers,
     fetchUserPermissionConfiguration,
     updateUserPermissionConfiguration,
-} from "@/features/permissions/configuration-api";
+} from "@/features/permissions/configuration/api";
 
 import type {
     PermissionUserItem,
     UserPermissionConfiguration,
     PermissionConfigurationChange,
-} from "@/features/permissions/configuration-types";
+} from "@/features/permissions/configuration/types";
 
 /**
  * 사용자별 예외 권한 설정 페이지

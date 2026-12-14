@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import { updateUser } from "@/features/users/service";
-import { requirePermission } from "@/lib/api-permission";
+import { requirePermission } from "@/lib/permissions/api-permission";
 import {
     publishPermissionChangedEvent,
     publishAuthInvalidatedEvent,
-} from "@/lib/events";
+} from "@/lib/events/event-bus";
 
 /**
  * 사용자 수정 API

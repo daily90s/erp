@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 import {
     requirePermission,
-} from "@/lib/api-permission";
+} from "@/lib/permissions/api-permission";
 
 import {
     getUnregisteredEmployeeReferences,

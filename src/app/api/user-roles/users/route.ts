@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getUserRoleUsers } from "@/features/user-roles/service";
-import { requirePermission } from "@/lib/api-permission";
+import { requirePermission } from "@/lib/permissions/api-permission";
 
 /**
  * 사용자 권한 관리 대상 사용자 목록 조회

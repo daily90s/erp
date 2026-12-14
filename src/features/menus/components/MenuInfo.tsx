@@ -8,7 +8,7 @@ import {
 
 import {
     getMenuIcon,
-} from "@/lib/menu-icons";
+} from "@/lib/menus/icons";
 
 import type {
     Menu,
