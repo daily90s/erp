@@ -116,6 +116,11 @@ model users {
   is_active                 Boolean                     @default(true)
   auth_version              Int                         @default(0)
   password_change_required  Boolean                     @default(false)
+  login_fail_count          Int                         @default(0)
+  last_login_fail_dt        DateTime?                   @db.DateTime(0)
+  is_locked                 Boolean                     @default(false)
+  locked_dt                 DateTime?                   @db.DateTime(0)
+  lock_expire_dt            DateTime?                   @db.DateTime(0)
   last_login_dt             DateTime?                   @db.DateTime(0)
   create_user               Int?
   create_dt                 DateTime                    @default(now()) @db.DateTime(0)

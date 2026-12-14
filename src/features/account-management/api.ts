@@ -1,5 +1,5 @@
 import type {
-    User,
+    UserAccount,
     UpdateUserRequest,
 } from "@/features/users/types";
 
@@ -9,15 +9,19 @@ import type {
  * GET /api/admin/user-accounts
  *
  * - 관리자 도구의 계정 관리 화면에서 사용
- * - 기존 사용자 정보 타입 재사용
+ * - 계정 관리 전용 사용자 정보 타입 사용
  * - 활성 및 비활성 계정 모두 조회
  * - 사원 및 소속 부서 정보 포함
+ * - 시스템 ADMIN 보호 여부 포함
  * - 마지막 로그인 일시 포함
+ * - 로그인 실패 횟수 및 마지막 실패 일시 포함
+ * - 계정 잠금 여부, 시작 일시 및 만료 일시 포함
+ * - 현재 유효한 계정 잠금 상태 포함
  * - 캐시를 사용하지 않고 최신 계정 정보 조회
  *
  * @returns 사용자 계정 목록
  */
-export async function getAdminUserAccountsApi(): Promise<User[]> {
+export async function getAdminUserAccountsApi(): Promise<UserAccount[]> {
 
     const response = await fetch(
         "/api/admin/user-accounts",
@@ -104,6 +108,80 @@ export async function updateAdminUserAccountActivationApi(
         throw new Error(
             result?.message ||
             "계정 상태 변경에 실패했습니다."
+        );
+    }
+}
+
+/**
+ * 관리자 전용 계정 잠금 해제 API
+ *
+ * PUT /api/admin/user-accounts/{id}/unlock
+ *
+ * - 선택한 사용자 계정의 잠금 상태 해제
+ * - 영구 잠금 및 유효한 일시적 잠금 해제 가능
+ * - 활성 및 비활성 계정 모두 잠금 해제 가능
+ * - 관리자 권한 및 대상 계정 보호 정책은 서버에서 검증
+ * - 이미 해제되었거나 만료된 잠금은 변경하지 않음
+ * - 기존 계정 활성 상태 및 인증 버전 유지
+ * - 마지막 로그인 실패 일시 유지
+ * - 기존 로그인 세션 무효화 및 권한 변경 이벤트 없음
+ *
+ * 잠금 해제에 필요한 사용자 ID는 URL로 전달하며,
+ * 별도의 요청 본문은 사용하지 않는다.
+ *
+ * 잠금 해제 성공 후에는 계정 목록을 다시 조회하여
+ * 최신 사용자 정보를 화면에 반영한다.
+ *
+ * @param userId - 잠금을 해제할 사용자 ID
+ */
+export async function unlockAdminUserAccountApi(
+    userId: number
+): Promise<void> {
+
+    /**
+     * 관리자 전용 계정 잠금 해제 요청
+     *
+     * - PUT 메서드 사용
+     * - 동일 출처 인증 쿠키 전달
+     * - 요청 본문 사용하지 않음
+     * - Content-Type 헤더 지정하지 않음
+     *
+     * 잠금 해제에 필요한 데이터는 서버에서
+     * 정해진 정책에 따라 처리한다.
+     *
+     * 클라이언트에서 로그인 실패 횟수나
+     * 잠금 상태를 직접 전달하지 않는다.
+     */
+    const response = await fetch(
+        `/api/admin/user-accounts/${userId}/unlock`,
+        {
+            method: "PUT",
+            credentials: "same-origin",
+        }
+    );
+
+    const result = await response.json().catch(() => null);
+
+    /**
+     * API 응답 검증
+     *
+     * - 잘못된 잠금 해제 요청
+     * - 인증 및 권한 오류
+     * - 시스템 ADMIN 계정 보호
+     * - 존재하지 않는 사용자 계정
+     * - 이미 해제되었거나 만료된 잠금
+     * - 기타 서버 처리 오류
+     *
+     * HTTP 요청과 API 처리가 모두 성공한 경우에만
+     * 잠금 해제 성공으로 처리한다.
+     *
+     * 서버에서 반환한 오류 메시지를
+     * 호출한 화면에서 사용자에게 표시한다.
+     */
+    if (!response.ok || result?.success !== true) {
+        throw new Error(
+            result?.message ||
+            "계정 잠금 해제에 실패했습니다."
         );
     }
 }

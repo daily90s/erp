@@ -6,6 +6,12 @@ import Link from "next/link";
 
 /**
  * ERP 로그인 화면
+ *
+ * - 기존 가입 사용자 로그인
+ * - 미가입 사원 최초 로그인
+ * - 강제 비밀번호 변경 대상 사용자 로그인
+ * - 로그인 실패 및 계정 잠금 안내
+ * - 비밀번호 찾기 화면 이동
  */
 export default function LoginForm() {
     const router = useRouter();
@@ -21,6 +27,11 @@ export default function LoginForm() {
      * - 기존 가입 사용자: ERP 메인 화면 이동
      * - 미가입 사원: 최초 로그인 후 본인인증 화면 이동
      * - 강제 비밀번호 변경 대상 사용자: 비밀번호 변경 화면 이동
+     * - 인증 실패: 공통 로그인 실패 메시지 표시
+     * - 계정 잠금: 잠금 유형에 따른 안내 메시지 표시
+     *
+     * 로그인 실패 횟수 및 계정 잠금 상태는
+     * 서버에서 관리하며 화면에서는 직접 변경하지 않습니다.
      */
     async function handleLogin(event: SubmitEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -43,20 +54,94 @@ export default function LoginForm() {
                 }),
             });
 
+            /**
+             * 로그인 API 응답 데이터 조회
+             *
+             * HTTP 오류 응답에서도 계정 잠금 유형을
+             * 확인해야 하므로 응답 성공 여부를 확인하기 전에
+             * JSON 데이터를 조회합니다.
+             *
+             * JSON 형식이 아닌 응답은 null로 처리합니다.
+             */
+            const result = await response.json().catch(() => null);
+
+            /**
+             * 로그인 API 오류 응답 처리
+             */
             if (!response.ok) {
+
+                /**
+                 * 계정 잠금 상태 처리
+                 *
+                 * HTTP 423 응답과 서버에서 반환한
+                 * 오류 코드를 함께 확인하여
+                 * 영구 잠금 및 일시적 잠금을 구분합니다.
+                 *
+                 * 남은 로그인 시도 횟수 및
+                 * 구체적인 잠금 만료 일시는 표시하지 않습니다.
+                 */
+                if (response.status === 423) {
+
+                    // 영구 잠금 계정
+                    if (result?.code === "ACCOUNT_LOCKED") {
+                        setErrorMessage(
+                            "계정이 잠겼습니다. 비밀번호 찾기 또는 관리자에게 문의해 주세요."
+                        );
+                        return;
+                    }
+
+                    // 일시적 잠금 계정
+                    if (
+                        result?.code ===
+                        "ACCOUNT_TEMPORARILY_LOCKED"
+                    ) {
+                        setErrorMessage(
+                            "로그인 실패 횟수를 초과했습니다. 잠시 후 다시 시도해 주세요."
+                        );
+                        return;
+                    }
+                }
+
+                /**
+                 * 일반 로그인 인증 실패
+                 *
+                 * - 존재하지 않는 사용자
+                 * - 비밀번호 불일치
+                 * - 비활성 계정
+                 *
+                 * 구체적인 인증 실패 원인을 구분하지 않고
+                 * 동일한 안내 메시지를 표시합니다.
+                 */
+                if (response.status === 401) {
+                    setErrorMessage(
+                        "아이디 또는 비밀번호가 올바르지 않습니다."
+                    );
+                    return;
+                }
+
+                /**
+                 * 기타 로그인 API 오류
+                 *
+                 * 정의되지 않은 잠금 오류 코드 및
+                 * 서버 내부 오류는 공통 메시지로 처리합니다.
+                 */
                 setErrorMessage(
-                    response.status === 401
-                        ? "아이디 또는 비밀번호가 올바르지 않습니다."
-                        : "로그인 처리 중 오류가 발생했습니다."
+                    "로그인 처리 중 오류가 발생했습니다."
                 );
                 return;
             }
 
-            // 로그인 API 응답 데이터 조회
-            const result = await response.json();
-
-            if (!result.success) {
-                setErrorMessage("로그인 처리 중 오류가 발생했습니다.");
+            /**
+             * 로그인 성공 응답 데이터 검증
+             *
+             * HTTP 요청이 성공하더라도 응답 데이터가 없거나
+             * success 값이 true가 아닌 경우 로그인 처리를
+             * 진행하지 않습니다.
+             */
+            if (result?.success !== true) {
+                setErrorMessage(
+                    "로그인 처리 중 오류가 발생했습니다."
+                );
                 return;
             }
 
