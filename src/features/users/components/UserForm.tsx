@@ -1,5 +1,8 @@
 "use client";
 
+import { useWorkspaceTabStatus } from "@/features/workspace/hooks/useWorkspaceTabStatus";
+
+
 import { useEffect, useState } from "react";
 import type { User } from "../types";
 import type { EmployeeReference } from "@/features/employees/types";
@@ -94,6 +97,9 @@ export default function UserForm({
     // 조회 및 저장 상태
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
+
+    useWorkspaceTabStatus({ isDirty: isCreate ? canCreate && (employeeId !== "" || loginId !== "" || password !== "") : canChangeActive && isActive !== user?.is_active, isSaving: saving });
+
 
     /**
      * 등록 가능한 사원 목록 조회
@@ -264,6 +270,7 @@ export default function UserForm({
                     <button
                         type="button"
                         onClick={onClose}
+                            disabled={saving}
                         className="modal-close"
                     >
                         ×
@@ -284,6 +291,7 @@ export default function UserForm({
                             disabled={
                                 !!user ||
                                 loading ||
+                                saving ||
                                 !canCreate
                             }
                             onChange={(e) =>
@@ -345,7 +353,7 @@ export default function UserForm({
                                     autoCapitalize="none"
                                     spellCheck={false}
                                     value={loginId}
-                                    readOnly={!canCreate}
+                                    readOnly={saving || !canCreate}
                                     onChange={(e) =>
                                         handleLoginIdChange(e.target.value)
                                     }
@@ -372,7 +380,7 @@ export default function UserForm({
                                 minLength={PASSWORD_MIN_LENGTH}
                                 maxLength={PASSWORD_MAX_LENGTH}
                                 value={password}
-                                readOnly={!canCreate}
+                                readOnly={saving || !canCreate}
                                 onChange={(e) =>
                                     setPassword(e.target.value)
                                 }
@@ -400,7 +408,7 @@ export default function UserForm({
                                             ? isActive
                                             : user.is_active
                                     }
-                                    disabled={!canChangeActive}
+                                    disabled={saving || !canChangeActive}
                                     onChange={(e) =>
                                         setIsActive(e.target.checked)
                                     }
@@ -420,6 +428,7 @@ export default function UserForm({
                         <button
                             type="button"
                             onClick={onClose}
+                            disabled={saving}
                             className="btn-secondary"
                         >
                             취소

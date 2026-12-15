@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect } from "react";
+import { useLayoutEffect } from "react";
+import { useWorkspaceTabActive } from "@/features/workspace/hooks/useWorkspaceTabActive";
 import { AlertTriangle, X } from "lucide-react";
 
 /**
@@ -32,15 +33,18 @@ export default function UserRoleChangeConfirmModal({
                                                        onDiscard,
                                                        onSave,
                                                    }: UserRoleChangeConfirmModalProps) {
+    // 활성 업무 화면에서만 전역 이벤트 처리
+    const isWorkspaceActive = useWorkspaceTabActive();
+
 
     /**
      * ESC 키를 통한 팝업 닫기
      *
      * 저장 중에는 팝업을 닫을 수 없습니다.
      */
-    useEffect(() => {
+    useLayoutEffect(() => {
 
-        if (!open || saving) {
+        if (!open || saving || !isWorkspaceActive) {
             return;
         }
 
@@ -61,7 +65,7 @@ export default function UserRoleChangeConfirmModal({
             );
         };
 
-    }, [open, saving, onCancel]);
+    }, [open, saving, onCancel, isWorkspaceActive]);
 
     if (!open) {
         return null;

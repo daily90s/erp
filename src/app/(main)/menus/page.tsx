@@ -1,5 +1,8 @@
 "use client";
 
+import { useWorkspaceTabStatus } from "@/features/workspace/hooks/useWorkspaceTabStatus";
+
+
 import {
     useCallback,
     useEffect,
@@ -86,6 +89,9 @@ export default function MenusPage() {
 
     const [mutating, setMutating] =
         useState(false);
+
+
+    useWorkspaceTabStatus({ isDirty: false, isSaving: mutating });
 
     const [error, setError] =
         useState("");

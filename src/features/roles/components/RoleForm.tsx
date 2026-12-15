@@ -1,5 +1,8 @@
 "use client";
 
+import { useWorkspaceTabStatus } from "@/features/workspace/hooks/useWorkspaceTabStatus";
+
+
 import { useRef, useState } from "react";
 import type {
     Role,
@@ -112,6 +115,9 @@ export default function RoleForm({
         )
         : canCreate &&
         (useYn === "Y" || canEditStatus);
+
+    useWorkspaceTabStatus({ isDirty: isEdit ? (canEditInfo && isInfoChanged) || (canEditStatus && isStatusChanged) : canCreate && (roleCode !== "" || roleName !== "" || roleDescription !== "" || useYn !== "Y"), isSaving: saving });
+
 
     /**
      * 권한 등록 및 수정 실행
@@ -454,7 +460,7 @@ export default function RoleForm({
                         <textarea
                             id="role-description"
                             value={roleDescription}
-                            readOnly={!canSave}
+                            readOnly={!canEditInfo}
                             disabled={saving}
                             onChange={(e) =>
                                 setRoleDescription(

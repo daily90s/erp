@@ -1,5 +1,8 @@
 "use client";
 
+import { useWorkspaceTabStatus } from "@/features/workspace/hooks/useWorkspaceTabStatus";
+
+
 import {
     useEffect,
     useRef,
@@ -256,6 +259,9 @@ function ProfileContent() {
         useState<UpdateProfileInput>({
             ...EMPTY_PROFILE_INPUT,
         });
+
+
+    useWorkspaceTabStatus({ isDirty: isEditing && profile !== null && (form.personalEmail !== (profile.personalEmail ?? "") || form.postalCode !== (profile.postalCode ?? "") || form.address !== (profile.address ?? "") || form.addressDetail !== (profile.addressDetail ?? "")), isSaving: saving });
 
     // 내 정보 조회 오류 메시지
     const [loadError, setLoadError] = useState("");

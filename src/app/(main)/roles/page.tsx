@@ -1,5 +1,7 @@
 "use client";
 
+import { useWorkspaceTabStatus } from "@/features/workspace/hooks/useWorkspaceTabStatus";
+
 import {
     useCallback,
     useEffect,
@@ -422,6 +424,12 @@ export default function RolesPage() {
         originalInheritedRoleIdSet,
         inheritedRoles,
     ]);
+
+    /** 업무 탭 작업 상태 연동 */
+    useWorkspaceTabStatus({
+        isDirty: isInheritanceDirty,
+        isSaving: inheritanceSaving || roleMutating,
+    });
 
     // 권한 상속 관계 편집 가능 여부
     const canManageInheritance =

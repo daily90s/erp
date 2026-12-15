@@ -1,5 +1,9 @@
 "use client";
 
+import { useWorkspaceTabStatus } from "@/features/workspace/hooks/useWorkspaceTabStatus";
+import { useWorkspaceTabActive } from "@/features/workspace/hooks/useWorkspaceTabActive";
+
+
 import {
     useEffect,
     useMemo,
@@ -187,6 +191,12 @@ export default function MenuForm({
     const [error, setError] = useState("");
 
     const savingRef = useRef(false);
+    const isWorkspaceActive = useWorkspaceTabActive();
+    const initialValues = useRef({ depth, parentIds: [...parentIds], menuCode, menuName, menuPath, menuIcon, sortOrder, useYn });
+    const initial = initialValues.current;
+
+    useWorkspaceTabStatus({ isDirty: depth !== initial.depth || JSON.stringify(parentIds) !== JSON.stringify(initial.parentIds) || menuCode !== initial.menuCode || menuName !== initial.menuName || menuPath !== initial.menuPath || menuIcon !== initial.menuIcon || sortOrder !== initial.sortOrder || useYn !== initial.useYn, isSaving: saving });
+
 
     /**
      * ADMIN 전용 메뉴 및 하위 메뉴 ID 조회
@@ -286,6 +296,8 @@ export default function MenuForm({
      */
     useEffect(() => {
 
+        if (!isWorkspaceActive) return;
+
         function handleKeyDown(event: KeyboardEvent) {
 
             if (
@@ -308,7 +320,7 @@ export default function MenuForm({
             );
         };
 
-    }, [onClose]);
+    }, [onClose, isWorkspaceActive]);
 
     /**
      * Depth 변경

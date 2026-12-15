@@ -1,5 +1,8 @@
 "use client";
 
+import { useWorkspaceTabStatus } from "@/features/workspace/hooks/useWorkspaceTabStatus";
+
+
 import {
     useCallback,
     useEffect,
@@ -79,6 +82,9 @@ export default function AccountManagementPage() {
      * 계정 상태 변경 요청 진행 여부
      */
     const [processing, setProcessing] = useState(false);
+
+
+    useWorkspaceTabStatus({ isDirty: false, isSaving: processing });
 
     /**
      * 목록 조회 오류 메시지
