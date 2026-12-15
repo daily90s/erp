@@ -183,3 +183,48 @@ export async function unlockAdminUserAccountApi(
         );
     }
 }
+
+/**
+ * 사용자 비밀번호 초기화 API
+ *
+ * PUT /api/admin/user-accounts/{id}/password-reset
+ *
+ * - 선택한 사용자 계정의 비밀번호 초기화
+ * - 최초 로그인 비밀번호와 동일한 초기 비밀번호 적용
+ * - 다음 로그인 시 비밀번호 강제 변경
+ * - 기존 로그인 세션 무효화
+ * - 관리자 권한 및 대상 계정 보호 정책은 서버에서 검증
+ * - 기존 계정 활성 상태 및 잠금 상태 유지
+ *
+ * 초기화 대상 사용자 ID는 URL로 전달하며,
+ * 별도의 요청 본문은 사용하지 않는다.
+ *
+ * @param userId - 비밀번호를 초기화할 사용자 ID
+ */
+export async function resetAdminUserPasswordApi(
+    userId: number
+): Promise<void> {
+
+    const response = await fetch(
+        `/api/admin/user-accounts/${userId}/password-reset`,
+        {
+            method: "PUT",
+            credentials: "same-origin",
+        }
+    );
+
+    const result = await response.json().catch(() => null);
+
+    /**
+     * HTTP 응답 및 API 처리 결과 검증
+     *
+     * 서버에서 반환한 오류 메시지는
+     * 호출한 화면에서 사용자에게 표시한다.
+     */
+    if (!response.ok || result?.success !== true) {
+        throw new Error(
+            result?.message ||
+            "비밀번호 초기화에 실패했습니다."
+        );
+    }
+}
