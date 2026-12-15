@@ -18,6 +18,7 @@ import {
     getAdminUserAccountsApi,
     updateAdminUserAccountActivationApi,
     unlockAdminUserAccountApi,
+    resetAdminUserPasswordApi,
 } from "@/features/account-management/api";
 
 import AccountSearch from "@/features/account-management/components/AccountSearch";
@@ -51,11 +52,10 @@ const DEFAULT_SEARCH_CONDITION: AccountSearchCondition = {
  * - 계정 잠금 상태 필터링 및 잠금 해제
  * - 단일 계정 선택
  * - 계정 활성화 및 비활성화
- * - 자신의 계정 비활성화 제한
+ * - 사용자 비밀번호 초기화
+ * - 자신의 계정 비활성화 및 비밀번호 초기화 제한
+ * - ADMIN 계정 보호
  * - 페이지네이션
- *
- * 비밀번호 초기화 기능은
- * 후속 개발 단계에서 연결한다.
  */
 export default function AccountManagementPage() {
 
@@ -365,7 +365,7 @@ export default function AccountManagementPage() {
         !!currentUserId &&
         selectedUser !== null &&
         !disabled &&
-        (isAdmin || ("is_protected_admin" in selectedUser && selectedUser.is_protected_admin === false)) &&
+        (isAdmin || selectedUser.is_protected_admin === false) &&
         !(isSelfSelected && selectedUser.is_active);
 
     /**
@@ -392,6 +392,26 @@ export default function AccountManagementPage() {
                 new Date(selectedUser.lock_expire_dt).getTime() > Date.now()
             )
         );
+
+    /**
+     * 사용자 비밀번호 초기화 가능 여부
+     *
+     * - 시스템 관리 접근 권한 필요
+     * - 초기화 대상 계정 선택 필요
+     * - 다른 계정 관리 작업 진행 중에는 처리 불가
+     * - 자신의 계정은 초기화 불가
+     * - ADMIN 보호 계정은 ADMIN만 초기화 가능
+     * - 계정 활성 상태 및 잠금 상태와 독립적으로 처리
+     *
+     * 최종 인증 및 권한은 서버에서 다시 검증한다.
+     */
+    const canResetPassword =
+        canAccessSystemManagement &&
+        !!currentUserId &&
+        selectedUser !== null &&
+        !disabled &&
+        !isSelfSelected &&
+        (isAdmin || selectedUser.is_protected_admin === false);
 
     /**
      * 선택된 계정 상태에 따른 버튼 명칭
@@ -594,6 +614,90 @@ export default function AccountManagementPage() {
     }
 
     /**
+     * 사용자 비밀번호 초기화
+     *
+     * - 초기화 대상 사용자 확인
+     * - 초기화 전 사용자 확인
+     * - 기존 중복 요청 방지 Ref 사용
+     * - 처리 중 화면 입력 및 탭 종료 제한
+     * - 초기화 성공 및 실패 후 최신 계정 목록 조회
+     */
+    async function handleResetPassword() {
+
+        if (
+            !canResetPassword ||
+            !selectedUser ||
+            processingRef.current
+        ) {
+            return;
+        }
+
+        /**
+         * 비밀번호 초기화 전 사용자 확인
+         */
+        const confirmed = window.confirm(
+            `${selectedUser.employees.employee_name}님의 계정` +
+            `(${selectedUser.login_id}) 비밀번호를 초기화하시겠습니까?\n\n` +
+            "비밀번호는 최초 로그인 비밀번호로 초기화됩니다.\n" +
+            "기존 로그인 세션은 종료되며,\n" +
+            "다음 로그인 시 비밀번호를 변경해야 합니다."
+        );
+
+        if (!confirmed) {
+            return;
+        }
+
+        /**
+         * 중복 요청 방지 및 화면 입력 제한
+         */
+        processingRef.current = true;
+        setProcessing(true);
+
+        try {
+
+            /**
+             * 사용자 비밀번호 초기화 API 호출
+             */
+            await resetAdminUserPasswordApi(
+                selectedUser.user_id
+            );
+
+            /**
+             * 처리 완료 후 선택 해제 및 목록 갱신
+             */
+            setSelectedUserId(null);
+
+            await loadUsers();
+
+            window.alert(
+                "비밀번호가 초기화되었습니다.\n" +
+                "다음 로그인 시 비밀번호를 변경해야 합니다."
+            );
+
+        } catch (error) {
+
+            window.alert(
+                error instanceof Error
+                    ? error.message
+                    : "비밀번호 초기화에 실패했습니다."
+            );
+
+            /**
+             * 최신 계정 상태 확인
+             */
+            setSelectedUserId(null);
+
+            await loadUsers();
+
+        } finally {
+
+            processingRef.current = false;
+            setProcessing(false);
+
+        }
+    }
+
+    /**
      * 페이지 번호 표시 범위
      *
      * 현재 페이지를 기준으로 최대 5개 표시한다.
@@ -734,18 +838,26 @@ export default function AccountManagementPage() {
                             {activationButtonLabel}
                         </button>
 
-                        {/* 비밀번호 초기화 - 후속 개발 */}
+                        {/* 사용자 비밀번호 초기화 */}
                         <button
                             type="button"
-                            disabled
-                            title="추후 제공 예정인 기능입니다."
+                            onClick={handleResetPassword}
+                            disabled={!canResetPassword}
+                            title={
+                                isSelfSelected
+                                    ? "자신의 계정은 비밀번호를 초기화할 수 없습니다."
+                                    : selectedUser?.is_protected_admin && !isAdmin
+                                        ? "관리자 계정의 비밀번호는 관리자만 초기화할 수 있습니다."
+                                        : undefined
+                            }
                             className="
-                                h-9 cursor-not-allowed
-                                rounded-md border border-slate-300
+                                h-9 rounded-md border border-slate-300
                                 bg-white px-4 text-sm
                                 font-medium text-slate-700
-                                opacity-50
-                            "
+                                transition-colors hover:bg-slate-50
+                                disabled:cursor-not-allowed
+                                disabled:opacity-50
+    "
                         >
                             비밀번호 초기화
                         </button>
