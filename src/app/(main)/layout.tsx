@@ -1,22 +1,36 @@
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
+
 import Sidebar from "@/components/layout/Sidebar";
 import Header from "@/components/layout/Header";
+
 import { AuthProvider } from "@/components/providers/AuthProvider";
 import { EventProvider } from "@/components/providers/EventProvider";
+import { WorkspaceProvider } from "@/components/providers/WorkspaceProvider";
+
+import WorkspaceTabs from "@/components/workspace/WorkspaceTabs";
+import WorkspaceContent from "@/components/workspace/WorkspaceContent";
+
 import { getAuthenticatedUser } from "@/lib/auth/api-auth";
+
 import PagePermissionGuard from "@/components/auth/PagePermissionGuard";
+
 
 /**
  * ERP 업무 화면 공통 레이아웃
  *
  * 로그인 인증을 확인한 후
  * Sidebar, Header 및 업무 화면을 표시합니다.
+ *
+ * 공통 업무 탭을 통해 여러 업무 화면을
+ * 동시에 열고 관리할 수 있습니다.
  */
 export default async function MainLayout({
                                              children,
                                          }: Readonly<{
     children: React.ReactNode;
 }>) {
+
     /**
      * 1. 공통 사용자 인증 검사
      *
@@ -28,33 +42,115 @@ export default async function MainLayout({
      */
     const user = await getAuthenticatedUser();
 
-    // 2. 인증되지 않은 사용자는 로그인 화면으로 이동
+
+    /**
+     * 2. 인증되지 않은 사용자는 로그인 화면으로 이동
+     */
     if (!user) {
         redirect("/login");
     }
 
-    // 3. 인증된 사용자에게만 ERP 화면 표시
+
+    /**
+     * 3. 인증된 사용자에게만 ERP 화면 표시
+     *
+     * EventProvider:
+     * Redis Pub/Sub 및 SSE 기반 실시간 이벤트 관리
+     *
+     * AuthProvider:
+     * 로그인 사용자 및 접근 권한 정보 관리
+     *
+     * WorkspaceProvider:
+     * 업무 탭 목록, 활성 상태 및 화면 이동 관리
+     */
     return (
+
         <EventProvider>
+
             <AuthProvider>
-                <div className="flex min-h-screen">
-                    {/* 왼쪽 공통 메뉴 */}
-                    <Sidebar />
 
-                    {/* 오른쪽 전체 영역 */}
-                    <div className="flex min-w-0 flex-1 flex-col">
-                        {/* 상단 공통 헤더 */}
-                        <Header />
+                {/*
+                    WorkspaceProvider 내부에서
+                    useSearchParams를 사용하므로
+                    Suspense 경계를 적용합니다.
+                */}
 
-                        {/* 업무별 화면 */}
-                        <main className="min-w-0 flex-1 bg-slate-50 p-6">
-                            <PagePermissionGuard>
-                                {children}
-                            </PagePermissionGuard>
-                        </main>
-                    </div>
-                </div>
+                <Suspense
+                    fallback={
+                        <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-500">
+
+                            업무 화면을 준비하고 있습니다.
+
+                        </div>
+                    }
+                >
+
+                    <WorkspaceProvider>
+
+                        <div className="flex min-h-screen">
+
+                            {/* 왼쪽 공통 메뉴 */}
+
+                            <Sidebar />
+
+
+                            {/* 오른쪽 전체 영역 */}
+
+                            <div className="flex min-w-0 flex-1 flex-col">
+
+                                {/* 상단 공통 헤더 */}
+
+                                <Header />
+
+
+                                {/* 공통 업무 탭 목록 */}
+
+                                <WorkspaceTabs />
+
+
+                                {/* 업무별 화면 영역 */}
+
+                                <main className="min-w-0 flex-1 bg-slate-50 p-6">
+
+                                    {/*
+                                        공통 업무 화면 관리
+
+                                        활성 업무 화면만 표시하며
+                                        비활성 업무 화면의 컴포넌트
+                                        인스턴스와 상태를 유지합니다.
+                                    */}
+
+                                    <WorkspaceContent>
+
+                                        {/*
+                                            업무 탭으로 관리하지 않는
+                                            경로의 기존 접근 권한 검사
+
+                                            전체 업무 탭을 감싸지 않고
+                                            예외 경로의 children에만
+                                            기존 Guard를 적용합니다.
+                                        */}
+
+                                        <PagePermissionGuard>
+
+                                            {children}
+
+                                        </PagePermissionGuard>
+
+                                    </WorkspaceContent>
+
+                                </main>
+
+                            </div>
+
+                        </div>
+
+                    </WorkspaceProvider>
+
+                </Suspense>
+
             </AuthProvider>
+
         </EventProvider>
     );
 }

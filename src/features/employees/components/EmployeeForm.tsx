@@ -1,5 +1,8 @@
 "use client";
 
+import { useWorkspaceTabStatus } from "@/features/workspace/hooks/useWorkspaceTabStatus";
+
+
 import { useEffect, useState } from "react";
 import { getDepartmentReferencesApi } from "@/features/departments/api";
 import type { DepartmentReference } from "@/features/departments/types";
@@ -103,6 +106,22 @@ export default function EmployeeForm({
 
     // 중복 저장 방지
     const [saving, setSaving] = useState(false);
+
+    const isBasicDirty = canSave && (
+        employeeNumber !== (employee?.employee_number ?? "") ||
+        employeeName !== (employee?.employee_name ?? "") ||
+        departmentId !== (employee?.department_id?.toString() ?? "") ||
+        hireDate !== (employee?.hire_date?.slice(0, 10) ?? "") ||
+        employmentStatus !== (employee?.employment_status ?? "재직")
+    );
+    const isPersonalDirty = canEditPersonal && (
+        (emailChanged && email !== (canReadPersonal ? employee?.email ?? "" : "")) ||
+        (mobilePhoneChanged && mobilePhone !== (canReadPersonal ? employee?.mobile_phone ?? "" : "")) ||
+        (birthDateChanged && birthDate !== (canReadPersonal ? employee?.birth_date?.slice(0, 10) ?? "" : ""))
+    );
+
+    useWorkspaceTabStatus({ isDirty: isBasicDirty || isPersonalDirty, isSaving: saving });
+
 
     // 부서 목록 상태
     const [departments, setDepartments] = useState<DepartmentReference[]>([]);
@@ -279,6 +298,7 @@ export default function EmployeeForm({
                     <button
                         type="button"
                         onClick={onClose}
+                        disabled={saving}
                         className="modal-close"
                         aria-label="닫기"
                     >
@@ -302,7 +322,7 @@ export default function EmployeeForm({
                             required
                             maxLength={20}
                             value={employeeNumber}
-                            readOnly={!canSave}
+                            readOnly={saving || !canSave}
                             onChange={(e) => setEmployeeNumber(e.target.value)}
                             className="form-input"
                         />
@@ -319,7 +339,7 @@ export default function EmployeeForm({
                             required
                             maxLength={100}
                             value={employeeName}
-                            readOnly={!canSave}
+                            readOnly={saving || !canSave}
                             onChange={(e) => setEmployeeName(e.target.value)}
                             className="form-input"
                         />
@@ -339,7 +359,7 @@ export default function EmployeeForm({
                                         ? birthDate
                                         : ""
                                 }
-                                readOnly={!canEditPersonal}
+                                readOnly={saving || !canEditPersonal}
                                 onChange={(e) => {
                                     setBirthDate(e.target.value);
                                     setBirthDateChanged(true);
@@ -358,7 +378,7 @@ export default function EmployeeForm({
                         <select
                             required
                             value={departmentId}
-                            disabled={!canSave}
+                            disabled={saving || !canSave}
                             onChange={(e) => setDepartmentId(e.target.value)}
                             className="form-input"
                         >
@@ -392,7 +412,7 @@ export default function EmployeeForm({
                                         ? email
                                         : ""
                                 }
-                                readOnly={!canEditPersonal}
+                                readOnly={saving || !canEditPersonal}
                                 onChange={(e) => {
                                     setEmail(e.target.value);
                                     setEmailChanged(true);
@@ -417,7 +437,7 @@ export default function EmployeeForm({
                                         ? mobilePhone
                                         : ""
                                 }
-                                readOnly={!canEditPersonal}
+                                readOnly={saving || !canEditPersonal}
                                 onChange={(e) => {
                                     setMobilePhone(e.target.value);
                                     setMobilePhoneChanged(true);
@@ -437,7 +457,7 @@ export default function EmployeeForm({
                             type="date"
                             required
                             value={hireDate}
-                            readOnly={!canSave}
+                            readOnly={saving || !canSave}
                             onChange={(e) => setHireDate(e.target.value)}
                             className="form-input"
                         />
@@ -451,7 +471,7 @@ export default function EmployeeForm({
 
                         <select
                             value={employmentStatus}
-                            disabled={!canSave}
+                            disabled={saving || !canSave}
                             onChange={(e) => setEmploymentStatus(e.target.value)}
                             className="form-input"
                         >

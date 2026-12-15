@@ -1,5 +1,8 @@
 "use client";
 
+import { useWorkspaceTabStatus } from "@/features/workspace/hooks/useWorkspaceTabStatus";
+
+
 import {
     useCallback,
     useEffect,
@@ -20,7 +23,7 @@ import {
     createUserApi,
     updateUserApi,
 } from "@/features/users/api";
-import { useRouter } from "next/navigation";
+import { useWorkspace } from "@/features/workspace/context";
 
 /**
  * 사용자 관리 페이지
@@ -36,7 +39,7 @@ import { useRouter } from "next/navigation";
 export default function UsersPage() {
 
     // 페이지 이동 Router
-    const router = useRouter();
+    const { openTab } = useWorkspace();
 
     // 공통 인증 Context
     const { user, hasRole, hasMenu, hasPermission } = useAuth();
@@ -66,6 +69,11 @@ export default function UsersPage() {
 
     // 이전 조회 요청의 응답 반영 방지
     const requestIdRef = useRef(0);
+
+    const [deactivating, setDeactivating] = useState(false);
+    const deactivatingRef = useRef(false);
+    useWorkspaceTabStatus({ isDirty: false, isSaving: deactivating });
+
 
     // 현재 페이지
     const [currentPage, setCurrentPage] = useState(1);
@@ -349,9 +357,7 @@ export default function UsersPage() {
         }
 
         // 선택한 사용자 정보와 함께 권한 관리 화면 이동
-        router.push(
-            `/user-roles?userId=${targetUser.user_id}`
-        );
+        openTab({ pathname: "/user-roles", params: { userId: String(targetUser.user_id) } });
     }
 
     /**
@@ -443,6 +449,8 @@ export default function UsersPage() {
     async function handleDeactivateUser(
         targetUser: User
     ) {
+        if (deactivatingRef.current) return;
+
 
         // 사용자 수정 권한 확인
         if (!canEditUser(targetUser)) {
@@ -468,6 +476,8 @@ export default function UsersPage() {
 
         if (!confirmed) return;
 
+        deactivatingRef.current = true;
+        setDeactivating(true);
         try {
 
             // 기존 사용자 수정 API 활용
@@ -492,6 +502,9 @@ export default function UsersPage() {
                     ? error.message
                     : "사용자 비활성화 중 오류가 발생했습니다."
             );
+        } finally {
+            deactivatingRef.current = false;
+            setDeactivating(false);
         }
     }
 

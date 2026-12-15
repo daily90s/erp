@@ -1,6 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useWorkspaceTabStatus } from "@/features/workspace/hooks/useWorkspaceTabStatus";
+
+
+import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/providers/AuthProvider";
 import type { Department } from "@/features/departments/types";
 import DepartmentTable from "@/features/departments/components/DepartmentTable";
@@ -105,6 +108,22 @@ export default function DepartmentsPage() {
 
     // 현재 페이지 번호
     const [currentPage, setCurrentPage] = useState(1);
+    const originalDepartmentRef = useRef<Department | null>(null);
+    const [mutating, setMutating] = useState(false);
+    const mutatingRef = useRef(false);
+    const original = originalDepartmentRef.current;
+    const isCreateDirty = canCreate && isRegisterOpen && (
+        newDepartment.department_code !== "" || newDepartment.department_name !== "" || newDepartment.use_yn !== "Y"
+    );
+    const isEditDirty = canUpdate && editingDepartment !== null && original !== null && (
+        editingDepartment.department_code !== original.department_code ||
+        editingDepartment.department_name !== original.department_name ||
+        editingDepartment.use_yn !== original.use_yn ||
+        (isAdmin && editingDepartment.is_system_mgr !== original.is_system_mgr)
+    );
+
+    useWorkspaceTabStatus({ isDirty: isCreateDirty || isEditDirty, isSaving: mutating });
+
 
     // 페이지당 표시할 부서 수
     const pageSize = 10;
@@ -207,6 +226,8 @@ export default function DepartmentsPage() {
      * @returns Promise<void>
      */
     async function handleRegisterDepartment(): Promise<void> {
+        if (mutatingRef.current) return;
+
         if (!canCreate) {
             showAlert("해당 작업을 수행할 권한이 없습니다.", "권한 오류");
             return;
@@ -221,6 +242,8 @@ export default function DepartmentsPage() {
             return;
         }
 
+        mutatingRef.current = true;
+        setMutating(true);
         try {
 
             // 부서 등록 API 호출
@@ -249,6 +272,9 @@ export default function DepartmentsPage() {
                 getErrorMessage(error, "부서 등록 중 오류가 발생했습니다."),
                 "등록 오류"
             );
+        } finally {
+            mutatingRef.current = false;
+            setMutating(false);
         }
     }
 
@@ -261,6 +287,8 @@ export default function DepartmentsPage() {
      * @returns Promise<void>
      */
     async function handleUpdateDepartment(): Promise<void> {
+        if (mutatingRef.current) return;
+
         if (!canUpdate) {
             showAlert("해당 작업을 수행할 권한이 없습니다.", "권한 오류");
             return;
@@ -277,6 +305,8 @@ export default function DepartmentsPage() {
             return;
         }
 
+        mutatingRef.current = true;
+        setMutating(true);
         try {
 
             // 수정 API 호출
@@ -303,6 +333,9 @@ export default function DepartmentsPage() {
                 getErrorMessage(error, "부서 수정 중 오류가 발생했습니다."),
                 "수정 오류"
             );
+        } finally {
+            mutatingRef.current = false;
+            setMutating(false);
         }
     }
 
@@ -316,6 +349,8 @@ export default function DepartmentsPage() {
      * @returns Promise<void>
      */
     async function handleDeleteDepartment(): Promise<void> {
+        if (mutatingRef.current) return;
+
         if (!canDelete) {
             showAlert("해당 작업을 수행할 권한이 없습니다.", "권한 오류");
             return;
@@ -330,6 +365,8 @@ export default function DepartmentsPage() {
 
         if (!confirmed) return;
 
+        mutatingRef.current = true;
+        setMutating(true);
         try {
 
             // 삭제 API 호출
@@ -350,6 +387,9 @@ export default function DepartmentsPage() {
                 getErrorMessage(error, "부서 삭제 중 오류가 발생했습니다."),
                 "삭제 오류"
             );
+        } finally {
+            mutatingRef.current = false;
+            setMutating(false);
         }
     }
 
@@ -392,7 +432,8 @@ export default function DepartmentsPage() {
                 canEdit={canEdit}
                 onEdit={(department) => {
                     if (!canEdit) return;
-                    setEditingDepartment(department);
+                    originalDepartmentRef.current = { ...department };
+                    setEditingDepartment({ ...department });
                 }}
             />
 
@@ -454,12 +495,25 @@ export default function DepartmentsPage() {
             {/* 부서 등록 팝업 */}
             {canCreate && isRegisterOpen && (
                 <DepartmentForm
+                    saving={mutating}
                     mode="create"
                     department={newDepartment}
                     canUpdate={canUpdate}
                     canDelete={false}
                     onChange={setNewDepartment}
-                    onClose={() => setIsRegisterOpen(false)}
+                    onClose={() => {
+                        if (mutatingRef.current) return;
+
+                        // 등록 취소 시 입력값 초기화
+                        setNewDepartment({
+                            department_id: 0,
+                            department_code: "",
+                            department_name: "",
+                            use_yn: "Y",
+                        });
+
+                        setIsRegisterOpen(false);
+                    }}
                     onSave={handleRegisterDepartment}
                 />
             )}
@@ -467,13 +521,14 @@ export default function DepartmentsPage() {
             {/* 부서 수정 팝업 */}
             {canEdit && editingDepartment && (
                 <DepartmentForm
+                    saving={mutating}
                     mode="edit"
                     isAdmin={isAdmin}
                     department={editingDepartment}
                     canUpdate={canUpdate}
                     canDelete={canDelete}
                     onChange={setEditingDepartment}
-                    onClose={() => setEditingDepartment(null)}
+                    onClose={() => { if (!mutatingRef.current) { originalDepartmentRef.current = null; setEditingDepartment(null); } }}
                     onSave={handleUpdateDepartment}
                     onDelete={handleDeleteDepartment}
                 />

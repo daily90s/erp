@@ -1,9 +1,11 @@
+import { useId } from "react";
 import type { Department } from "@/features/departments/types";
 
 /**
  * 부서 등록 / 수정 팝업에 전달할 데이터 및 이벤트
  */
 interface DepartmentFormProps {
+    saving: boolean;
     isAdmin?: boolean;
     mode: "create" | "edit";
     department: Department;
@@ -33,6 +35,7 @@ interface DepartmentFormProps {
  * @param onDelete - 부서 삭제 처리 함수
  */
 export default function DepartmentForm({
+                                           saving,
                                            isAdmin = false,
                                            mode,
                                            department,
@@ -46,6 +49,7 @@ export default function DepartmentForm({
 
     // 등록 모드 또는 수정 권한 보유 시 입력 및 저장 허용
     const canEditFields = mode === "create" || canUpdate;
+    const radioId = useId();
 
     return (
         <div className="modal-overlay">
@@ -74,7 +78,7 @@ export default function DepartmentForm({
                         <input
                             type="text"
                             value={department.department_code}
-                            readOnly={!canEditFields}
+                            readOnly={saving || !canEditFields}
                             onChange={(e) =>
                                 onChange({
                                     ...department,
@@ -94,7 +98,7 @@ export default function DepartmentForm({
                         <input
                             type="text"
                             value={department.department_name}
-                            readOnly={!canEditFields}
+                            readOnly={saving || !canEditFields}
                             onChange={(e) =>
                                 onChange({
                                     ...department,
@@ -116,10 +120,10 @@ export default function DepartmentForm({
                             <label className="flex items-center gap-2">
                                 <input
                                     type="radio"
-                                    name="use_yn"
+                                    name={`${radioId}-use_yn`}
                                     value="Y"
                                     checked={department.use_yn === "Y"}
-                                    disabled={!canEditFields}
+                                    disabled={saving || !canEditFields}
                                     onChange={() =>
                                         onChange({
                                             ...department,
@@ -133,10 +137,10 @@ export default function DepartmentForm({
                             <label className="flex items-center gap-2">
                                 <input
                                     type="radio"
-                                    name="use_yn"
+                                    name={`${radioId}-use_yn`}
                                     value="N"
                                     checked={department.use_yn === "N"}
-                                    disabled={!canEditFields}
+                                    disabled={saving || !canEditFields}
                                     onChange={() =>
                                         onChange({
                                             ...department,
@@ -157,9 +161,9 @@ export default function DepartmentForm({
                             <div className="flex items-center gap-6">
                                 {[true, false].map(value => (
                                     <label key={String(value)} className="flex items-center gap-2">
-                                        <input type="radio" name="is_system_mgr"
+                                        <input type="radio" name={`${radioId}-is_system_mgr`}
                                             checked={department.is_system_mgr === value}
-                                            disabled={!canUpdate || department.is_system_mgr === undefined}
+                                            disabled={saving || !canUpdate || department.is_system_mgr === undefined}
                                             onChange={() => onChange({ ...department, is_system_mgr: value })} />
                                         {value ? "허용" : "미허용"}
                                     </label>
@@ -178,6 +182,7 @@ export default function DepartmentForm({
                                 <button
                                     type="button"
                                     onClick={onDelete}
+                                    disabled={saving}
                                     className="btn-danger"
                                 >
                                     삭제
@@ -191,6 +196,7 @@ export default function DepartmentForm({
                             <button
                                 type="button"
                                 onClick={onClose}
+                                    disabled={saving}
                                 className="btn-secondary"
                             >
                                 취소
@@ -201,6 +207,7 @@ export default function DepartmentForm({
                                 <button
                                     type="button"
                                     onClick={onSave}
+                                    disabled={saving}
                                     className="btn-primary"
                                 >
                                     저장

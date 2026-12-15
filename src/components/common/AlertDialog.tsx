@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect } from "react";
+import { useLayoutEffect, useId, useRef } from "react";
+import { useWorkspaceTabActive } from "@/features/workspace/hooks/useWorkspaceTabActive";
 
 type AlertDialogProps = {
     open: boolean;
@@ -25,8 +26,21 @@ export default function AlertDialog({
                                         message,
                                         onClose,
                                     }: AlertDialogProps) {
-    useEffect(() => {
-        if (!open) return;
+    // 활성 업무 화면에서만 전역 이벤트 처리
+    const isWorkspaceActive = useWorkspaceTabActive();
+
+    const titleId = useId();
+    const messageId = useId();
+    const confirmButtonRef = useRef<HTMLButtonElement>(null);
+
+    useLayoutEffect(() => {
+        if (open && isWorkspaceActive) {
+            confirmButtonRef.current?.focus();
+        }
+    }, [open, isWorkspaceActive]);
+
+    useLayoutEffect(() => {
+        if (!open || !isWorkspaceActive) return;
 
         function handleKeyDown(event: KeyboardEvent) {
             if (event.key === "Escape") {
@@ -39,7 +53,7 @@ export default function AlertDialog({
         return () => {
             window.removeEventListener("keydown", handleKeyDown);
         };
-    }, [open, onClose]);
+    }, [open, onClose, isWorkspaceActive]);
 
     if (!open) return null;
 
@@ -51,19 +65,19 @@ export default function AlertDialog({
     <div
         role="alertdialog"
     aria-modal="true"
-    aria-labelledby="alert-dialog-title"
-    aria-describedby="alert-dialog-message"
+    aria-labelledby={titleId}
+    aria-describedby={messageId}
     className="w-full max-w-sm rounded-xl bg-white p-6 shadow-xl"
     >
     <h2
-        id="alert-dialog-title"
+        id={titleId}
     className="mb-3 text-lg font-semibold text-gray-900"
         >
         {title}
         </h2>
 
         <p
-    id="alert-dialog-message"
+    id={messageId}
     className="mb-6 whitespace-pre-wrap text-sm text-gray-700"
         >
         {message}
@@ -73,7 +87,7 @@ export default function AlertDialog({
     <button
         type="button"
     onClick={onClose}
-    autoFocus
+    ref={confirmButtonRef}
     className="rounded-lg bg-blue-600 px-5 py-2 text-sm font-medium text-white hover:bg-blue-700"
         >
         확인

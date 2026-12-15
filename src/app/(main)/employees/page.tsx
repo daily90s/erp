@@ -1,5 +1,8 @@
 "use client";
 
+import { useWorkspaceTabStatus } from "@/features/workspace/hooks/useWorkspaceTabStatus";
+
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/providers/AuthProvider";
 import EmployeeSearch from "@/features/employees/components/EmployeeSearch";
@@ -59,6 +62,11 @@ export default function EmployeesPage() {
 
     // 이전 조회 요청의 결과 반영 방지
     const requestIdRef = useRef(0);
+
+    const [deleting, setDeleting] = useState(false);
+    const deletingRef = useRef(false);
+    useWorkspaceTabStatus({ isDirty: false, isSaving: deleting });
+
 
     // 현재 조회 권한 상태
     const readPermissionKey = `${canRead}:${canReadPersonal}`;
@@ -368,6 +376,8 @@ export default function EmployeesPage() {
      * @param employee - 삭제할 사원 정보
      */
     async function handleDeleteEmployee(employee: Employee) {
+        if (deletingRef.current) return;
+
 
         // 사원 삭제 권한 확인
         if (!canDelete) {
@@ -382,6 +392,8 @@ export default function EmployeesPage() {
 
         if (!confirmed) return;
 
+        deletingRef.current = true;
+        setDeleting(true);
         try {
 
             // 사원 삭제 API 호출
@@ -400,6 +412,9 @@ export default function EmployeesPage() {
                     ? error.message
                     : "사원 삭제 중 오류가 발생했습니다."
             );
+        } finally {
+            deletingRef.current = false;
+            setDeleting(false);
         }
     }
 

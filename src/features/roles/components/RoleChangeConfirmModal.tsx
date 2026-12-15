@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect } from "react";
+import { useLayoutEffect } from "react";
+import { useWorkspaceTabActive } from "@/features/workspace/hooks/useWorkspaceTabActive";
 
 /**
  * 권한 상속 변경사항 확인 모달 Props
@@ -28,14 +29,17 @@ export default function RoleChangeConfirmModal({
                                                    onDiscard,
                                                    onSave,
                                                }: RoleChangeConfirmModalProps) {
+    // 활성 업무 화면에서만 전역 이벤트 처리
+    const isWorkspaceActive = useWorkspaceTabActive();
+
 
     /**
      * ESC 키를 통한 모달 닫기
      *
      * 저장 중에는 모달을 닫을 수 없습니다.
      */
-    useEffect(() => {
-        if (!open) {
+    useLayoutEffect(() => {
+        if (!open || !isWorkspaceActive) {
             return;
         }
 
@@ -63,7 +67,7 @@ export default function RoleChangeConfirmModal({
             );
         };
 
-    }, [open, saving, onCancel]);
+    }, [open, saving, onCancel, isWorkspaceActive]);
 
     // 모달 미표시
     if (!open) {

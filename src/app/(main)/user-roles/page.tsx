@@ -36,6 +36,14 @@ import UserRoleTransfer
 import UserRoleChangeConfirmModal
     from "@/features/user-roles/components/UserRoleChangeConfirmModal";
 
+import {
+    useWorkspaceTabStatus,
+} from "@/features/workspace/hooks/useWorkspaceTabStatus";
+
+import {
+    useOptionalWorkspaceTab,
+} from "@/features/workspace/context";
+
 /**
  * 사용자 권한 관리 페이지
  *
@@ -92,8 +100,13 @@ function UserRolesPageContent() {
     // URL Query Parameter 조회
     const searchParams = useSearchParams();
 
-    // 기존 사용자 관리 화면에서 전달된 사용자 ID
-    const requestedUserId = searchParams.get("userId");
+    // 개별 업무 탭 Context 조회
+    const workspaceTab = useOptionalWorkspaceTab();
+
+    // 업무 탭별 사용자 ID 조회
+    const requestedUserId = workspaceTab
+        ? workspaceTab.params.userId ?? null
+        : searchParams.get("userId");
 
     // 이전 조회 요청 응답 반영 방지
     const requestIdRef = useRef(0);
@@ -192,6 +205,14 @@ function UserRolesPageContent() {
             (id) => !assignedRoleIds.has(id)
         )
     );
+
+    /**
+     * 업무 탭 작업 상태 연동
+     */
+    useWorkspaceTabStatus({
+        isDirty: isDirty,
+        isSaving: saving,
+    });
 
     /**
      * 사용자 변경 요청

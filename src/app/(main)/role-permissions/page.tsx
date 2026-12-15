@@ -29,6 +29,10 @@ import type {
     PermissionConfigurationChange,
 } from "@/features/permissions/configuration/types";
 
+import {
+    useWorkspaceTabStatus,
+} from "@/features/workspace/hooks/useWorkspaceTabStatus";
+
 /**
  * 역할별 상세 권한 설정 페이지
  */
@@ -115,6 +119,14 @@ export default function RolePermissionsPage() {
 
     const hasChanges =
         changedCount > 0;
+
+    /**
+     * 업무 탭 작업 상태 연동
+     */
+    useWorkspaceTabStatus({
+        isDirty: hasChanges,
+        isSaving: saving,
+    });
 
     /**
      * 역할 목록 조회

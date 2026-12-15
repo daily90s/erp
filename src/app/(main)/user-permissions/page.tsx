@@ -29,6 +29,10 @@ import type {
     PermissionConfigurationChange,
 } from "@/features/permissions/configuration/types";
 
+import {
+    useWorkspaceTabStatus,
+} from "@/features/workspace/hooks/useWorkspaceTabStatus";
+
 /**
  * 사용자별 예외 권한 설정 페이지
  */
@@ -135,6 +139,14 @@ export default function UserPermissionsPage() {
             overrideStateChanged ||
             (overrideEnabled && changedCount > 0)
         );
+
+    /**
+     * 업무 탭 작업 상태 연동
+     */
+    useWorkspaceTabStatus({
+        isDirty: hasChanges,
+        isSaving: saving,
+    });
 
     /**
      * 사용자 목록 조회

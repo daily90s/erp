@@ -31,6 +31,10 @@ import type {
     RoleMenuConfiguration,
 } from "@/features/role-menus/types";
 
+import {
+    useWorkspaceTabStatus,
+} from "@/features/workspace/hooks/useWorkspaceTabStatus";
+
 /**
  * 메뉴 접근 권한 관리 페이지
  *
@@ -176,6 +180,14 @@ export default function RoleMenusPage() {
         originalMenuIds,
         targetMenuIds,
     ]);
+
+    /**
+     * 업무 탭 작업 상태 연동
+     */
+    useWorkspaceTabStatus({
+        isDirty: hasChanges,
+        isSaving: saving,
+    });
 
     /**
      * 신규 할당 및 할당 해제 건수
@@ -435,43 +447,6 @@ export default function RoleMenusPage() {
         canRead,
         selectedRoleId,
         detailReloadKey,
-    ]);
-
-    /**
-     * 저장하지 않은 변경사항이 있는 경우
-     * 브라우저 새로고침 및 종료 시 경고
-     */
-    useEffect(() => {
-
-        if (!hasChanges && !saving) {
-            return;
-        }
-
-        function handleBeforeUnload(
-            event: BeforeUnloadEvent
-        ) {
-
-            event.preventDefault();
-
-            event.returnValue = "";
-        }
-
-        window.addEventListener(
-            "beforeunload",
-            handleBeforeUnload
-        );
-
-        return () => {
-
-            window.removeEventListener(
-                "beforeunload",
-                handleBeforeUnload
-            );
-        };
-
-    }, [
-        hasChanges,
-        saving,
     ]);
 
     /**
