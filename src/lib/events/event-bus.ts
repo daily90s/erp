@@ -161,6 +161,7 @@ function isValidErpEvent(
     // 이벤트 유형별 데이터 검증
     switch (value.type) {
         case ERP_EVENT_TYPES.PERMISSION_CHANGED:
+        case ERP_EVENT_TYPES.SCHEDULE_CHANGED:
             return (
                 typeof value.data.changedAt === "string" &&
                 Number.isFinite(
@@ -463,6 +464,19 @@ function refreshUsersAfterSubscriptionRecovery(): void {
      */
     broadcastSseEvent({
         type: ERP_EVENT_TYPES.PERMISSION_CHANGED,
+        data: {
+            changedAt: new Date().toISOString(),
+        },
+    });
+
+    /**
+     * Redis 연결 장애 중 누락된 일정 변경 사항 복구
+     *
+     * 현재 서버에 연결된 SSE 사용자에게
+     * 일정 재조회 알림만 전달한다.
+     */
+    broadcastSseEvent({
+        type: ERP_EVENT_TYPES.SCHEDULE_CHANGED,
         data: {
             changedAt: new Date().toISOString(),
         },
@@ -791,6 +805,56 @@ export async function publishPermissionChangedEvent(
          */
         console.error(
             "[ERP Events] 권한 변경 이벤트 발행 실패:",
+            error
+        );
+    }
+}
+
+/**
+ * 일정 변경 이벤트 발행
+ *
+ * DB 트랜잭션이 정상적으로 완료된 이후 호출한다.
+ *
+ * 실제 일정 데이터는 전달하지 않고
+ * 일정 변경 사실만 전달한다.
+ */
+export async function publishScheduleChangedEvent(
+    target: ErpEventTarget
+): Promise<void> {
+
+    if (target.scope === "USERS") {
+
+        const userIds = [
+            ...new Set(target.userIds),
+        ];
+
+        if (userIds.length === 0) {
+            return;
+        }
+
+        target = {
+            scope: "USERS",
+            userIds,
+        };
+    }
+
+    try {
+        await publishErpEvent({
+            type: ERP_EVENT_TYPES.SCHEDULE_CHANGED,
+            target,
+            data: {
+                changedAt: new Date().toISOString(),
+            },
+        });
+
+    } catch (error) {
+
+        /**
+         * 이벤트 발행 실패가 이미 완료된
+         * DB 변경 작업의 실패로 이어지지 않도록 한다.
+         */
+        console.error(
+            "[ERP Events] 일정 변경 이벤트 발행 실패:",
             error
         );
     }

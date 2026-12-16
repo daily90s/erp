@@ -1,0 +1,195 @@
+import { NextResponse } from "next/server";
+import { Prisma } from "@/generated/prisma/client";
+
+import {
+    requirePermission,
+} from "@/lib/permissions/api-permission";
+
+import {
+    SCHEDULE_PERMISSION_CODES,
+} from "@/features/schedules/schedule-policy";
+
+import {
+    validateScheduleInput,
+    validateScheduleQuery,
+} from "@/features/schedules/validation";
+
+import {
+    ScheduleServiceError,
+    getSchedules,
+    createSchedule,
+} from "@/features/schedules/service";
+
+
+/**
+ * 일정 API 오류 응답
+ */
+function handleScheduleError(
+    error: unknown,
+    fallbackMessage: string,
+) {
+    if (error instanceof ScheduleServiceError) {
+        return NextResponse.json(
+            {
+                success: false,
+                code: error.code,
+                message: error.message,
+            },
+            { status: error.status },
+        );
+    }
+
+    if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === "P2034"
+    ) {
+        return NextResponse.json(
+            {
+                success: false,
+                code: "SCHEDULE_CONFLICT",
+                message: "다른 작업이 진행 중입니다. 다시 시도해주세요.",
+            },
+            { status: 409 },
+        );
+    }
+
+    console.error(fallbackMessage, error);
+
+    return NextResponse.json(
+        {
+            success: false,
+            message: fallbackMessage,
+        },
+        { status: 500 },
+    );
+}
+
+
+/**
+ * 일정 목록 조회
+ *
+ * GET /api/schedules
+ */
+export async function GET(request: Request) {
+
+    try {
+        const auth = await requirePermission(
+            SCHEDULE_PERMISSION_CODES.ACCESS,
+        );
+
+        if (!auth.success) {
+            return auth.response;
+        }
+
+        const { searchParams } = new URL(request.url);
+
+        const scheduleTypes =
+            searchParams.get("schedule_types");
+
+        const validation = validateScheduleQuery({
+            start_dt: searchParams.get("start_dt"),
+            end_dt: searchParams.get("end_dt"),
+
+            schedule_types:
+                scheduleTypes === null
+                    ? undefined
+                    : scheduleTypes === ""
+                        ? []
+                        : scheduleTypes.split(","),
+        });
+
+        if (!validation.success) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: validation.message,
+                },
+                { status: 400 },
+            );
+        }
+
+        const data = await getSchedules(
+            auth.user,
+            validation.data,
+        );
+
+        return NextResponse.json(
+            {
+                success: true,
+                data,
+            },
+            {
+                headers: {
+                    "Cache-Control": "private, no-store",
+                },
+            },
+        );
+
+    } catch (error) {
+
+        return handleScheduleError(
+            error,
+            "일정 목록 조회에 실패했습니다.",
+        );
+    }
+}
+
+
+/**
+ * 일정 등록
+ *
+ * POST /api/schedules
+ */
+export async function POST(request: Request) {
+
+    try {
+        const auth = await requirePermission(
+            SCHEDULE_PERMISSION_CODES.ACCESS,
+        );
+
+        if (!auth.success) {
+            return auth.response;
+        }
+
+        const body: unknown =
+            await request.json().catch(() => null);
+
+        const validation = validateScheduleInput(body);
+
+        if (!validation.success) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: validation.message,
+                },
+                { status: 400 },
+            );
+        }
+
+        const schedule = await createSchedule(
+            auth.user,
+            validation.data,
+        );
+
+        return NextResponse.json(
+            {
+                success: true,
+                data: schedule,
+                message: "일정이 등록되었습니다.",
+            },
+            {
+                status: 201,
+                headers: {
+                    "Cache-Control": "private, no-store",
+                },
+            },
+        );
+
+    } catch (error) {
+
+        return handleScheduleError(
+            error,
+            "일정 등록에 실패했습니다.",
+        );
+    }
+}

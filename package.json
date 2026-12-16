@@ -11,6 +11,7 @@
     "db:init-permissions": "tsx --env-file=.env scripts/initialize-permissions.ts"
   },
   "dependencies": {
+    "@fullcalendar/react": "7.1.5",
     "@portone/browser-sdk": "^0.2.1",
     "@prisma/adapter-mariadb": "^7.10.1",
     "@prisma/client": "^7.10.1",
@@ -21,7 +22,8 @@
     "prisma": "^7.10.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "redis": "^6.4.0"
+    "redis": "^6.4.0",
+    "temporal-polyfill": "1.0.7"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "^4",

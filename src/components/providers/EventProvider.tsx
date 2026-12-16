@@ -487,6 +487,64 @@ export function EventProvider({
         }
 
         /**
+         * 일정 변경 이벤트 수신
+         *
+         * 실제 일정 정보는 전달받지 않고
+         * 등록된 리스너에게 변경 사실만 전달한다.
+         */
+        function handleScheduleChanged(
+            event: MessageEvent<string>
+        ): void {
+
+            /**
+             * 종료된 Effect 또는 이전 연결에서
+             * 발생한 이벤트 처리 방지
+             */
+            if (
+                disposed ||
+                event.currentTarget !==
+                eventSourceRef.current
+            ) {
+                return;
+            }
+
+            try {
+                const data: unknown =
+                    JSON.parse(event.data);
+
+                // 이벤트 데이터 유효성 검사
+                if (
+                    typeof data !== "object" ||
+                    data === null ||
+                    !("changedAt" in data) ||
+                    typeof data.changedAt !== "string" ||
+                    !Number.isFinite(
+                        Date.parse(data.changedAt)
+                    )
+                ) {
+                    console.warn(
+                        "[EventProvider] 유효하지 않은 일정 변경 이벤트"
+                    );
+
+                    return;
+                }
+
+                // 등록된 이벤트 리스너에게 전달
+                dispatchEvent(
+                    ERP_EVENT_TYPES.SCHEDULE_CHANGED,
+                    data
+                );
+
+            } catch (error) {
+
+                console.error(
+                    "[EventProvider] 일정 변경 이벤트 파싱 오류:",
+                    error
+                );
+            }
+        }
+
+        /**
          * 인증 무효화 이벤트 수신
          *
          * 비밀번호 변경, 비밀번호 초기화 및
@@ -601,6 +659,14 @@ export function EventProvider({
             eventSource.removeEventListener(
                 ERP_EVENT_TYPES.AUTH_INVALIDATED,
                 handleAuthInvalidated
+            );
+
+            /**
+             * 일정 변경 이벤트 리스너 제거
+             */
+            eventSource.removeEventListener(
+                ERP_EVENT_TYPES.SCHEDULE_CHANGED,
+                handleScheduleChanged
             );
 
             /**
@@ -1006,6 +1072,14 @@ export function EventProvider({
                 eventSource.addEventListener(
                     ERP_EVENT_TYPES.AUTH_INVALIDATED,
                     handleAuthInvalidated
+                );
+
+                /**
+                 * 일정 변경 이벤트 리스너 등록
+                 */
+                eventSource.addEventListener(
+                    ERP_EVENT_TYPES.SCHEDULE_CHANGED,
+                    handleScheduleChanged
                 );
 
             } catch (error) {

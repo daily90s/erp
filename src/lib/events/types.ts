@@ -12,6 +12,7 @@ export const ERP_EVENT_CHANNEL = "erp:events";
 export const ERP_EVENT_TYPES = {
     PERMISSION_CHANGED: "permission-changed",
     AUTH_INVALIDATED: "auth-invalidated",
+    SCHEDULE_CHANGED: "schedule-changed",
 } as const;
 
 /**
@@ -51,6 +52,9 @@ export interface ErpEventDataMap {
 
     [ERP_EVENT_TYPES.AUTH_INVALIDATED]:
         AuthInvalidatedEventData;
+
+    [ERP_EVENT_TYPES.SCHEDULE_CHANGED]:
+        ScheduleChangedEventData;
 }
 
 /**
@@ -85,3 +89,13 @@ export type ErpEvent = {
         data: ErpEventDataMap[K];
     };
 }[ErpEventType];
+
+/**
+ * 일정 변경 이벤트 데이터
+ *
+ * 실제 일정 정보는 전달하지 않고
+ * 일정 재조회에 필요한 변경 알림만 전달한다.
+ */
+export interface ScheduleChangedEventData {
+    changedAt: string;
+}

@@ -86,6 +86,7 @@ const TRANSACTION_OPTIONS = {
 const IMPLEMENTED_PAGE_CODES =
     new Map<string, string>([
         ["/", "DASHBOARD"],
+        ["/schedules", "SCHEDULE"],
         ["/employees", "HR_EMPLOYEE"],
         ["/departments", "ORG_DEPARTMENT"],
         ["/users", "SYS_USER"],

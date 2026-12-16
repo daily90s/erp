@@ -10,6 +10,10 @@ import {
     isSystemManagementMenu,
 } from "@/features/menus/policy";
 
+import {
+    SCHEDULE_PERMISSION_CODES,
+} from "@/features/schedules/schedule-policy";
+
 /**
  * 사용자의 유효 권한 목록 조회
  *
@@ -205,6 +209,13 @@ export async function getEffectivePermissions(
 
     const roleCodes =
         roles.map((role) => role.role_code);
+
+    /**
+     * ADMIN 자동 부여와 별개로 적용할 일반 역할
+     */
+    const nonAdminRoleIds = roles
+        .filter((role) => role.role_code !== "ADMIN")
+        .map((role) => role.role_id);
 
     // 실제 ADMIN 및 시스템 관리 부서 정책을 동일한 DB 객체로 확인
     const { isAdmin, canAccessSystemManagement } =
@@ -471,24 +482,78 @@ export async function getEffectivePermissions(
     /**
      * 8. 사용 가능한 상세 기능 권한 조회
      *
-     * - 메뉴 접근 권한이 있는 경우에만 허용
-     * - 비활성 상세 기능 권한 제외
-     * - 비활성 메뉴 및 하위 메뉴 제외
+     * - 메뉴 접근 권한 반영
+     * - 비활성 권한 제외
      * - 직접 부여 및 상속 권한 반영
-     * - ADMIN은 사용 가능한 전체 상세 기능 허용
+     * - ADMIN은 전체 상세 기능 허용
+     * - 전사 일정 관리 권한은 ADMIN 자동 부여 제외
      */
     const permissions = await db.permissions.findMany({
         where: {
             use_yn: "Y",
-            ...(isAdmin ? { menu_id: { in: Array.from(accessibleMenuIds) } } : {
-                OR: [
-                    { menu_id: { in: Array.from(roleAccessibleMenuIds).filter(id => !systemMenuIds.has(id)) },
-                      role_permissions: { some: { role_id: { in: roleIds } } } },
-                    ...(canAccessSystemManagement ? [{ menu_id: { in: Array.from(systemMenuIds) } }] : []),
-                ],
-            }),
+
+            ...(isAdmin
+                ? {
+                    menu_id: {
+                        in: Array.from(accessibleMenuIds),
+                    },
+
+                    OR: [
+                        {
+                            permission_code: {
+                                not: SCHEDULE_PERMISSION_CODES.COMPANY_MANAGE,
+                            },
+                        },
+                        {
+                            permission_code:
+                            SCHEDULE_PERMISSION_CODES.COMPANY_MANAGE,
+
+                            role_permissions: {
+                                some: {
+                                    role_id: {
+                                        in: nonAdminRoleIds,
+                                    },
+                                },
+                            },
+                        },
+                    ],
+                }
+                : {
+                    OR: [
+                        {
+                            menu_id: {
+                                in: Array.from(
+                                    roleAccessibleMenuIds,
+                                ).filter(
+                                    id => !systemMenuIds.has(id),
+                                ),
+                            },
+
+                            role_permissions: {
+                                some: {
+                                    role_id: {
+                                        in: roleIds,
+                                    },
+                                },
+                            },
+                        },
+
+                        ...(canAccessSystemManagement
+                            ? [
+                                {
+                                    menu_id: {
+                                        in: Array.from(systemMenuIds),
+                                    },
+                                },
+                            ]
+                            : []),
+                    ],
+                }),
         },
-        select: { permission_code: true },
+
+        select: {
+            permission_code: true,
+        },
     });
 
     /**
