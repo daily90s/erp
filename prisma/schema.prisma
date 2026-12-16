@@ -48,6 +48,7 @@ model departments {
   update_user     Int?
   update_dt       DateTime?   @db.DateTime(0)
   employees       employees[]
+  schedules       schedules[]
 }
 
 model employees {
@@ -69,6 +70,9 @@ model employees {
   employee_detail_info                                                       employee_detail_info?
   departments                                                                departments                 @relation(fields: [department_id], references: [department_id], onUpdate: Restrict, map: "fk_employees_department")
   identity_verifications                                                     identity_verifications[]
+  schedules_schedules_create_userToemployees                                 schedules[]                 @relation("schedules_create_userToemployees")
+  schedules_schedules_employee_idToemployees                                 schedules[]                 @relation("schedules_employee_idToemployees")
+  schedules_schedules_update_userToemployees                                 schedules[]                 @relation("schedules_update_userToemployees")
   user_permission_overrides_user_permission_overrides_create_userToemployees user_permission_overrides[] @relation("user_permission_overrides_create_userToemployees")
   user_permission_overrides_user_permission_overrides_update_userToemployees user_permission_overrides[] @relation("user_permission_overrides_update_userToemployees")
   users                                                                      users?
@@ -302,4 +306,33 @@ model user_permission_overrides {
   @@index([create_user], map: "fk_user_permission_overrides_create_user_idx")
   @@index([permission_id], map: "fk_user_permission_overrides_permission_id_idx")
   @@index([update_user], map: "fk_user_permission_overrides_update_user_idx")
+}
+
+model schedules {
+  schedule_id                                Int          @id @default(autoincrement())
+  employee_id                                Int
+  department_id                              Int?
+  schedule_type                              String       @db.VarChar(20)
+  schedule_title                             String       @db.VarChar(200)
+  start_dt                                   DateTime     @db.DateTime(0)
+  end_dt                                     DateTime     @db.DateTime(0)
+  is_all_day                                 Boolean      @default(false)
+  location                                   String?      @db.VarChar(200)
+  description                                String?      @db.Text
+  color_code                                 String       @db.VarChar(20)
+  create_user                                Int?
+  create_dt                                  DateTime     @default(now()) @db.DateTime(0)
+  update_user                                Int?
+  update_dt                                  DateTime?    @db.DateTime(0)
+  employees_schedules_create_userToemployees employees?   @relation("schedules_create_userToemployees", fields: [create_user], references: [employee_id], onDelete: Restrict, onUpdate: Restrict, map: "fk_schedules_create_user")
+  departments                                departments? @relation(fields: [department_id], references: [department_id], onDelete: Restrict, onUpdate: Restrict, map: "fk_schedules_department")
+  employees_schedules_employee_idToemployees employees    @relation("schedules_employee_idToemployees", fields: [employee_id], references: [employee_id], onUpdate: Restrict, map: "fk_schedules_employee")
+  employees_schedules_update_userToemployees employees?   @relation("schedules_update_userToemployees", fields: [update_user], references: [employee_id], onDelete: Restrict, onUpdate: Restrict, map: "fk_schedules_update_user")
+
+  @@index([create_user], map: "idx_schedules_create_user")
+  @@index([department_id], map: "idx_schedules_department")
+  @@index([employee_id], map: "idx_schedules_employee")
+  @@index([end_dt], map: "idx_schedules_end")
+  @@index([schedule_type, start_dt], map: "idx_schedules_type_start")
+  @@index([update_user], map: "idx_schedules_update_user")
 }

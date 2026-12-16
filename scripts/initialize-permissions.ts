@@ -69,6 +69,32 @@ const INITIAL_MENUS: MenuDefinition[] = [
     },
 
     // ==================================================
+// 일정 관리
+// ==================================================
+    {
+        menuCode: "SCHEDULE",
+        menuName: "일정 관리",
+        menuPath: "/schedules",
+        parentMenuCode: null,
+        menuIcon: "CalendarDays",
+        sortOrder: 15,
+        permissions: [
+            {
+                code: "SCHEDULE_ACCESS",
+                name: "기본 일정 관리",
+                description: "개인 및 부서 일정 관리와 전사 일정 조회",
+                sortOrder: 10,
+            },
+            {
+                code: "SCHEDULE_COMPANY_MANAGE",
+                name: "전사 일정 관리",
+                description: "전사 일정 등록 및 본인 일정 수정·삭제",
+                sortOrder: 20,
+            },
+        ],
+    },
+
+    // ==================================================
     // 인사 관리
     // ==================================================
     {
@@ -342,6 +368,15 @@ const INITIAL_MENUS: MenuDefinition[] = [
         ],
     },
 ];
+
+/**
+ * 기본 USER 역할에 부여할 일정 관리 상세 권한
+ *
+ * 전사 일정 관리 권한은 별도로 부여한다.
+ */
+const DEFAULT_USER_SCHEDULE_PERMISSION_CODES = [
+    "SCHEDULE_ACCESS",
+] as const;
 
 /**
  * 기존 사용자 관리 메뉴에서
@@ -677,6 +712,78 @@ async function initializePermissions() {
                 });
 
             for (const permission of generalPermissions) {
+
+                await tx.role_permissions.upsert({
+                    where: {
+                        role_id_permission_id: {
+                            role_id: userRole.role_id,
+                            permission_id:
+                            permission.permission_id,
+                        },
+                    },
+                    update: {},
+                    create: {
+                        role_id: userRole.role_id,
+                        permission_id:
+                        permission.permission_id,
+                    },
+                });
+            }
+
+            /**
+             * 기본 USER 일정 관리 메뉴 접근 권한 등록
+             */
+            const scheduleMenuId = menuIds.get("SCHEDULE");
+
+            if (scheduleMenuId === undefined) {
+                throw new Error(
+                    "일정 관리 메뉴를 찾을 수 없습니다."
+                );
+            }
+
+            await tx.role_menus.upsert({
+                where: {
+                    role_id_menu_id: {
+                        role_id: userRole.role_id,
+                        menu_id: scheduleMenuId,
+                    },
+                },
+                update: {},
+                create: {
+                    role_id: userRole.role_id,
+                    menu_id: scheduleMenuId,
+                },
+            });
+
+            /**
+             * 기본 USER 일정 관리 상세 권한 등록
+             */
+            const schedulePermissions =
+                await tx.permissions.findMany({
+                    where: {
+                        menu_id: scheduleMenuId,
+                        permission_code: {
+                            in: [
+                                ...DEFAULT_USER_SCHEDULE_PERMISSION_CODES,
+                            ],
+                        },
+                    },
+                    select: {
+                        permission_id: true,
+                        permission_code: true,
+                    },
+                });
+
+            if (
+                schedulePermissions.length !==
+                DEFAULT_USER_SCHEDULE_PERMISSION_CODES.length
+            ) {
+                throw new Error(
+                    "기본 일정 관리 상세 권한이 누락되었습니다."
+                );
+            }
+
+            for (const permission of schedulePermissions) {
 
                 await tx.role_permissions.upsert({
                     where: {

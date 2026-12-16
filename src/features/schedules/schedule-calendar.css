@@ -1,0 +1,282 @@
+/* ==================================================
+   일정 관리 캘린더
+   ================================================== */
+
+.schedule-calendar {
+    width: 100%;
+    min-width: 0;
+    background: #ffffff;
+    color: #1e293b;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+}
+
+/* 상단 툴바 */
+
+.schedule-calendar .schedule-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+    padding: 18px 20px;
+}
+
+.schedule-calendar .schedule-toolbar-start,
+.schedule-calendar .schedule-toolbar-end {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.schedule-calendar .schedule-toolbar-title {
+    margin: 0;
+    font-size: 21px;
+    font-weight: 600;
+    letter-spacing: -0.5px;
+    white-space: nowrap;
+}
+
+/* 날짜 이동 */
+
+.schedule-calendar .schedule-navigation {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.schedule-calendar .schedule-nav-button,
+.schedule-calendar .schedule-today-button {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    height: 34px;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    background: transparent;
+    color: #475569;
+    cursor: pointer;
+}
+
+.schedule-calendar .schedule-nav-button {
+    width: 34px;
+}
+
+.schedule-calendar .schedule-today-button {
+    padding: 0 13px;
+    border-color: #d7dee8;
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.schedule-calendar .schedule-nav-button:hover,
+.schedule-calendar .schedule-today-button:hover {
+    background: #f1f5f9;
+}
+
+/* 일간 / 주간 / 월간 전환 */
+
+.schedule-calendar .schedule-view-switch {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px;
+    gap: 3px;
+    border: 1px solid #e2e8f0;
+    border-radius: 9px;
+    background: #f1f5f9;
+}
+
+.schedule-calendar .schedule-view-button {
+    min-width: 60px;
+    height: 32px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: #64748b;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition:
+            background-color 0.15s ease,
+            color 0.15s ease;
+}
+
+.schedule-calendar .schedule-view-button:hover {
+    color: #1e3a8a;
+}
+
+.schedule-calendar .schedule-view-button.is-selected {
+    background: #ffffff;
+    color: #2563eb;
+    font-weight: 600;
+    box-shadow: 0 1px 3px rgb(15 23 42 / 12%);
+}
+
+/* 일정 등록 버튼 */
+
+.schedule-calendar .schedule-create-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    height: 38px;
+    padding: 0 15px;
+    border: 0;
+    border-radius: 8px;
+    background: #2563eb;
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.schedule-calendar .schedule-create-button:hover:not(:disabled) {
+    background: #1d4ed8;
+}
+
+.schedule-calendar .schedule-create-button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.schedule-calendar button:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
+}
+
+/* 캘린더 본문 */
+
+.schedule-calendar .schedule-calendar-body {
+    min-width: 0;
+    height: clamp(
+            420px,
+            calc(100dvh - 230px),
+            850px
+    );
+    padding: 0 16px 16px;
+}
+
+/* FullCalendar v7 Classic 테마 */
+
+.schedule-calendar .erp-fullcalendar {
+    --fc-classic-border: #e2e8f0;
+    --fc-classic-today: #eff6ff;
+    --fc-classic-highlight: #dbeafe;
+    --fc-classic-now: #ef4444;
+    --fc-classic-faint: #f8fafc;
+    --fc-classic-muted: #f1f5f9;
+    --fc-classic-muted-foreground: #64748b;
+
+    font-size: 13px;
+}
+
+/* 일정 이벤트 */
+
+.schedule-calendar .schedule-calendar-event {
+    border-radius: 5px;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+/* 툴바 공간 부족 시 줄바꿈 */
+
+@media (max-width: 900px) {
+    .schedule-calendar .schedule-toolbar {
+        gap: 12px;
+        padding: 14px;
+    }
+
+    .schedule-calendar .schedule-toolbar-title {
+        font-size: 18px;
+    }
+
+    .schedule-calendar .schedule-toolbar-start,
+    .schedule-calendar .schedule-toolbar-end {
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+}
+
+/* ==================================================
+   일정 관리 페이지
+   ================================================== */
+
+.schedule-management {
+    position: relative;
+    isolation: isolate;
+    width: 100%;
+    min-width: 0;
+}
+
+.schedule-management-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+/* 일정 구분 필터 */
+
+.schedule-filter-bar {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px;
+    gap: 3px;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    background: #f1f5f9;
+}
+
+.schedule-filter-button {
+    min-width: 50px;
+    height: 30px;
+    padding: 0 11px;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: #64748b;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.schedule-filter-button:hover {
+    color: #2563eb;
+}
+
+.schedule-filter-button.is-selected {
+    background: #ffffff;
+    color: #2563eb;
+    font-weight: 600;
+    box-shadow: 0 1px 3px rgb(15 23 42 / 12%);
+}
+
+.schedule-filter-button:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
+}
+
+/* 조회 상태 */
+
+.schedule-management-loading,
+.schedule-management-error {
+    margin-bottom: 12px;
+    padding: 11px 14px;
+    border-radius: 7px;
+    font-size: 13px;
+}
+
+.schedule-management-loading {
+    background: #eff6ff;
+    color: #1d4ed8;
+}
+
+.schedule-management-error {
+    border: 1px solid #fecaca;
+    background: #fef2f2;
+    color: #b91c1c;
+}
