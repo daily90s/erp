@@ -23,6 +23,7 @@ export type ScheduleCalendarItem = Pick<
     | "end_dt"
     | "is_all_day"
     | "color_code"
+    | "original_start_dt"
 >;
 
 const KOREAN_DATE_FORMATTER = new Intl.DateTimeFormat(
@@ -72,7 +73,9 @@ export function toCalendarEvent(
     );
 
     return {
-        id: String(schedule.schedule_id),
+        id: schedule.original_start_dt
+            ? `${schedule.schedule_id}|${schedule.original_start_dt}`
+            : String(schedule.schedule_id),
         title: schedule.schedule_title,
 
         start: schedule.is_all_day

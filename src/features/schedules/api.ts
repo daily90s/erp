@@ -5,6 +5,9 @@ import type {
     ScheduleInput,
     ScheduleListItem,
     ScheduleDetailItem,
+    ScheduleAttendeeOption,
+    ScheduleAttendeeResponse,
+    ScheduleType,
 } from "@/features/schedules/types";
 
 import type {
@@ -95,15 +98,25 @@ export async function getSchedulesApi(
 
 
 /**
+ * 특정 회차 URL (회차 미지정 시 전체 일정)
+ */
+function scheduleUrl(scheduleId: number, originalStartDt?: string): string {
+    const path = `/api/schedules/${scheduleId}`;
+    return originalStartDt === undefined ? path :
+        `${path}?${new URLSearchParams({ original_start_dt: originalStartDt }).toString()}`;
+}
+
+/**
  * 일정 상세 조회
  */
 export async function getScheduleDetailApi(
     scheduleId: number,
     signal?: AbortSignal,
+    originalStartDt?: string,
 ): Promise<ScheduleDetailItem> {
 
     return requestScheduleApi<ScheduleDetailItem>(
-        `/api/schedules/${scheduleId}`,
+        scheduleUrl(scheduleId, originalStartDt),
         "일정 상세 조회에 실패했습니다.",
         {
             signal,
@@ -139,10 +152,11 @@ export async function createScheduleApi(
 export async function updateScheduleApi(
     scheduleId: number,
     input: ScheduleInput,
+    originalStartDt?: string,
 ): Promise<ScheduleDetailItem> {
 
     return requestScheduleApi<ScheduleDetailItem>(
-        `/api/schedules/${scheduleId}`,
+        scheduleUrl(scheduleId, originalStartDt),
         "일정 수정에 실패했습니다.",
         {
             method: "PUT",
@@ -160,13 +174,47 @@ export async function updateScheduleApi(
  */
 export async function deleteScheduleApi(
     scheduleId: number,
+    originalStartDt?: string,
 ): Promise<void> {
 
     await requestScheduleApi<null>(
-        `/api/schedules/${scheduleId}`,
+        scheduleUrl(scheduleId, originalStartDt),
         "일정 삭제에 실패했습니다.",
         {
             method: "DELETE",
+        },
+    );
+}
+
+/** 등록 가능한 참석자 검색 */
+export async function getScheduleAttendeeOptionsApi(
+    scheduleType: ScheduleType,
+    departmentId: number | null,
+    search: string,
+    signal?: AbortSignal,
+): Promise<ScheduleAttendeeOption[]> {
+    const params = new URLSearchParams({ attendee_type: scheduleType, search });
+    if (departmentId !== null) params.set("department_id", String(departmentId));
+    return requestScheduleApi<ScheduleAttendeeOption[]>(
+        `/api/schedules?${params.toString()}`,
+        "참석자 목록 조회에 실패했습니다.",
+        { signal },
+    );
+}
+
+/** 본인의 참석 여부 응답 */
+export async function respondToScheduleApi(
+    scheduleId: number,
+    responseStatus: ScheduleAttendeeResponse,
+    originalStartDt?: string,
+): Promise<void> {
+    await requestScheduleApi<null>(
+        scheduleUrl(scheduleId, originalStartDt),
+        "참석 응답 저장에 실패했습니다.",
+        {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ response_status: responseStatus }),
         },
     );
 }

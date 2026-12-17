@@ -52,30 +52,41 @@ model departments {
 }
 
 model employees {
-  employee_id                                                                Int                         @id @default(autoincrement())
-  employee_number                                                            String                      @unique(map: "uq_employees_number") @db.VarChar(20)
-  employee_name                                                              String                      @db.VarChar(100)
-  department_id                                                              Int
-  email                                                                      String?                     @db.VarChar(255)
-  mobile_phone                                                               String?                     @db.VarChar(20)
-  birth_date                                                                 DateTime?                   @db.Date
-  hire_date                                                                  DateTime                    @db.Date
-  employment_status                                                          String                      @db.VarChar(20)
-  registered_yn                                                              String                      @default("N") @db.Char(1)
-  create_user                                                                Int?
-  create_dt                                                                  DateTime                    @default(now()) @db.DateTime(0)
-  update_user                                                                Int?
-  update_dt                                                                  DateTime?                   @db.DateTime(0)
-  employee_basic_info                                                        employee_basic_info?
-  employee_detail_info                                                       employee_detail_info?
-  departments                                                                departments                 @relation(fields: [department_id], references: [department_id], onUpdate: Restrict, map: "fk_employees_department")
-  identity_verifications                                                     identity_verifications[]
-  schedules_schedules_create_userToemployees                                 schedules[]                 @relation("schedules_create_userToemployees")
-  schedules_schedules_employee_idToemployees                                 schedules[]                 @relation("schedules_employee_idToemployees")
-  schedules_schedules_update_userToemployees                                 schedules[]                 @relation("schedules_update_userToemployees")
-  user_permission_overrides_user_permission_overrides_create_userToemployees user_permission_overrides[] @relation("user_permission_overrides_create_userToemployees")
-  user_permission_overrides_user_permission_overrides_update_userToemployees user_permission_overrides[] @relation("user_permission_overrides_update_userToemployees")
-  users                                                                      users?
+  employee_id                                                                          Int                              @id @default(autoincrement())
+  employee_number                                                                      String                           @unique(map: "uq_employees_number") @db.VarChar(20)
+  employee_name                                                                        String                           @db.VarChar(100)
+  department_id                                                                        Int
+  email                                                                                String?                          @db.VarChar(255)
+  mobile_phone                                                                         String?                          @db.VarChar(20)
+  birth_date                                                                           DateTime?                        @db.Date
+  hire_date                                                                            DateTime                         @db.Date
+  employment_status                                                                    String                           @db.VarChar(20)
+  registered_yn                                                                        String                           @default("N") @db.Char(1)
+  create_user                                                                          Int?
+  create_dt                                                                            DateTime                         @default(now()) @db.DateTime(0)
+  update_user                                                                          Int?
+  update_dt                                                                            DateTime?                        @db.DateTime(0)
+  employee_basic_info                                                                  employee_basic_info?
+  employee_detail_info                                                                 employee_detail_info?
+  departments                                                                          departments                      @relation(fields: [department_id], references: [department_id], onUpdate: Restrict, map: "fk_employees_department")
+  holidays_holidays_create_userToemployees                                             holidays[]                       @relation("holidays_create_userToemployees")
+  holidays_holidays_update_userToemployees                                             holidays[]                       @relation("holidays_update_userToemployees")
+  identity_verifications                                                               identity_verifications[]
+  schedule_attendee_responses_schedule_attendee_responses_create_userToemployees       schedule_attendee_responses[]    @relation("schedule_attendee_responses_create_userToemployees")
+  schedule_attendee_responses_schedule_attendee_responses_update_userToemployees       schedule_attendee_responses[]    @relation("schedule_attendee_responses_update_userToemployees")
+  schedule_attendees_schedule_attendees_create_userToemployees                         schedule_attendees[]             @relation("schedule_attendees_create_userToemployees")
+  schedule_attendees_schedule_attendees_employee_idToemployees                         schedule_attendees[]             @relation("schedule_attendees_employee_idToemployees")
+  schedule_attendees_schedule_attendees_update_userToemployees                         schedule_attendees[]             @relation("schedule_attendees_update_userToemployees")
+  schedule_recurrence_exceptions_schedule_recurrence_exceptions_create_userToemployees schedule_recurrence_exceptions[] @relation("schedule_recurrence_exceptions_create_userToemployees")
+  schedule_recurrence_exceptions_schedule_recurrence_exceptions_update_userToemployees schedule_recurrence_exceptions[] @relation("schedule_recurrence_exceptions_update_userToemployees")
+  schedule_recurrences_schedule_recurrences_create_userToemployees                     schedule_recurrences[]           @relation("schedule_recurrences_create_userToemployees")
+  schedule_recurrences_schedule_recurrences_update_userToemployees                     schedule_recurrences[]           @relation("schedule_recurrences_update_userToemployees")
+  schedules_schedules_create_userToemployees                                           schedules[]                      @relation("schedules_create_userToemployees")
+  schedules_schedules_employee_idToemployees                                           schedules[]                      @relation("schedules_employee_idToemployees")
+  schedules_schedules_update_userToemployees                                           schedules[]                      @relation("schedules_update_userToemployees")
+  user_permission_overrides_user_permission_overrides_create_userToemployees           user_permission_overrides[]      @relation("user_permission_overrides_create_userToemployees")
+  user_permission_overrides_user_permission_overrides_update_userToemployees           user_permission_overrides[]      @relation("user_permission_overrides_update_userToemployees")
+  users                                                                                users?
 
   @@index([department_id], map: "fk_employees_department")
 }
@@ -309,25 +320,27 @@ model user_permission_overrides {
 }
 
 model schedules {
-  schedule_id                                Int          @id @default(autoincrement())
+  schedule_id                                Int                   @id @default(autoincrement())
   employee_id                                Int
   department_id                              Int?
-  schedule_type                              String       @db.VarChar(20)
-  schedule_title                             String       @db.VarChar(200)
-  start_dt                                   DateTime     @db.DateTime(0)
-  end_dt                                     DateTime     @db.DateTime(0)
-  is_all_day                                 Boolean      @default(false)
-  location                                   String?      @db.VarChar(200)
-  description                                String?      @db.Text
-  color_code                                 String       @db.VarChar(20)
+  schedule_type                              String                @db.VarChar(20)
+  schedule_title                             String                @db.VarChar(200)
+  start_dt                                   DateTime              @db.DateTime(0)
+  end_dt                                     DateTime              @db.DateTime(0)
+  is_all_day                                 Boolean               @default(false)
+  location                                   String?               @db.VarChar(200)
+  description                                String?               @db.Text
+  color_code                                 String                @db.VarChar(20)
   create_user                                Int?
-  create_dt                                  DateTime     @default(now()) @db.DateTime(0)
+  create_dt                                  DateTime              @default(now()) @db.DateTime(0)
   update_user                                Int?
-  update_dt                                  DateTime?    @db.DateTime(0)
-  employees_schedules_create_userToemployees employees?   @relation("schedules_create_userToemployees", fields: [create_user], references: [employee_id], onDelete: Restrict, onUpdate: Restrict, map: "fk_schedules_create_user")
-  departments                                departments? @relation(fields: [department_id], references: [department_id], onDelete: Restrict, onUpdate: Restrict, map: "fk_schedules_department")
-  employees_schedules_employee_idToemployees employees    @relation("schedules_employee_idToemployees", fields: [employee_id], references: [employee_id], onUpdate: Restrict, map: "fk_schedules_employee")
-  employees_schedules_update_userToemployees employees?   @relation("schedules_update_userToemployees", fields: [update_user], references: [employee_id], onDelete: Restrict, onUpdate: Restrict, map: "fk_schedules_update_user")
+  update_dt                                  DateTime?             @db.DateTime(0)
+  schedule_attendees                         schedule_attendees[]
+  schedule_recurrences                       schedule_recurrences?
+  employees_schedules_create_userToemployees employees?            @relation("schedules_create_userToemployees", fields: [create_user], references: [employee_id], onDelete: Restrict, onUpdate: Restrict, map: "fk_schedules_create_user")
+  departments                                departments?          @relation(fields: [department_id], references: [department_id], onDelete: Restrict, onUpdate: Restrict, map: "fk_schedules_department")
+  employees_schedules_employee_idToemployees employees             @relation("schedules_employee_idToemployees", fields: [employee_id], references: [employee_id], onUpdate: Restrict, map: "fk_schedules_employee")
+  employees_schedules_update_userToemployees employees?            @relation("schedules_update_userToemployees", fields: [update_user], references: [employee_id], onDelete: Restrict, onUpdate: Restrict, map: "fk_schedules_update_user")
 
   @@index([create_user], map: "idx_schedules_create_user")
   @@index([department_id], map: "idx_schedules_department")
@@ -335,4 +348,116 @@ model schedules {
   @@index([end_dt], map: "idx_schedules_end")
   @@index([schedule_type, start_dt], map: "idx_schedules_type_start")
   @@index([update_user], map: "idx_schedules_update_user")
+}
+
+model holidays {
+  holiday_id                                Int        @id @default(autoincrement())
+  holiday_date                              DateTime   @db.Date
+  holiday_name                              String     @db.VarChar(100)
+  holiday_seq                               Int        @default(1)
+  date_kind                                 String     @db.Char(2)
+  is_holiday                                String     @default("Y") @db.Char(1)
+  create_user                               Int?
+  create_dt                                 DateTime   @default(now()) @db.DateTime(0)
+  update_user                               Int?
+  update_dt                                 DateTime?  @db.DateTime(0)
+  employees_holidays_create_userToemployees employees? @relation("holidays_create_userToemployees", fields: [create_user], references: [employee_id], onDelete: Restrict, onUpdate: Restrict, map: "fk_holidays_create_user")
+  employees_holidays_update_userToemployees employees? @relation("holidays_update_userToemployees", fields: [update_user], references: [employee_id], onDelete: Restrict, onUpdate: Restrict, map: "fk_holidays_update_user")
+
+  @@unique([holiday_date, holiday_seq], map: "uq_holidays_date_seq")
+  @@index([create_user], map: "idx_holidays_create_user")
+  @@index([update_user], map: "idx_holidays_update_user")
+}
+
+model schedule_attendee_responses {
+  schedule_id                                                  Int
+  employee_id                                                  Int
+  original_start_dt                                            DateTime             @db.DateTime(0)
+  response_status                                              String               @db.VarChar(20)
+  response_dt                                                  DateTime             @default(now()) @db.DateTime(0)
+  create_user                                                  Int?
+  create_dt                                                    DateTime             @default(now()) @db.DateTime(0)
+  update_user                                                  Int?
+  update_dt                                                    DateTime?            @db.DateTime(0)
+  schedule_attendees                                           schedule_attendees   @relation(fields: [schedule_id, employee_id], references: [schedule_id, employee_id], onUpdate: Restrict, map: "fk_attendee_responses_attendee")
+  employees_schedule_attendee_responses_create_userToemployees employees?           @relation("schedule_attendee_responses_create_userToemployees", fields: [create_user], references: [employee_id], onDelete: Restrict, onUpdate: Restrict, map: "fk_attendee_responses_create_user")
+  schedule_recurrences                                         schedule_recurrences @relation(fields: [schedule_id], references: [schedule_id], onUpdate: Restrict, map: "fk_attendee_responses_recurrence")
+  employees_schedule_attendee_responses_update_userToemployees employees?           @relation("schedule_attendee_responses_update_userToemployees", fields: [update_user], references: [employee_id], onDelete: Restrict, onUpdate: Restrict, map: "fk_attendee_responses_update_user")
+
+  @@id([schedule_id, employee_id, original_start_dt])
+  @@index([create_user], map: "idx_attendee_responses_create_user")
+  @@index([schedule_id, original_start_dt], map: "idx_attendee_responses_occurrence")
+  @@index([update_user], map: "idx_attendee_responses_update_user")
+}
+
+model schedule_attendees {
+  schedule_id                                         Int
+  employee_id                                         Int
+  response_status                                     String                        @default("PENDING") @db.VarChar(20)
+  response_dt                                         DateTime?                     @db.DateTime(0)
+  create_user                                         Int?
+  create_dt                                           DateTime                      @default(now()) @db.DateTime(0)
+  update_user                                         Int?
+  update_dt                                           DateTime?                     @db.DateTime(0)
+  schedule_attendee_responses                         schedule_attendee_responses[]
+  employees_schedule_attendees_create_userToemployees employees?                    @relation("schedule_attendees_create_userToemployees", fields: [create_user], references: [employee_id], onDelete: Restrict, onUpdate: Restrict, map: "fk_schedule_attendees_create_user")
+  employees_schedule_attendees_employee_idToemployees employees                     @relation("schedule_attendees_employee_idToemployees", fields: [employee_id], references: [employee_id], onUpdate: Restrict, map: "fk_schedule_attendees_employee")
+  schedules                                           schedules                     @relation(fields: [schedule_id], references: [schedule_id], onUpdate: Restrict, map: "fk_schedule_attendees_schedule")
+  employees_schedule_attendees_update_userToemployees employees?                    @relation("schedule_attendees_update_userToemployees", fields: [update_user], references: [employee_id], onDelete: Restrict, onUpdate: Restrict, map: "fk_schedule_attendees_update_user")
+
+  @@id([schedule_id, employee_id])
+  @@index([create_user], map: "idx_schedule_attendees_create_user")
+  @@index([employee_id], map: "idx_schedule_attendees_employee")
+  @@index([update_user], map: "idx_schedule_attendees_update_user")
+}
+
+model schedule_recurrence_exceptions {
+  exception_id                                                    Int                  @id @default(autoincrement())
+  schedule_id                                                     Int
+  original_start_dt                                               DateTime             @db.DateTime(0)
+  exception_type                                                  String               @db.VarChar(20)
+  override_title                                                  String?              @db.VarChar(200)
+  override_start_dt                                               DateTime?            @db.DateTime(0)
+  override_end_dt                                                 DateTime?            @db.DateTime(0)
+  override_is_all_day                                             Boolean?
+  override_location                                               String?              @db.VarChar(200)
+  override_description                                            String?              @db.Text
+  override_color_code                                             String?              @db.VarChar(20)
+  create_user                                                     Int?
+  create_dt                                                       DateTime             @default(now()) @db.DateTime(0)
+  update_user                                                     Int?
+  update_dt                                                       DateTime?            @db.DateTime(0)
+  employees_schedule_recurrence_exceptions_create_userToemployees employees?           @relation("schedule_recurrence_exceptions_create_userToemployees", fields: [create_user], references: [employee_id], onDelete: Restrict, onUpdate: Restrict, map: "fk_recurrence_exception_create_user")
+  schedule_recurrences                                            schedule_recurrences @relation(fields: [schedule_id], references: [schedule_id], onUpdate: Restrict, map: "fk_recurrence_exception_schedule")
+  employees_schedule_recurrence_exceptions_update_userToemployees employees?           @relation("schedule_recurrence_exceptions_update_userToemployees", fields: [update_user], references: [employee_id], onDelete: Restrict, onUpdate: Restrict, map: "fk_recurrence_exception_update_user")
+
+  @@unique([schedule_id, original_start_dt], map: "uq_recurrence_exception_occurrence")
+  @@index([create_user], map: "idx_recurrence_exception_create_user")
+  @@index([override_end_dt], map: "idx_recurrence_exception_end")
+  @@index([override_start_dt], map: "idx_recurrence_exception_start")
+  @@index([update_user], map: "idx_recurrence_exception_update_user")
+}
+
+model schedule_recurrences {
+  schedule_id                                           Int                              @id
+  frequency                                             String                           @db.VarChar(20)
+  repeat_interval                                       Int                              @default(1)
+  repeat_weekdays                                       String?                          @db.VarChar(50)
+  end_type                                              String                           @db.VarChar(20)
+  repeat_until                                          DateTime?                        @db.Date
+  repeat_count                                          Int?
+  time_zone                                             String                           @default("Asia/Seoul") @db.VarChar(50)
+  create_user                                           Int?
+  create_dt                                             DateTime                         @default(now()) @db.DateTime(0)
+  update_user                                           Int?
+  update_dt                                             DateTime?                        @db.DateTime(0)
+  schedule_attendee_responses                           schedule_attendee_responses[]
+  schedule_recurrence_exceptions                        schedule_recurrence_exceptions[]
+  employees_schedule_recurrences_create_userToemployees employees?                       @relation("schedule_recurrences_create_userToemployees", fields: [create_user], references: [employee_id], onDelete: Restrict, onUpdate: Restrict, map: "fk_recurrences_create_user")
+  schedules                                             schedules                        @relation(fields: [schedule_id], references: [schedule_id], onUpdate: Restrict, map: "fk_recurrences_schedule")
+  employees_schedule_recurrences_update_userToemployees employees?                       @relation("schedule_recurrences_update_userToemployees", fields: [update_user], references: [employee_id], onDelete: Restrict, onUpdate: Restrict, map: "fk_recurrences_update_user")
+
+  @@index([create_user], map: "idx_recurrences_create_user")
+  @@index([repeat_until], map: "idx_recurrences_until")
+  @@index([update_user], map: "idx_recurrences_update_user")
 }

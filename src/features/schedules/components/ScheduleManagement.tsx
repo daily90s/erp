@@ -16,7 +16,9 @@ import {
     type ScheduleType,
     type ScheduleInput,
     type ScheduleQuery,
-    type ScheduleSelection
+    type ScheduleSelection,
+    type ScheduleAttendeeResponse,
+    type ScheduleAttendeeOption
 } from "@/features/schedules/types";
 
 import type {
@@ -28,6 +30,10 @@ import type {
     ScheduleModalDetail,
     ScheduleModalState
 } from "@/features/schedules/schedule-form";
+
+import { getHolidaysApi } from "@/features/holidays/api";
+import type { Holiday } from "@/features/holidays/types";
+import { getKoreanDateKey } from "@/features/schedules/calendar-utils";
 
 /**
  * 일정 구분 필터
@@ -63,17 +69,30 @@ interface ScheduleManagementProps {
     ) => void;
 
     onLoadDetail: (
-        scheduleId: number
+        scheduleId: number,
+        originalStartDt?: string
     ) => Promise<ScheduleModalDetail> | ScheduleModalDetail;
 
     onSave: (
         scheduleId: number | null,
-        input: ScheduleInput
+        input: ScheduleInput,
+        originalStartDt?: string
     ) => Promise<void> | void;
 
     onDelete: (
-        scheduleId: number
+        scheduleId: number,
+        originalStartDt?: string
     ) => Promise<void> | void;
+
+    onLoadAttendees?: (
+        type: ScheduleType, departmentId: number | null,
+        search: string, signal?: AbortSignal
+    ) => Promise<ScheduleAttendeeOption[]>;
+    onRespond?: (
+        scheduleId: number, status: ScheduleAttendeeResponse,
+        originalStartDt?: string
+    ) => Promise<void>;
+    recurrenceEnabled?: boolean;
 }
 
 /**
@@ -90,13 +109,22 @@ export default function ScheduleManagement({
                                                onQueryChange,
                                                onLoadDetail,
                                                onSave,
-                                               onDelete
+                                               onDelete,
+                                               onLoadAttendees,
+                                               onRespond,
+                                               recurrenceEnabled = true
                                            }: ScheduleManagementProps) {
     const [filter, setFilter] =
         useState<ScheduleFilter>("ALL");
 
     const [range, setRange] =
         useState<ScheduleQuery | null>(null);
+
+    const [holidayResult, setHolidayResult] = useState<{
+        range: ScheduleQuery;
+        holidays: Holiday[];
+        error: string;
+    } | null>(null);
 
     const [modal, setModal] =
         useState<ScheduleModalState | null>(null);
@@ -149,6 +177,52 @@ export default function ScheduleManagement({
             onQueryChange(query);
         }
     }, [query, onQueryChange]);
+
+    /**
+     * 캘린더 표시 기간에 해당하는 공휴일 조회
+     */
+    useEffect(() => {
+        if (!range) {
+            return;
+        }
+
+        const controller = new AbortController();
+
+        const start = getKoreanDateKey(
+            new Date(range.start_dt)
+        );
+
+        const end = getKoreanDateKey(
+            new Date(range.end_dt)
+        );
+
+        getHolidaysApi(start, end, controller.signal)
+            .then((holidays) => {
+                if (!controller.signal.aborted) {
+                    setHolidayResult({
+                        range,
+                        holidays,
+                        error: ""
+                    });
+                }
+            })
+            .catch(() => {
+                if (!controller.signal.aborted) {
+                    setHolidayResult({
+                        range,
+                        holidays: [],
+                        error: "공휴일 조회에 실패했습니다."
+                    });
+                }
+            });
+
+        return () => controller.abort();
+    }, [range]);
+
+    const currentHolidayResult =
+        holidayResult && holidayResult.range === range
+            ? holidayResult
+            : null;
 
     /**
      * 현재 일정 구분에 해당하는 일정만 표시
@@ -229,7 +303,7 @@ export default function ScheduleManagement({
      * 일정 상세 조회
      */
     const handleEventClick = useCallback(
-        async (scheduleId: number) => {
+        async (scheduleId: number, originalStartDt?: string) => {
             const requestId =
                 ++detailRequestIdRef.current;
 
@@ -238,7 +312,7 @@ export default function ScheduleManagement({
 
             try {
                 const schedule =
-                    await onLoadDetail(scheduleId);
+                    await onLoadDetail(scheduleId, originalStartDt);
 
                 if (
                     requestId !==
@@ -247,7 +321,10 @@ export default function ScheduleManagement({
                     return;
                 }
 
-                if (schedule.schedule_id !== scheduleId) {
+                if (
+                    schedule.schedule_id !== scheduleId ||
+                    schedule.original_start_dt !== originalStartDt
+                ) {
                     throw new Error(
                         "일정 조회 정보가 일치하지 않습니다."
                     );
@@ -341,6 +418,16 @@ export default function ScheduleManagement({
                 </div>
             )}
 
+            {/* 공휴일 조회 오류 */}
+            {currentHolidayResult?.error && (
+                <div
+                    className="schedule-management-error"
+                    role="alert"
+                >
+                    {currentHolidayResult.error}
+                </div>
+            )}
+
             {/* 조회 진행 상태 */}
             {(loading || detailLoading) && (
                 <div
@@ -360,6 +447,7 @@ export default function ScheduleManagement({
                 onCreate={handleCreate}
                 onEventClick={handleEventClick}
                 onRangeChange={handleRangeChange}
+                holidays={currentHolidayResult?.holidays ?? []}
             />
 
             {/* 일정 모달 */}
@@ -368,13 +456,16 @@ export default function ScheduleManagement({
                     key={
                         modal.mode === "CREATE"
                             ? "create"
-                            : `schedule-${modal.schedule.schedule_id}`
+                            : `schedule-${modal.schedule.schedule_id}-${modal.schedule.original_start_dt ?? "single"}`
                     }
                     state={modal}
                     createScopes={createScopes}
                     onClose={handleClose}
                     onSave={onSave}
                     onDelete={onDelete}
+                    onLoadAttendees={onLoadAttendees}
+                    onRespond={onRespond}
+                    recurrenceEnabled={recurrenceEnabled}
                 />
             )}
         </div>

@@ -50,6 +50,67 @@ export type ScheduleColor =
 
 
 /**
+ * 일정 반복 주기
+ */
+export const SCHEDULE_RECURRENCE_FREQUENCIES = {
+    DAILY: "DAILY",
+    WEEKLY: "WEEKLY",
+    MONTHLY: "MONTHLY",
+    YEARLY: "YEARLY",
+} as const;
+
+export type ScheduleRecurrenceFrequency =
+    (typeof SCHEDULE_RECURRENCE_FREQUENCIES)[
+        keyof typeof SCHEDULE_RECURRENCE_FREQUENCIES
+        ];
+
+
+/**
+ * 반복 일정 요일
+ */
+export const SCHEDULE_RECURRENCE_WEEKDAYS = {
+    MONDAY: "MO",
+    TUESDAY: "TU",
+    WEDNESDAY: "WE",
+    THURSDAY: "TH",
+    FRIDAY: "FR",
+    SATURDAY: "SA",
+    SUNDAY: "SU",
+} as const;
+
+export type ScheduleRecurrenceWeekday =
+    (typeof SCHEDULE_RECURRENCE_WEEKDAYS)[
+        keyof typeof SCHEDULE_RECURRENCE_WEEKDAYS
+        ];
+
+/**
+ * 반복 일정 종료 방식
+ */
+export const SCHEDULE_RECURRENCE_END_TYPES = {
+    NEVER: "NEVER",
+    UNTIL: "UNTIL",
+    COUNT: "COUNT",
+} as const;
+
+export type ScheduleRecurrenceEndType =
+    (typeof SCHEDULE_RECURRENCE_END_TYPES)[
+        keyof typeof SCHEDULE_RECURRENCE_END_TYPES
+        ];
+
+/**
+ * 반복 일정 설정 정보
+ */
+export interface ScheduleRecurrence {
+    frequency: ScheduleRecurrenceFrequency;
+    repeat_interval: number;
+    repeat_weekdays: ScheduleRecurrenceWeekday[] | null;
+
+    end_type: ScheduleRecurrenceEndType;
+    repeat_until: string | null;
+    repeat_count: number | null;
+}
+
+/**
  * 일정 기본 정보
  */
 export interface Schedule {
@@ -84,6 +145,15 @@ export interface ScheduleDetail extends Schedule {
 
     create_user_name: string | null;
     update_user_name: string | null;
+
+    recurrence?: ScheduleRecurrence | null;
+    original_start_dt?: string;
+    is_exception?: boolean;
+    series?: ScheduleInput;
+    attendee_ids?: number[];
+    attendees?: ScheduleAttendee[];
+    can_respond?: boolean;
+    my_response_status?: ScheduleAttendeeStatus;
 }
 
 
@@ -103,6 +173,9 @@ export interface ScheduleInput {
     location: string | null;
     description: string | null;
     color_code: ScheduleColor;
+
+    recurrence?: ScheduleRecurrence | null;
+    attendee_ids?: number[];
 }
 
 
@@ -141,6 +214,8 @@ export interface ScheduleAccess {
  * 일정 목록 조회 응답 데이터
  */
 export interface ScheduleListItem extends Schedule {
+    original_start_dt?: string;
+    is_exception?: boolean;
     employee_name: string;
     department_name: string | null;
 
@@ -153,4 +228,65 @@ export interface ScheduleListItem extends Schedule {
  */
 export interface ScheduleDetailItem extends ScheduleDetail {
     access: ScheduleAccess;
+}
+
+/**
+ * 반복 일정 개별 회차 예외 구분
+ */
+export const SCHEDULE_RECURRENCE_EXCEPTION_TYPES = {
+    MODIFIED: "MODIFIED",
+    CANCELLED: "CANCELLED",
+} as const;
+
+export type ScheduleRecurrenceExceptionType =
+    (typeof SCHEDULE_RECURRENCE_EXCEPTION_TYPES)[
+        keyof typeof SCHEDULE_RECURRENCE_EXCEPTION_TYPES
+        ];
+
+
+/**
+ * 반복 일정 개별 회차 예외 정보
+ */
+export type ScheduleRecurrenceException =
+    | {
+    original_start_dt: string;
+    exception_type: "CANCELLED";
+}
+    | {
+    original_start_dt: string;
+    exception_type: "MODIFIED";
+
+    override_title: string;
+    override_start_dt: string;
+    override_end_dt: string;
+    override_is_all_day: boolean;
+    override_location: string | null;
+    override_description: string | null;
+    override_color_code: ScheduleColor;
+};
+
+/** 참석자 응답 상태 */
+export const SCHEDULE_ATTENDEE_STATUSES = {
+    PENDING: "PENDING",
+    ACCEPTED: "ACCEPTED",
+    DECLINED: "DECLINED",
+} as const;
+
+export type ScheduleAttendeeStatus =
+    (typeof SCHEDULE_ATTENDEE_STATUSES)[keyof typeof SCHEDULE_ATTENDEE_STATUSES];
+
+export type ScheduleAttendeeResponse =
+    Exclude<ScheduleAttendeeStatus, "PENDING">;
+
+/** 참석자 선택에 필요한 최소 사원 정보 */
+export interface ScheduleAttendeeOption {
+    employee_id: number;
+    employee_name: string;
+    department_name: string | null;
+}
+
+export interface ScheduleAttendee extends ScheduleAttendeeOption {
+    response_status: ScheduleAttendeeStatus | null;
+    response_dt: string | null;
+    is_self: boolean;
 }

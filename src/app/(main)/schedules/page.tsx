@@ -19,6 +19,8 @@ import {
     createScheduleApi,
     updateScheduleApi,
     deleteScheduleApi,
+    getScheduleAttendeeOptionsApi,
+    respondToScheduleApi,
     type ScheduleListResult,
 } from "@/features/schedules/api";
 
@@ -30,6 +32,7 @@ import {
 import type {
     ScheduleInput,
     ScheduleQuery,
+    ScheduleAttendeeResponse,
 } from "@/features/schedules/types";
 
 import type {
@@ -247,9 +250,10 @@ function SchedulePageContent({
     const handleLoadDetail = useCallback(
         async (
             scheduleId: number,
+            originalStartDt?: string,
         ): Promise<ScheduleModalDetail> => {
 
-            return getScheduleDetailApi(scheduleId);
+            return getScheduleDetailApi(scheduleId, undefined, originalStartDt);
         },
         [],
     );
@@ -262,6 +266,7 @@ function SchedulePageContent({
         async (
             scheduleId: number | null,
             input: ScheduleInput,
+            originalStartDt?: string,
         ): Promise<void> => {
 
             if (scheduleId === null) {
@@ -273,6 +278,7 @@ function SchedulePageContent({
                 await updateScheduleApi(
                     scheduleId,
                     input,
+                    originalStartDt,
                 );
             }
 
@@ -288,15 +294,23 @@ function SchedulePageContent({
     const handleDelete = useCallback(
         async (
             scheduleId: number,
+            originalStartDt?: string,
         ): Promise<void> => {
 
-            await deleteScheduleApi(scheduleId);
+            await deleteScheduleApi(scheduleId, originalStartDt);
 
             refreshSchedules();
         },
         [refreshSchedules],
     );
 
+
+    const handleRespond = useCallback(
+        async (scheduleId: number, status: ScheduleAttendeeResponse, originalStartDt?: string) => {
+            await respondToScheduleApi(scheduleId, status, originalStartDt);
+            refreshSchedules();
+        }, [refreshSchedules],
+    );
 
     return (
         <ScheduleManagement
@@ -308,6 +322,8 @@ function SchedulePageContent({
             onLoadDetail={handleLoadDetail}
             onSave={handleSave}
             onDelete={handleDelete}
+            onLoadAttendees={getScheduleAttendeeOptionsApi}
+            onRespond={handleRespond}
         />
     );
 }

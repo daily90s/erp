@@ -249,6 +249,7 @@ export default function ScheduleCalendarPreview() {
             onLoadDetail={handleLoadDetail}
             onSave={handleSave}
             onDelete={handleDelete}
+            recurrenceEnabled={false}
         />
     );
 }

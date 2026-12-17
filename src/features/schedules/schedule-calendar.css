@@ -280,3 +280,17 @@
     background: #fef2f2;
     color: #b91c1c;
 }
+
+/* 공휴일 날짜 및 명칭 */
+.schedule-calendar .schedule-holiday-date {
+    display: inline-flex;
+    flex-direction: column;
+    gap: 2px;
+    color: #dc2626;
+}
+
+.schedule-calendar .schedule-holiday-name {
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1.4;
+}

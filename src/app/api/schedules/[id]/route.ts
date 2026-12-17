@@ -11,6 +11,7 @@ import {
 
 import {
     isValidScheduleId,
+    isValidScheduleDateTime,
     validateScheduleInput,
 } from "@/features/schedules/validation";
 
@@ -19,6 +20,7 @@ import {
     getScheduleDetail,
     updateSchedule,
     deleteSchedule,
+    respondToSchedule,
 } from "@/features/schedules/service";
 
 /**
@@ -55,6 +57,18 @@ async function getScheduleId(
     return scheduleId;
 }
 
+
+/**
+ * 특정 반복 회차 식별 일시 검증
+ */
+function getOriginalStartDt(request: Request): string | undefined {
+    const value = new URL(request.url).searchParams.get("original_start_dt");
+    if (value === null) return undefined;
+    if (!isValidScheduleDateTime(value)) {
+        throw new ScheduleServiceError("SCHEDULE_INVALID_OCCURRENCE", 400, "올바르지 않은 반복 회차 정보입니다.");
+    }
+    return new Date(value).toISOString();
+}
 
 /**
  * 일정 단건 API 오류 응답
@@ -120,7 +134,7 @@ function handleScheduleError(
  * GET /api/schedules/{id}
  */
 export async function GET(
-    _request: Request,
+    request: Request,
     context: RouteContext,
 ) {
 
@@ -138,6 +152,7 @@ export async function GET(
         const schedule = await getScheduleDetail(
             auth.user,
             scheduleId,
+            getOriginalStartDt(request),
         );
 
         return NextResponse.json(
@@ -202,6 +217,7 @@ export async function PUT(
             auth.user,
             scheduleId,
             validation.data,
+            getOriginalStartDt(request),
         );
 
         return NextResponse.json(
@@ -233,7 +249,7 @@ export async function PUT(
  * DELETE /api/schedules/{id}
  */
 export async function DELETE(
-    _request: Request,
+    request: Request,
     context: RouteContext,
 ) {
 
@@ -251,6 +267,7 @@ export async function DELETE(
         await deleteSchedule(
             auth.user,
             scheduleId,
+            getOriginalStartDt(request),
         );
 
         return NextResponse.json(
@@ -272,5 +289,28 @@ export async function DELETE(
             error,
             "일정 삭제에 실패했습니다.",
         );
+    }
+}
+
+/**
+ * 참석 여부 응답
+ * PATCH /api/schedules/{id}?original_start_dt=...
+ */
+export async function PATCH(request: Request, context: RouteContext) {
+    try {
+        const auth = await requirePermission(SCHEDULE_PERMISSION_CODES.ACCESS);
+        if (!auth.success) return auth.response;
+        const scheduleId = await getScheduleId(context);
+        const body: unknown = await request.json().catch(() => null);
+        if (!body || typeof body !== "object" || !("response_status" in body) ||
+            (body.response_status !== "ACCEPTED" && body.response_status !== "DECLINED")) {
+            throw new ScheduleServiceError("SCHEDULE_INVALID_RESPONSE", 400, "올바른 참석 응답을 선택해 주세요.");
+        }
+        await respondToSchedule(auth.user, scheduleId, body.response_status, getOriginalStartDt(request));
+        return NextResponse.json({ success: true, data: null }, {
+            headers: { "Cache-Control": "private, no-store" },
+        });
+    } catch (error) {
+        return handleScheduleError(error, "참석 응답 저장에 실패했습니다.");
     }
 }

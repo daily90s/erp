@@ -4,6 +4,9 @@ import {
     type CalendarView,
     type ScheduleType,
     type ScheduleColor,
+    type ScheduleRecurrenceFrequency,
+    type ScheduleRecurrenceWeekday,
+    type ScheduleRecurrenceEndType,
 } from "@/features/schedules/types";
 
 
@@ -206,3 +209,43 @@ export function getScheduleColorStyle(
 ): Readonly<ScheduleColorStyle> {
     return SCHEDULE_COLOR_STYLES[color];
 }
+
+/**
+ * 반복 주기별 화면 표시 명칭
+ */
+export const SCHEDULE_RECURRENCE_FREQUENCY_LABELS: Readonly<
+    Record<ScheduleRecurrenceFrequency, string>
+> = {
+    DAILY: "매일",
+    WEEKLY: "매주",
+    MONTHLY: "매월",
+    YEARLY: "매년",
+};
+
+
+/**
+ * 반복 요일별 화면 표시 명칭
+ */
+export const SCHEDULE_RECURRENCE_WEEKDAY_LABELS: Readonly<
+    Record<ScheduleRecurrenceWeekday, string>
+> = {
+    MO: "월",
+    TU: "화",
+    WE: "수",
+    TH: "목",
+    FR: "금",
+    SA: "토",
+    SU: "일",
+};
+
+
+/**
+ * 반복 종료 방식별 화면 표시 명칭
+ */
+export const SCHEDULE_RECURRENCE_END_LABELS: Readonly<
+    Record<ScheduleRecurrenceEndType, string>
+> = {
+    NEVER: "종료 없음",
+    UNTIL: "종료일 지정",
+    COUNT: "반복 횟수 지정",
+};

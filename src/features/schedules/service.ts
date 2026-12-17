@@ -21,6 +21,14 @@ import {
     type ScheduleQuery,
     type ScheduleListItem,
     type ScheduleDetailItem,
+    type ScheduleRecurrence,
+    type ScheduleRecurrenceException,
+    type ScheduleAttendeeOption,
+    type ScheduleAttendee,
+    type ScheduleAttendeeStatus,
+    type ScheduleAttendeeResponse,
+    SCHEDULE_RECURRENCE_EXCEPTION_TYPES,
+    SCHEDULE_ATTENDEE_STATUSES,
 } from "@/features/schedules/types";
 
 import {
@@ -32,7 +40,15 @@ import {
 import {
     isValidScheduleType,
     isValidScheduleColor,
+    validateScheduleRecurrence,
 } from "@/features/schedules/validation";
+
+import {
+    isScheduleOccurrenceStart,
+} from "@/features/schedules/recurrence-utils";
+import {
+    getScheduleOccurrencesWithExceptions,
+} from "@/features/schedules/recurrence-exceptions";
 
 import type {
     ScheduleScopeOption,
@@ -46,6 +62,12 @@ import type {
     ErpEventTarget,
 } from "@/lib/events/types";
 
+import {
+    getScheduleRecurrence,
+    createScheduleRecurrence,
+    toScheduleRecurrence,
+    toScheduleRecurrenceData,
+} from "@/features/schedules/recurrence-service";
 
 /**
  * 일정 관리 서비스 오류
@@ -575,7 +597,6 @@ function toScheduleListItem(
     };
 }
 
-
 /**
  * 일정 상세 응답 변환
  */
@@ -583,6 +604,7 @@ async function toScheduleDetailItem(
     tx: Prisma.TransactionClient,
     row: ScheduleRow,
     actor: ScheduleActor,
+    originalStartDt?: string,
 ): Promise<ScheduleDetailItem> {
 
     const references =
@@ -594,8 +616,43 @@ async function toScheduleDetailItem(
         references,
     );
 
+    const recurrence = await getScheduleRecurrence(
+        tx,
+        row.schedule_id,
+        row.start_dt,
+    );
+
+    const occurrence = originalStartDt
+        ? await getOccurrenceFields(tx, schedule, recurrence, originalStartDt)
+        : undefined;
+    const attendees = await getScheduleAttendees(
+        tx, actor, schedule, recurrence, originalStartDt,
+    );
+    const self = attendees.find((item) => item.is_self);
+
     return {
         ...schedule,
+        ...occurrence,
+        recurrence,
+        attendee_ids: attendees.map((item) => item.employee_id),
+        attendees,
+        can_respond: Boolean(self && (!recurrence || originalStartDt)),
+        my_response_status: self?.response_status ?? undefined,
+        ...(occurrence ? {
+            series: {
+                schedule_type: schedule.schedule_type,
+                department_id: schedule.department_id,
+                schedule_title: schedule.schedule_title,
+                start_dt: schedule.start_dt,
+                end_dt: schedule.end_dt,
+                is_all_day: schedule.is_all_day,
+                location: schedule.location,
+                description: schedule.description,
+                color_code: schedule.color_code,
+                recurrence,
+                attendee_ids: attendees.map((item) => item.employee_id),
+            },
+        } : {}),
 
         create_user_name:
             schedule.create_user !== null
@@ -738,13 +795,32 @@ export async function getSchedules(
                     getVisibleScheduleWhere(actor),
 
                     {
-                        start_dt: {
-                            lt: new Date(query.end_dt),
-                        },
-
-                        end_dt: {
-                            gt: new Date(query.start_dt),
-                        },
+                        OR: [
+                            {
+                                schedule_recurrences: { is: null },
+                                start_dt: { lt: new Date(query.end_dt) },
+                                end_dt: { gt: new Date(query.start_dt) },
+                            },
+                            {
+                                schedule_recurrences: { isNot: null },
+                                OR: [
+                                    { start_dt: { lt: new Date(query.end_dt) } },
+                                    {
+                                        schedule_recurrences: {
+                                            is: {
+                                                schedule_recurrence_exceptions: {
+                                                    some: {
+                                                        exception_type: SCHEDULE_RECURRENCE_EXCEPTION_TYPES.MODIFIED,
+                                                        override_start_dt: { lt: new Date(query.end_dt) },
+                                                        override_end_dt: { gt: new Date(query.start_dt) },
+                                                    },
+                                                },
+                                            },
+                                        },
+                                    },
+                                ],
+                            },
+                        ],
                     },
 
                     ...(query.schedule_types !== undefined
@@ -757,6 +833,11 @@ export async function getSchedules(
                 ],
             },
 
+            include: {
+                schedule_recurrences: {
+                    include: { schedule_recurrence_exceptions: true },
+                },
+            },
             orderBy: [
                 {
                     start_dt: "asc",
@@ -774,12 +855,24 @@ export async function getSchedules(
             );
 
         return {
-            schedules: schedules.map(
-                schedule => toScheduleListItem(
-                    schedule,
-                    actor,
-                    references,
-                ),
+            schedules: schedules.flatMap((row): ScheduleListItem[] => {
+                const { schedule_recurrences: recurrenceRow, ...base } = row;
+                const item = toScheduleListItem(base, actor, references);
+                if (!recurrenceRow) {
+                    return [item];
+                }
+                const recurrence = toScheduleRecurrence(recurrenceRow, base.start_dt);
+                const exceptions = recurrenceRow.schedule_recurrence_exceptions.map(toScheduleException);
+                return getScheduleOccurrencesWithExceptions(
+                    item, recurrence, exceptions, query,
+                ).map(occurrence => ({
+                    ...item,
+                    ...occurrence,
+                }));
+            }).sort((a, b) =>
+                a.start_dt.localeCompare(b.start_dt) ||
+                a.schedule_id - b.schedule_id ||
+                (a.original_start_dt ?? "").localeCompare(b.original_start_dt ?? "")
             ),
 
             createScopes:
@@ -795,6 +888,7 @@ export async function getSchedules(
 export async function getScheduleDetail(
     authenticatedUser: AuthenticatedUser,
     scheduleId: number,
+    originalStartDt?: string,
 ): Promise<ScheduleDetailItem> {
 
     return prisma.$transaction(async tx => {
@@ -814,6 +908,7 @@ export async function getScheduleDetail(
             tx,
             schedule,
             actor,
+            originalStartDt,
         );
     });
 }
@@ -864,6 +959,25 @@ export async function createSchedule(
             },
         });
 
+        /**
+         * 반복 일정 규칙 등록
+         */
+        if (input.recurrence) {
+            await createScheduleRecurrence(
+                tx,
+                schedule.schedule_id,
+                input.recurrence,
+                schedule.start_dt,
+                actor.employeeId,
+            );
+        }
+
+        if (input.attendee_ids !== undefined) {
+            await replaceScheduleAttendees(
+                tx, actor, toSchedule(schedule), input.attendee_ids,
+            );
+        }
+
         const detail = await toScheduleDetailItem(
             tx,
             schedule,
@@ -880,7 +994,7 @@ export async function createSchedule(
             schedule: detail,
             target,
         };
-    });
+    }, { timeout: 30000 });
 
     /**
      * DB 트랜잭션 커밋 이후 일정 변경 이벤트 발행
@@ -903,6 +1017,7 @@ export async function updateSchedule(
     authenticatedUser: AuthenticatedUser,
     scheduleId: number,
     input: ScheduleInput,
+    originalStartDt?: string,
 ): Promise<ScheduleDetailItem> {
 
     const result = await prisma.$transaction(async tx => {
@@ -940,6 +1055,109 @@ export async function updateSchedule(
             );
         }
 
+        const currentRecurrence = await getScheduleRecurrence(
+            tx, scheduleId, current.start_dt,
+        );
+
+        // 개별 회차 수정은 원본, 반복 규칙 및 참석자를 변경하지 않는다.
+        if (originalStartDt !== undefined) {
+            if (input.recurrence != null || input.attendee_ids !== undefined) {
+                throw new ScheduleServiceError("SCHEDULE_OCCURRENCE_SCOPE", 400,
+                    "개별 회차에서는 반복 설정과 참석자 목록을 변경할 수 없습니다.");
+            }
+            await getOccurrenceFields(tx, schedule, currentRecurrence, originalStartDt);
+            const originalDate = new Date(originalStartDt);
+            const fields = {
+                exception_type: SCHEDULE_RECURRENCE_EXCEPTION_TYPES.MODIFIED,
+                override_title: input.schedule_title,
+                override_start_dt: new Date(input.start_dt),
+                override_end_dt: new Date(input.end_dt),
+                override_is_all_day: input.is_all_day,
+                override_location: input.location,
+                override_description: input.description,
+                override_color_code: input.color_code,
+            };
+            await tx.schedule_recurrence_exceptions.upsert({
+                where: { schedule_id_original_start_dt: {
+                    schedule_id: scheduleId, original_start_dt: originalDate,
+                } },
+                create: {
+                    schedule_id: scheduleId, original_start_dt: originalDate,
+                    ...fields, create_user: actor.employeeId,
+                },
+                update: { ...fields, update_user: actor.employeeId, update_dt: new Date() },
+            });
+            const detail = await toScheduleDetailItem(tx, current, actor, originalStartDt);
+            const target = await getScheduleChangeTarget(tx, authenticatedUser.userId, schedule);
+            return { schedule: detail, target };
+        }
+
+        const nextRecurrence = input.recurrence === undefined
+            ? currentRecurrence : input.recurrence;
+        const recurrenceValidation = validateScheduleRecurrence(
+            nextRecurrence, new Date(input.start_dt),
+        );
+        if (!recurrenceValidation.success) {
+            throw new ScheduleServiceError("SCHEDULE_INVALID_RECURRENCE", 400,
+                recurrenceValidation.message);
+        }
+
+        const ruleChanged = JSON.stringify(currentRecurrence) !== JSON.stringify(nextRecurrence);
+        const timeChanged = schedule.start_dt !== input.start_dt ||
+            schedule.end_dt !== input.end_dt || schedule.is_all_day !== input.is_all_day;
+
+        const isRecurrenceDisabled =
+            currentRecurrence !== null &&
+            nextRecurrence === null;
+
+        if (
+            !isRecurrenceDisabled &&
+            (currentRecurrence || nextRecurrence) &&
+            (ruleChanged || timeChanged)
+        ) {
+            await requireNoOccurrenceHistory(tx, scheduleId);
+        }
+
+        if (ruleChanged) {
+            if (nextRecurrence) {
+                const data = toScheduleRecurrenceData(nextRecurrence, new Date(input.start_dt));
+                await tx.schedule_recurrences.upsert({
+                    where: { schedule_id: scheduleId },
+                    create: { schedule_id: scheduleId, ...data, create_user: actor.employeeId },
+                    update: { ...data, update_user: actor.employeeId, update_dt: new Date() },
+                });
+            } else if (currentRecurrence) {
+
+                /**
+                 * 반복 설정 해제
+                 *
+                 * 원본 일정과 참석자 목록은 유지하고
+                 * 반복 회차 관련 데이터만 삭제한다.
+                 */
+                await tx.schedule_attendee_responses.deleteMany({
+                    where: {
+                        schedule_id: scheduleId,
+                    },
+                });
+
+                await tx.schedule_recurrence_exceptions.deleteMany({
+                    where: {
+                        schedule_id: scheduleId,
+                    },
+                });
+
+                await tx.schedule_recurrences.delete({
+                    where: {
+                        schedule_id: scheduleId,
+                    },
+                });
+            }
+        }
+
+        if (input.attendee_ids !== undefined) {
+            await replaceScheduleAttendees(tx, actor, schedule, input.attendee_ids);
+        }
+
         const updated = await tx.schedules.update({
             where: {
                 schedule_id: scheduleId,
@@ -975,7 +1193,7 @@ export async function updateSchedule(
             schedule: detail,
             target,
         };
-    });
+    }, { timeout: 30000 });
 
     /**
      * DB 트랜잭션 커밋 이후 일정 변경 이벤트 발행
@@ -995,6 +1213,7 @@ export async function updateSchedule(
 export async function deleteSchedule(
     authenticatedUser: AuthenticatedUser,
     scheduleId: number,
+    originalStartDt?: string,
 ): Promise<void> {
 
     const target = await prisma.$transaction(async tx => {
@@ -1031,11 +1250,36 @@ export async function deleteSchedule(
             schedule,
         );
 
-        await tx.schedules.delete({
-            where: {
-                schedule_id: scheduleId,
-            },
-        });
+        if (originalStartDt !== undefined) {
+            const recurrence = await getScheduleRecurrence(tx, scheduleId, current.start_dt);
+            await getOccurrenceFields(tx, schedule, recurrence, originalStartDt);
+            const originalDate = new Date(originalStartDt);
+            const fields = {
+                exception_type: SCHEDULE_RECURRENCE_EXCEPTION_TYPES.CANCELLED,
+                override_title: null,
+                override_start_dt: null,
+                override_end_dt: null,
+                override_is_all_day: null,
+                override_location: null,
+                override_description: null,
+                override_color_code: null,
+            };
+            await tx.schedule_recurrence_exceptions.upsert({
+                where: { schedule_id_original_start_dt: {
+                    schedule_id: scheduleId, original_start_dt: originalDate,
+                } },
+                create: { schedule_id: scheduleId, original_start_dt: originalDate,
+                    ...fields, create_user: actor.employeeId },
+                update: { ...fields, update_user: actor.employeeId, update_dt: new Date() },
+            });
+        } else {
+            // FK가 RESTRICT이므로 자식 테이블부터 동일 트랜잭션에서 삭제
+            await tx.schedule_attendee_responses.deleteMany({ where: { schedule_id: scheduleId } });
+            await tx.schedule_recurrence_exceptions.deleteMany({ where: { schedule_id: scheduleId } });
+            await tx.schedule_attendees.deleteMany({ where: { schedule_id: scheduleId } });
+            await tx.schedule_recurrences.deleteMany({ where: { schedule_id: scheduleId } });
+            await tx.schedules.delete({ where: { schedule_id: scheduleId } });
+        }
 
         return eventTarget;
     });
@@ -1043,5 +1287,405 @@ export async function deleteSchedule(
     /**
      * DB 트랜잭션 커밋 이후 일정 변경 이벤트 발행
      */
+    await publishScheduleChangedEvent(target);
+}
+
+/**
+ * DB 예외 정보를 계산 모듈 형식으로 변환
+ */
+function toScheduleException(row: {
+    original_start_dt: Date;
+    exception_type: string;
+    override_title: string | null;
+    override_start_dt: Date | null;
+    override_end_dt: Date | null;
+    override_is_all_day: boolean | null;
+    override_location: string | null;
+    override_description: string | null;
+    override_color_code: string | null;
+}): ScheduleRecurrenceException {
+    const original_start_dt = row.original_start_dt.toISOString();
+    if (row.exception_type === SCHEDULE_RECURRENCE_EXCEPTION_TYPES.CANCELLED) {
+        return { original_start_dt, exception_type: "CANCELLED" };
+    }
+    if (
+        row.exception_type !== SCHEDULE_RECURRENCE_EXCEPTION_TYPES.MODIFIED ||
+        row.override_title === null ||
+        row.override_start_dt === null ||
+        row.override_end_dt === null ||
+        row.override_is_all_day === null ||
+        !isValidScheduleColor(row.override_color_code) ||
+        row.override_end_dt <= row.override_start_dt
+    ) {
+        throw new Error("올바르지 않은 반복 일정 예외 데이터입니다.");
+    }
+    return {
+        original_start_dt,
+        exception_type: "MODIFIED",
+        override_title: row.override_title,
+        override_start_dt: row.override_start_dt.toISOString(),
+        override_end_dt: row.override_end_dt.toISOString(),
+        override_is_all_day: row.override_is_all_day,
+        override_location: row.override_location,
+        override_description: row.override_description,
+        override_color_code: row.override_color_code,
+    };
+}
+
+/**
+ * 선택한 회차가 실제로 존재하며 취소되지 않았는지 검증한 후 표시 정보 반환
+ */
+async function getOccurrenceFields(
+    tx: Prisma.TransactionClient,
+    schedule: Schedule,
+    recurrence: ScheduleRecurrence | null,
+    originalStartDt: string,
+) {
+    if (!recurrence || !isScheduleOccurrenceStart(schedule, recurrence, originalStartDt)) {
+        throw new ScheduleServiceError("SCHEDULE_OCCURRENCE_NOT_FOUND", 404,
+            "조회할 수 없는 반복 일정 회차입니다.");
+    }
+
+    const originalDate = new Date(originalStartDt);
+    const row = await tx.schedule_recurrence_exceptions.findUnique({
+        where: { schedule_id_original_start_dt: {
+            schedule_id: schedule.schedule_id,
+            original_start_dt: originalDate,
+        } },
+    });
+
+    if (row) {
+        const exception = toScheduleException(row);
+        if (exception.exception_type === "CANCELLED") {
+            throw new ScheduleServiceError("SCHEDULE_OCCURRENCE_NOT_FOUND", 404,
+                "삭제된 반복 일정 회차입니다.");
+        }
+        return {
+            original_start_dt: originalDate.toISOString(),
+            start_dt: exception.override_start_dt,
+            end_dt: exception.override_end_dt,
+            schedule_title: exception.override_title,
+            is_all_day: exception.override_is_all_day,
+            location: exception.override_location,
+            description: exception.override_description,
+            color_code: exception.override_color_code,
+            is_exception: true,
+        };
+    }
+
+    const duration = new Date(schedule.end_dt).getTime() - new Date(schedule.start_dt).getTime();
+    return {
+        original_start_dt: originalDate.toISOString(),
+        start_dt: originalDate.toISOString(),
+        end_dt: new Date(originalDate.getTime() + duration).toISOString(),
+        is_exception: false,
+    };
+}
+
+/**
+ * 회차 예외 및 참석 응답이 존재하는 시리즈의 규칙/시간 변경 방지
+ * 기존 회차 식별자 및 응답 이력을 조용히 삭제하지 않는다.
+ */
+async function requireNoOccurrenceHistory(
+    tx: Prisma.TransactionClient,
+    scheduleId: number,
+) {
+    const exception = await tx.schedule_recurrence_exceptions.findFirst({
+        where: { schedule_id: scheduleId },
+        select: { exception_id: true },
+    });
+    const response = await tx.schedule_attendee_responses.findFirst({
+        where: { schedule_id: scheduleId },
+        select: { employee_id: true },
+    });
+    const baseResponse = await tx.schedule_attendees.findFirst({
+        where: {
+            schedule_id: scheduleId,
+            response_status: { not: SCHEDULE_ATTENDEE_STATUSES.PENDING },
+        },
+        select: { employee_id: true },
+    });
+
+    if (exception || response || baseResponse) {
+        throw new ScheduleServiceError("SCHEDULE_RECURRENCE_HISTORY", 409,
+            "개별 회차 변경 또는 참석 응답이 있는 일정은 반복 규칙과 전체 일시를 변경할 수 없습니다. 개별 회차를 수정하거나 새 일정을 등록해 주세요.");
+    }
+}
+
+/**
+ * 사용자에게 일정 조회 메뉴 및 권한이 있는지 확인
+ */
+async function hasAttendeeAccess(tx: Prisma.TransactionClient, userId: number) {
+    const permissions = await getEffectivePermissions(userId, tx);
+    return permissions.menus.includes(SCHEDULE_MENU_CODE) &&
+        permissions.permissions.includes(SCHEDULE_PERMISSION_CODES.ACCESS);
+}
+
+/**
+ * 참석자 후보 조회 (부서는 본인 소속, 전사는 전체 활성 사용자)
+ * 검색 결과를 최대 100명까지 제한한다.
+ */
+export async function getScheduleAttendeeOptions(
+    authenticatedUser: AuthenticatedUser,
+    scheduleType: ScheduleType,
+    departmentId: number | null,
+    search: string,
+): Promise<ScheduleAttendeeOption[]> {
+    return prisma.$transaction(async tx => {
+        const actor = await getScheduleActor(tx, authenticatedUser);
+        if (
+            scheduleType === SCHEDULE_TYPES.PERSONAL ||
+            !getCreateScopes(actor).some(scope =>
+                scope.schedule_type === scheduleType && scope.department_id === departmentId)
+        ) {
+            throw new ScheduleServiceError("SCHEDULE_ATTENDEE_SCOPE", 403,
+                "해당 범위의 참석자를 선택할 권한이 없습니다.");
+        }
+
+        const users = await tx.users.findMany({
+            where: {
+                is_active: true,
+                employees: {
+                    ...(scheduleType === SCHEDULE_TYPES.DEPARTMENT
+                        ? { department_id: actor.departmentId! }
+                        : {}),
+                    ...(search ? { OR: [
+                        { employee_name: { contains: search } },
+                        { employee_number: { contains: search } },
+                    ] } : {}),
+                },
+            },
+            orderBy: { user_id: "asc" },
+            take: 100,
+            select: {
+                user_id: true,
+                employee_id: true,
+                employees: {
+                    select: {
+                        employee_name: true,
+                        departments: { select: { department_name: true } },
+                    },
+                },
+            },
+        });
+
+        const options: ScheduleAttendeeOption[] = [];
+        for (const user of users) {
+            if (await hasAttendeeAccess(tx, user.user_id)) {
+                options.push({
+                    employee_id: user.employee_id,
+                    employee_name: user.employees.employee_name,
+                    department_name: user.employees.departments.department_name,
+                });
+            }
+        }
+        return options;
+    }, { timeout: 30000 });
+}
+
+/**
+ * 참석자 목록 변경. 유지된 참석자의 기존 응답은 변경하지 않는다.
+ */
+async function replaceScheduleAttendees(
+    tx: Prisma.TransactionClient,
+    actor: ScheduleActor,
+    schedule: Schedule,
+    employeeIds: number[],
+): Promise<void> {
+    if (employeeIds.length > 100 ||
+        new Set(employeeIds).size !== employeeIds.length ||
+        employeeIds.some(id => !Number.isSafeInteger(id) || id <= 0) ||
+        (schedule.schedule_type === SCHEDULE_TYPES.PERSONAL && employeeIds.length > 0)) {
+        throw new ScheduleServiceError("SCHEDULE_INVALID_ATTENDEES", 400, "참석자 설정이 올바르지 않습니다.");
+    }
+
+    const existing = await tx.schedule_attendees.findMany({
+        where: { schedule_id: schedule.schedule_id },
+        select: { employee_id: true },
+    });
+    const existingIds = new Set(existing.map(item => item.employee_id));
+    const desired = new Set(employeeIds);
+    const added = employeeIds.filter(id => !existingIds.has(id));
+    const removed = [...existingIds].filter(id => !desired.has(id));
+
+    if (added.length) {
+        const users = await tx.users.findMany({
+            where: {
+                is_active: true,
+                employee_id: { in: added },
+                ...(schedule.schedule_type === SCHEDULE_TYPES.DEPARTMENT
+                    ? { employees: { department_id: schedule.department_id! } }
+                    : {}),
+            },
+            select: { user_id: true, employee_id: true },
+        });
+        if (users.length !== added.length) {
+            throw new ScheduleServiceError("SCHEDULE_INVALID_ATTENDEES", 400,
+                "참석자 중 현재 일정에 등록할 수 없는 사용자가 있습니다.");
+        }
+        for (const user of users) {
+            if (!await hasAttendeeAccess(tx, user.user_id)) {
+                throw new ScheduleServiceError("SCHEDULE_INVALID_ATTENDEES", 400,
+                    "일정 조회 권한이 없는 사용자를 참석자로 등록할 수 없습니다.");
+            }
+        }
+    }
+
+    if (removed.length) {
+        await tx.schedule_attendee_responses.deleteMany({
+            where: { schedule_id: schedule.schedule_id, employee_id: { in: removed } },
+        });
+        await tx.schedule_attendees.deleteMany({
+            where: { schedule_id: schedule.schedule_id, employee_id: { in: removed } },
+        });
+    }
+
+    if (added.length) {
+        await tx.schedule_attendees.createMany({
+            data: added.map(employeeId => ({
+                schedule_id: schedule.schedule_id,
+                employee_id: employeeId,
+                create_user: actor.employeeId,
+            })),
+        });
+    }
+}
+
+function toAttendeeStatus(value: string): ScheduleAttendeeStatus {
+    const status = Object.values(SCHEDULE_ATTENDEE_STATUSES).find(item => item === value);
+    if (!status) throw new Error("올바르지 않은 참석 응답입니다.");
+    return status;
+}
+
+/**
+ * 일정 상세 응답용 참석자 정보.
+ * 반복 일정은 선택된 회차의 응답만 사용한다.
+ */
+async function getScheduleAttendees(
+    tx: Prisma.TransactionClient,
+    actor: ScheduleActor,
+    schedule: Schedule,
+    recurrence: ScheduleRecurrence | null,
+    originalStartDt?: string,
+): Promise<ScheduleAttendee[]> {
+    if (schedule.schedule_type === SCHEDULE_TYPES.PERSONAL) return [];
+
+    const rows = await tx.schedule_attendees.findMany({
+        where: { schedule_id: schedule.schedule_id },
+        orderBy: { employee_id: "asc" },
+        include: {
+            employees_schedule_attendees_employee_idToemployees: {
+                select: {
+                    employee_name: true,
+                    departments: { select: { department_name: true } },
+                },
+            },
+        },
+    });
+
+    const responses = recurrence && originalStartDt
+        ? await tx.schedule_attendee_responses.findMany({
+            where: {
+                schedule_id: schedule.schedule_id,
+                original_start_dt: new Date(originalStartDt),
+            },
+        })
+        : [];
+    const byEmployee = new Map(responses.map(response => [response.employee_id, response]));
+
+    return rows.map(row => {
+        const employee = row.employees_schedule_attendees_employee_idToemployees;
+        const selected = recurrence ? byEmployee.get(row.employee_id) : row;
+        const isSelf = actor.employeeId === row.employee_id;
+        const canReadResponse = isSelf || isScheduleOwner(actor, schedule);
+        return {
+            employee_id: row.employee_id,
+            employee_name: employee.employee_name,
+            department_name: employee.departments.department_name,
+            response_status: canReadResponse
+                ? toAttendeeStatus(selected?.response_status ?? "PENDING")
+                : null,
+            response_dt: canReadResponse
+                ? selected?.response_dt?.toISOString() ?? null
+                : null,
+            is_self: isSelf,
+        };
+    });
+}
+
+/** 초대된 본인만 참석 여부를 변경할 수 있다. 일정 내용 권한과 별개이다. */
+export async function respondToSchedule(
+    authenticatedUser: AuthenticatedUser,
+    scheduleId: number,
+    responseStatus: ScheduleAttendeeResponse,
+    originalStartDt?: string,
+): Promise<void> {
+    const target = await prisma.$transaction(async tx => {
+        await lockAdminRole(tx);
+        const actor = await getScheduleActor(tx, authenticatedUser);
+        const row = await findVisibleSchedule(tx, actor, scheduleId);
+        const schedule = toSchedule(row);
+        if (responseStatus !== "ACCEPTED" && responseStatus !== "DECLINED") {
+            throw new ScheduleServiceError("SCHEDULE_INVALID_RESPONSE", 400, "올바르지 않은 응답입니다.");
+        }
+        const attendee = await tx.schedule_attendees.findUnique({
+            where: { schedule_id_employee_id: {
+                schedule_id: scheduleId,
+                employee_id: actor.employeeId,
+            } },
+        });
+        if (!attendee) {
+            throw new ScheduleServiceError("SCHEDULE_ATTENDEE_FORBIDDEN", 403, "참석자로 지정된 사용자만 응답할 수 있습니다.");
+        }
+
+        const recurrence = await getScheduleRecurrence(tx, scheduleId, row.start_dt);
+        const now = new Date();
+        if (recurrence) {
+            if (!originalStartDt) {
+                throw new ScheduleServiceError("SCHEDULE_OCCURRENCE_REQUIRED", 400, "응답할 반복 회차를 선택해 주세요.");
+            }
+            await getOccurrenceFields(tx, schedule, recurrence, originalStartDt);
+            const originalDate = new Date(originalStartDt);
+            await tx.schedule_attendee_responses.upsert({
+                where: { schedule_id_employee_id_original_start_dt: {
+                    schedule_id: scheduleId,
+                    employee_id: actor.employeeId,
+                    original_start_dt: originalDate,
+                } },
+                create: {
+                    schedule_id: scheduleId,
+                    employee_id: actor.employeeId,
+                    original_start_dt: originalDate,
+                    response_status: responseStatus,
+                    response_dt: now,
+                    create_user: actor.employeeId,
+                },
+                update: {
+                    response_status: responseStatus,
+                    response_dt: now,
+                    update_user: actor.employeeId,
+                    update_dt: now,
+                },
+            });
+        } else {
+            if (originalStartDt !== undefined) {
+                throw new ScheduleServiceError("SCHEDULE_INVALID_OCCURRENCE", 400, "반복 일정이 아닙니다.");
+            }
+            await tx.schedule_attendees.update({
+                where: { schedule_id_employee_id: {
+                    schedule_id: scheduleId,
+                    employee_id: actor.employeeId,
+                } },
+                data: {
+                    response_status: responseStatus,
+                    response_dt: now,
+                    update_user: actor.employeeId,
+                    update_dt: now,
+                },
+            });
+        }
+        return getScheduleChangeTarget(tx, authenticatedUser.userId, schedule);
+    });
+
     await publishScheduleChangedEvent(target);
 }

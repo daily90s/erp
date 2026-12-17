@@ -12,12 +12,15 @@ import {
 import {
     validateScheduleInput,
     validateScheduleQuery,
+    isValidScheduleType,
+    isValidScheduleId,
 } from "@/features/schedules/validation";
 
 import {
     ScheduleServiceError,
     getSchedules,
     createSchedule,
+    getScheduleAttendeeOptions,
 } from "@/features/schedules/service";
 
 
@@ -82,6 +85,22 @@ export async function GET(request: Request) {
         }
 
         const { searchParams } = new URL(request.url);
+
+        const attendeeType = searchParams.get("attendee_type");
+        if (attendeeType !== null) {
+            const rawDepartment = searchParams.get("department_id");
+            const departmentId = rawDepartment === null ? null : Number(rawDepartment);
+            const search = (searchParams.get("search") ?? "").trim();
+            if (!isValidScheduleType(attendeeType) ||
+                (departmentId !== null && !isValidScheduleId(departmentId)) ||
+                search.length > 100) {
+                throw new ScheduleServiceError("SCHEDULE_INVALID_ATTENDEE_QUERY", 400, "참석자 조회 조건이 올바르지 않습니다.");
+            }
+            const data = await getScheduleAttendeeOptions(auth.user, attendeeType, departmentId, search);
+            return NextResponse.json({ success: true, data }, {
+                headers: { "Cache-Control": "private, no-store" },
+            });
+        }
 
         const scheduleTypes =
             searchParams.get("schedule_types");
