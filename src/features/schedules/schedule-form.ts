@@ -5,7 +5,8 @@ import {
     type ScheduleColor,
     type ScheduleInput,
     type ScheduleSelection,
-    type ScheduleDetailItem
+    type ScheduleDetailItem,
+    type ScheduleRecurrence
 } from "@/features/schedules/types";
 
 import {
@@ -16,7 +17,8 @@ import {
 } from "@/features/schedules/schedule-policy";
 
 import {
-    isValidScheduleDateTime
+    isValidScheduleDateTime,
+    validateScheduleRecurrence
 } from "@/features/schedules/validation";
 
 import {
@@ -41,6 +43,12 @@ export type ScheduleModalDetail = ScheduleInput & Pick<
     | "employee_name"
     | "department_name"
     | "access"
+    | "original_start_dt"
+    | "is_exception"
+    | "series"
+    | "attendees"
+    | "can_respond"
+    | "my_response_status"
 >;
 
 /**
@@ -70,6 +78,8 @@ export interface ScheduleFormValues {
     location: string;
     description: string;
     colorCode: ScheduleColor;
+    recurrence: ScheduleRecurrence | null;
+    attendeeIds: number[];
 }
 
 const TIME_FORMATTER = new Intl.DateTimeFormat(
@@ -191,7 +201,10 @@ export function createScheduleFormValues(
         colorCode: getDefaultScheduleColor(
             scope?.schedule_type ??
             DEFAULT_SCHEDULE_TYPE
-        )
+        ),
+
+        recurrence: null,
+        attendeeIds: []
     };
 }
 
@@ -212,7 +225,10 @@ export function getScheduleFormValues(
         title: schedule.schedule_title,
         location: schedule.location ?? "",
         description: schedule.description ?? "",
-        colorCode: schedule.color_code
+        colorCode: schedule.color_code,
+
+        recurrence: schedule.recurrence ?? null,
+        attendeeIds: [...(schedule.attendee_ids ?? [])]
     };
 }
 
@@ -352,6 +368,18 @@ export function buildScheduleInput(
         );
     }
 
+    /**
+     * 반복 일정 설정 검증
+     */
+    const recurrenceResult = validateScheduleRecurrence(
+        values.recurrence,
+        start
+    );
+
+    if (!recurrenceResult.success) {
+        throw new Error(recurrenceResult.message);
+    }
+
     return {
         schedule_type: scope.schedule_type,
 
@@ -370,6 +398,12 @@ export function buildScheduleInput(
         location: location || null,
         description: description || null,
 
-        color_code: values.colorCode
+        color_code: values.colorCode,
+
+        recurrence: recurrenceResult.data ?? null,
+
+        attendee_ids: scope.schedule_type === SCHEDULE_TYPES.PERSONAL
+            ? []
+            : [...values.attendeeIds]
     };
 }

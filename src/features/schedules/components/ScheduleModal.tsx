@@ -12,17 +12,21 @@ import {
 import { X } from "lucide-react";
 
 import ScheduleForm from "./ScheduleForm";
+import ScheduleAttendeeFields, { type LoadScheduleAttendees } from "./ScheduleAttendeeFields";
 
 import type {
     ScheduleInput,
-    ScheduleModalMode
+    ScheduleModalMode,
+    ScheduleAttendeeResponse
 } from "@/features/schedules/types";
+import { SCHEDULE_TYPES } from "@/features/schedules/types";
 
 import {
     buildScheduleInput,
     createScheduleFormValues,
     getScheduleFormValues,
     getScheduleDetailScope,
+    getScheduleScopeKey,
     type ScheduleFormValues,
     type ScheduleModalState,
     type ScheduleScopeOption
@@ -36,6 +40,10 @@ import {
     useWorkspaceTabActive
 } from "@/features/workspace/hooks/useWorkspaceTabActive";
 
+import {
+    getKoreanDateKey
+} from "@/features/schedules/calendar-utils";
+
 import "../schedule-modal.css";
 
 interface ScheduleModalProps {
@@ -46,15 +54,23 @@ interface ScheduleModalProps {
 
     onSave: (
         scheduleId: number | null,
-        input: ScheduleInput
+        input: ScheduleInput,
+        originalStartDt?: string
     ) => Promise<void> | void;
 
     onDelete: (
-        scheduleId: number
+        scheduleId: number,
+        originalStartDt?: string
     ) => Promise<void> | void;
+
+    onLoadAttendees?: LoadScheduleAttendees;
+    onRespond?: (
+        scheduleId: number, status: ScheduleAttendeeResponse, originalStartDt?: string
+    ) => Promise<void>;
+    recurrenceEnabled?: boolean;
 }
 
-type PendingAction = "SAVE" | "DELETE" | null;
+type PendingAction = "SAVE" | "DELETE" | "RESPONSE" | null;
 
 type ConfirmAction =
     | "CLOSE"
@@ -70,7 +86,10 @@ export default function ScheduleModal({
                                           createScopes,
                                           onClose,
                                           onSave,
-                                          onDelete
+                                          onDelete,
+                                          onLoadAttendees,
+                                          onRespond,
+                                          recurrenceEnabled = true
                                       }: ScheduleModalProps) {
     const titleId = useId();
 
@@ -89,7 +108,7 @@ export default function ScheduleModal({
     const [mode, setMode] =
         useState<ScheduleModalMode>(state.mode);
 
-    const [initialValues] =
+    const [initialValues, setInitialValues] =
         useState<ScheduleFormValues>(
             () =>
                 state.mode === "CREATE"
@@ -113,6 +132,33 @@ export default function ScheduleModal({
 
     const [error, setError] = useState("");
 
+    // 반복 회차에서 기본값은 이번 회차만 수정/삭제하는 방식
+    const [editScope, setEditScope] = useState<"ONE" | "SERIES">("ONE");
+    const isOccurrence = original?.original_start_dt !== undefined;
+    const selectedOccurrence = isOccurrence && editScope === "ONE"
+        ? original?.original_start_dt : undefined;
+    const editingSingle = mode === "EDIT" && selectedOccurrence !== undefined;
+
+    // 반복 설정 변경 여부
+    const recurrenceChanged =
+        JSON.stringify(values.recurrence) !==
+        JSON.stringify(initialValues.recurrence);
+
+    // 반복 안 함으로 변경 여부
+    const recurrenceDisabled =
+        mode === "EDIT" &&
+        initialValues.recurrence !== null &&
+        values.recurrence === null;
+
+    // 전체 반복 설정만 변경하는 경우
+    const updateRecurrenceOnly =
+        (editingSingle && recurrenceChanged) ||
+        recurrenceDisabled;
+
+    const editOriginal = original && isOccurrence && editScope === "SERIES" && original.series
+        ? { ...original, ...original.series, original_start_dt: undefined }
+        : original;
+
     const isView = mode === "VIEW";
     const isCreate = mode === "CREATE";
 
@@ -121,6 +167,8 @@ export default function ScheduleModal({
     const scopes = original
         ? [getScheduleDetailScope(original)]
         : createScopes;
+
+    const selectedScope = scopes.find(item => getScheduleScopeKey(item) === values.scopeKey);
 
     const isDirty =
         !isView &&
@@ -192,7 +240,9 @@ export default function ScheduleModal({
      * 수정 취소 후 조회 상태 복귀
      */
     function returnToView() {
-        setValues(initialValues);
+        const restored = original ? getScheduleFormValues(original) : initialValues;
+        setInitialValues(restored);
+        setValues(restored);
         setMode("VIEW");
         setError("");
         setConfirmAction(null);
@@ -245,18 +295,91 @@ export default function ScheduleModal({
         setError("");
 
         try {
+            /**
+             * 전체 반복 설정 변경
+             *
+             * 최초 등록 일정의 내용과 참석자는 유지하고
+             * 반복 설정만 변경한다.
+             */
+            if (updateRecurrenceOnly) {
+                const contentChanged =
+                    JSON.stringify({
+                        ...values,
+                        recurrence: null
+                    }) !==
+                    JSON.stringify({
+                        ...initialValues,
+                        recurrence: null
+                    });
+
+                if (contentChanged) {
+                    throw new Error(
+                        "일정 내용과 반복 설정은 각각 저장해 주세요."
+                    );
+                }
+
+                const series =
+                    original?.series ??
+                    (isOccurrence ? undefined : original);
+
+                if (!original || !series) {
+                    throw new Error(
+                        "최초 등록 일정 정보를 확인할 수 없습니다."
+                    );
+                }
+
+                const input: ScheduleInput = {
+                    schedule_type: series.schedule_type,
+                    department_id: series.department_id,
+                    schedule_title: series.schedule_title,
+                    start_dt: series.start_dt,
+                    end_dt: series.end_dt,
+                    is_all_day: series.is_all_day,
+                    location: series.location,
+                    description: series.description,
+                    color_code: series.color_code,
+                    recurrence: values.recurrence
+                };
+
+                await onSave(
+                    original.schedule_id,
+                    input
+                );
+
+                onClose();
+                return;
+            }
+
+            /**
+             * 일반 일정 등록 및 수정
+             */
             const input = buildScheduleInput(
-                values,
+                editingSingle
+                    ? {
+                        ...values,
+                        recurrence: null
+                    }
+                    : values,
                 scopes,
-                original
+                editOriginal
             );
+
+            // 개별 회차 수정 시 반복 설정과 참석자 목록 유지
+            if (editingSingle) {
+                delete input.recurrence;
+                delete input.attendee_ids;
+            } else if (!onLoadAttendees) {
+                delete input.attendee_ids;
+            }
 
             await onSave(
                 original?.schedule_id ?? null,
-                input
+                input,
+                selectedOccurrence
             );
 
             onClose();
+
         } catch (error) {
             setError(
                 error instanceof Error
@@ -289,7 +412,7 @@ export default function ScheduleModal({
         setError("");
 
         try {
-            await onDelete(original.schedule_id);
+            await onDelete(original.schedule_id, selectedOccurrence);
 
             onClose();
         } catch (error) {
@@ -298,6 +421,40 @@ export default function ScheduleModal({
                     ? error.message
                     : "일정 삭제 중 오류가 발생했습니다."
             );
+        } finally {
+            pendingRef.current = false;
+            setPendingAction(null);
+        }
+    }
+
+    /**
+     * 일정 수정 폼 초기화
+     */
+    function beginEdit() {
+        if (!editOriginal) {
+            return;
+        }
+
+        const next = getScheduleFormValues(editOriginal);
+
+        setInitialValues(next);
+        setValues(next);
+        setError("");
+        setMode("EDIT");
+    }
+
+    /** 참석자는 자신의 응답만 변경한다. */
+    async function handleRespond(status: ScheduleAttendeeResponse) {
+        if (!original || !onRespond || !original.can_respond || !isView ||
+            pendingRef.current || confirmAction) return;
+        pendingRef.current = true;
+        setPendingAction("RESPONSE");
+        setError("");
+        try {
+            await onRespond(original.schedule_id, status, original.original_start_dt);
+            onClose();
+        } catch (reason) {
+            setError(reason instanceof Error ? reason.message : "참석 응답에 실패했습니다.");
         } finally {
             pendingRef.current = false;
             setPendingAction(null);
@@ -456,6 +613,23 @@ export default function ScheduleModal({
                             </div>
                         )}
 
+                        {isView && isOccurrence && (canUpdate || canDelete) && (
+                            <label className="schedule-form-field schedule-edit-scope">
+                                <span>수정·삭제 범위</span>
+                                <select value={editScope} disabled={isSaving || confirmAction !== null}
+                                    onChange={event => setEditScope(event.target.value === "SERIES" ? "SERIES" : "ONE")}>
+                                    <option value="ONE">이번 일정만</option>
+                                    {original?.series && <option value="SERIES">전체 반복 일정</option>}
+                                </select>
+                            </label>
+                        )}
+
+                        {mode === "EDIT" && isOccurrence && (
+                            <div className="schedule-author">
+                                {editingSingle ? "이번 일정 수정" : "전체 반복 일정 수정"}
+                            </div>
+                        )}
+
                         <ScheduleForm
                             values={values}
                             scopes={scopes}
@@ -465,8 +639,66 @@ export default function ScheduleModal({
                                 confirmAction !== null
                             }
                             scopeLocked={!isCreate}
+                            showRecurrence={recurrenceEnabled}
+                            recurrenceStartDate={
+                                editingSingle && original?.series
+                                    ? getKoreanDateKey(
+                                        new Date(original.series.start_dt)
+                                    )
+                                    : undefined
+                            }
                             onChange={handleChange}
                         />
+
+                        {/* 반복 설정 변경 안내 */}
+                        {updateRecurrenceOnly && (
+                            <div className="schedule-modal-confirm">
+                                {recurrenceDisabled
+                                    ? "최초 등록 일정만 유지하고 나머지 반복 일정을 삭제합니다."
+                                    : "변경한 반복 설정은 전체 반복 일정에 적용됩니다."}
+                            </div>
+                        )}
+
+                        {!isView && !editingSingle && selectedScope &&
+                            selectedScope.schedule_type !== SCHEDULE_TYPES.PERSONAL &&
+                            onLoadAttendees && (
+                            <ScheduleAttendeeFields
+                                key={values.scopeKey}
+                                scheduleType={selectedScope.schedule_type}
+                                departmentId={selectedScope.department_id}
+                                selectedIds={values.attendeeIds}
+                                initialOptions={original?.attendees ?? []}
+                                disabled={isSaving || confirmAction !== null}
+                                loadOptions={onLoadAttendees}
+                                onChange={ids => handleChange({ attendeeIds: ids })}
+                            />
+                        )}
+
+                        {isView && original?.attendees && original.attendees.length > 0 && (
+                            <div className="schedule-attendee-summary">
+                                <strong>참석자 ({original.attendees.length}명)</strong>
+                                {original.attendees.map(item => (
+                                    <div key={item.employee_id}>
+                                        <span>{item.employee_name}{item.is_self ? " (나)" : ""}</span>
+                                        {item.response_status !== null && (
+                                            <span>{item.response_status === "ACCEPTED"
+                                                ? "참석" : item.response_status === "DECLINED"
+                                                    ? "불참" : "미응답"}</span>
+                                        )}
+                                    </div>
+                                ))}
+                                {original.can_respond && onRespond && (
+                                    <div className="schedule-response-actions">
+                                        <button type="button" className="schedule-action-primary"
+                                            disabled={isSaving || confirmAction !== null || original.my_response_status === "ACCEPTED"}
+                                            onClick={() => void handleRespond("ACCEPTED")}>참석</button>
+                                        <button type="button" className="schedule-action-secondary"
+                                            disabled={isSaving || confirmAction !== null || original.my_response_status === "DECLINED"}
+                                            onClick={() => void handleRespond("DECLINED")}>불참</button>
+                                    </div>
+                                )}
+                            </div>
+                        )}
 
                         {error && (
                             <div
@@ -483,7 +715,11 @@ export default function ScheduleModal({
                                 role="alert"
                             >
                                 {confirmAction === "DELETE"
-                                    ? "선택한 일정을 삭제하시겠습니까?"
+                                    ? (isOccurrence
+                                        ? editScope === "ONE"
+                                            ? "이번 일정만 삭제하시겠습니까?"
+                                            : "전체 반복 일정과 참석 응답을 삭제하시겠습니까?"
+                                        : "선택한 일정을 삭제하시겠습니까?")
                                     : "변경 내용을 저장하지 않고 종료하시겠습니까?"}
                             </div>
                         )}
@@ -543,10 +779,7 @@ export default function ScheduleModal({
                                     <button
                                         type="button"
                                         className="schedule-action-primary"
-                                        onClick={() => {
-                                            setError("");
-                                            setMode("EDIT");
-                                        }}
+                                        onClick={beginEdit}
                                         disabled={isSaving}
                                     >
                                         수정

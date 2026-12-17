@@ -5,13 +5,17 @@ import {
     type ScheduleColor,
     type ScheduleInput,
     type ScheduleQuery,
+    SCHEDULE_RECURRENCE_FREQUENCIES,
+    SCHEDULE_RECURRENCE_WEEKDAYS,
+    SCHEDULE_RECURRENCE_END_TYPES,
+    type ScheduleRecurrence,
+    type ScheduleRecurrenceWeekday,
 } from "@/features/schedules/types";
 
 import {
     CALENDAR_SETTINGS,
     SCHEDULE_LIMITS,
 } from "@/features/schedules/schedule-policy";
-
 
 /**
  * 일정 입력값 검증 결과
@@ -26,6 +30,7 @@ export type ScheduleValidationResult<T> =
     message: string;
 };
 
+import { getKoreanDateKey } from "@/features/schedules/calendar-utils";
 
 /**
  * 일정 입력값 검증 메시지
@@ -87,6 +92,30 @@ export const SCHEDULE_VALIDATION_MESSAGES = {
 
     QUERY_RANGE_TOO_LONG:
         `일정 조회 기간은 최대 ${SCHEDULE_LIMITS.MAX_QUERY_RANGE_DAYS}일까지 가능합니다.`,
+
+    INVALID_RECURRENCE:
+        "올바르지 않은 반복 일정 설정입니다.",
+
+    INVALID_RECURRENCE_FREQUENCY:
+        "올바른 반복 주기를 선택해 주세요.",
+
+    INVALID_RECURRENCE_INTERVAL:
+        "올바르지 않은 반복 간격입니다.",
+
+    INVALID_RECURRENCE_WEEKDAYS:
+        "올바른 반복 요일을 선택해 주세요.",
+
+    RECURRENCE_START_WEEKDAY_REQUIRED:
+        "반복 요일에 일정 시작일의 요일을 포함해 주세요.",
+
+    INVALID_RECURRENCE_END_TYPE:
+        "올바른 반복 종료 방식을 선택해 주세요.",
+
+    INVALID_RECURRENCE_UNTIL:
+        "반복 종료일은 일정 시작일보다 이전일 수 없습니다.",
+
+    INVALID_RECURRENCE_COUNT:
+        "올바른 반복 횟수를 입력해 주세요.",
 } as const;
 
 
@@ -410,6 +439,233 @@ function validateOptionalText(
     };
 }
 
+/**
+ * 반복 일정 설정 검증
+ */
+export function validateScheduleRecurrence(
+    input: unknown,
+    startDate: Date,
+): ScheduleValidationResult<
+    ScheduleRecurrence | null | undefined
+> {
+    // 반복 설정 미전달
+    if (input === undefined) {
+        return {
+            success: true,
+            data: undefined,
+        };
+    }
+
+    // 반복 안 함
+    if (input === null) {
+        return {
+            success: true,
+            data: null,
+        };
+    }
+
+    if (!isRecord(input)) {
+        return validationFailure(
+            SCHEDULE_VALIDATION_MESSAGES.INVALID_RECURRENCE,
+        );
+    }
+
+    const {
+        frequency,
+        repeat_interval,
+        repeat_weekdays,
+        end_type,
+        repeat_until,
+        repeat_count,
+    } = input;
+
+    /**
+     * 반복 주기 검증
+     */
+    const normalizedFrequency = Object.values(
+        SCHEDULE_RECURRENCE_FREQUENCIES,
+    ).find((value) => value === frequency);
+
+    if (!normalizedFrequency) {
+        return validationFailure(
+            SCHEDULE_VALIDATION_MESSAGES.INVALID_RECURRENCE_FREQUENCY,
+        );
+    }
+
+    /**
+     * 반복 간격 검증
+     *
+     * 주간 반복: 매주 또는 격주
+     * 그 외 반복: 간격 1
+     */
+    if (
+        repeat_interval !== 1 &&
+        !(
+            normalizedFrequency ===
+            SCHEDULE_RECURRENCE_FREQUENCIES.WEEKLY &&
+            repeat_interval === 2
+        )
+    ) {
+        return validationFailure(
+            SCHEDULE_VALIDATION_MESSAGES.INVALID_RECURRENCE_INTERVAL,
+        );
+    }
+
+    const startDateKey = getKoreanDateKey(startDate);
+
+    /**
+     * 반복 요일 검증
+     */
+    let normalizedWeekdays:
+        ScheduleRecurrenceWeekday[] | null = null;
+
+    if (
+        normalizedFrequency ===
+        SCHEDULE_RECURRENCE_FREQUENCIES.WEEKLY
+    ) {
+        if (
+            !Array.isArray(repeat_weekdays) ||
+            repeat_weekdays.length === 0
+        ) {
+            return validationFailure(
+                SCHEDULE_VALIDATION_MESSAGES.INVALID_RECURRENCE_WEEKDAYS,
+            );
+        }
+
+        normalizedWeekdays = Object.values(
+            SCHEDULE_RECURRENCE_WEEKDAYS,
+        ).filter((weekday) =>
+            repeat_weekdays.includes(weekday),
+        );
+
+        if (
+            normalizedWeekdays.length !==
+            repeat_weekdays.length
+        ) {
+            return validationFailure(
+                SCHEDULE_VALIDATION_MESSAGES.INVALID_RECURRENCE_WEEKDAYS,
+            );
+        }
+
+        /**
+         * 시작일의 요일이 반복 요일에 포함되는지 확인
+         */
+        const weekdays: ScheduleRecurrenceWeekday[] = [
+            SCHEDULE_RECURRENCE_WEEKDAYS.SUNDAY,
+            SCHEDULE_RECURRENCE_WEEKDAYS.MONDAY,
+            SCHEDULE_RECURRENCE_WEEKDAYS.TUESDAY,
+            SCHEDULE_RECURRENCE_WEEKDAYS.WEDNESDAY,
+            SCHEDULE_RECURRENCE_WEEKDAYS.THURSDAY,
+            SCHEDULE_RECURRENCE_WEEKDAYS.FRIDAY,
+            SCHEDULE_RECURRENCE_WEEKDAYS.SATURDAY,
+        ];
+
+        const startWeekday = weekdays[
+            new Date(
+                `${startDateKey}T00:00:00Z`,
+            ).getUTCDay()
+            ];
+
+        if (!normalizedWeekdays.includes(startWeekday)) {
+            return validationFailure(
+                SCHEDULE_VALIDATION_MESSAGES
+                    .RECURRENCE_START_WEEKDAY_REQUIRED,
+            );
+        }
+    } else if (
+        repeat_weekdays !== null &&
+        repeat_weekdays !== undefined
+    ) {
+        return validationFailure(
+            SCHEDULE_VALIDATION_MESSAGES.INVALID_RECURRENCE_WEEKDAYS,
+        );
+    }
+
+    /**
+     * 반복 종료 방식 검증
+     */
+    const normalizedEndType = Object.values(
+        SCHEDULE_RECURRENCE_END_TYPES,
+    ).find((value) => value === end_type);
+
+    if (!normalizedEndType) {
+        return validationFailure(
+            SCHEDULE_VALIDATION_MESSAGES.INVALID_RECURRENCE_END_TYPE,
+        );
+    }
+
+    let normalizedUntil: string | null = null;
+    let normalizedCount: number | null = null;
+
+    /**
+     * 반복 종료일 검증
+     */
+    if (
+        normalizedEndType ===
+        SCHEDULE_RECURRENCE_END_TYPES.UNTIL
+    ) {
+        if (
+            typeof repeat_until !== "string" ||
+            !/^\d{4}-\d{2}-\d{2}$/.test(repeat_until) ||
+            !isValidScheduleDateTime(
+                `${repeat_until}T00:00:00+09:00`,
+            ) ||
+            repeat_until < startDateKey
+        ) {
+            return validationFailure(
+                SCHEDULE_VALIDATION_MESSAGES.INVALID_RECURRENCE_UNTIL,
+            );
+        }
+
+        normalizedUntil = repeat_until;
+    } else if (
+        repeat_until !== null &&
+        repeat_until !== undefined
+    ) {
+        return validationFailure(
+            SCHEDULE_VALIDATION_MESSAGES.INVALID_RECURRENCE,
+        );
+    }
+
+    /**
+     * 반복 횟수 검증
+     */
+    if (
+        normalizedEndType ===
+        SCHEDULE_RECURRENCE_END_TYPES.COUNT
+    ) {
+        if (!isValidScheduleId(repeat_count)) {
+            return validationFailure(
+                SCHEDULE_VALIDATION_MESSAGES.INVALID_RECURRENCE_COUNT,
+            );
+        }
+
+        normalizedCount = repeat_count;
+    } else if (
+        repeat_count !== null &&
+        repeat_count !== undefined
+    ) {
+        return validationFailure(
+            SCHEDULE_VALIDATION_MESSAGES.INVALID_RECURRENCE,
+        );
+    }
+
+    /**
+     * 검증 및 정규화 완료
+     */
+    return {
+        success: true,
+        data: {
+            frequency: normalizedFrequency,
+            repeat_interval,
+            repeat_weekdays: normalizedWeekdays,
+
+            end_type: normalizedEndType,
+            repeat_until: normalizedUntil,
+            repeat_count: normalizedCount,
+        },
+    };
+}
 
 /**
  * 일정 등록 및 수정 요청 검증
@@ -437,6 +693,8 @@ export function validateScheduleInput(
         location,
         description,
         color_code,
+        recurrence,
+        attendee_ids,
     } = input;
 
 
@@ -585,6 +843,32 @@ export function validateScheduleInput(
         );
     }
 
+    /**
+     * 반복 일정 검증
+     */
+    // 참석자 미전달은 기존 설정 유지, 빈 배열은 명시적 해제
+    let normalizedAttendeeIds: number[] | undefined;
+    if (attendee_ids !== undefined) {
+        if (
+            !Array.isArray(attendee_ids) ||
+            attendee_ids.length > 100 ||
+            !attendee_ids.every(isValidScheduleId) ||
+            new Set(attendee_ids).size !== attendee_ids.length ||
+            (schedule_type === SCHEDULE_TYPES.PERSONAL && attendee_ids.length > 0)
+        ) {
+            return validationFailure("참석자는 중복 없이 최대 100명까지 선택할 수 있습니다. 개인 일정에는 참석자를 지정할 수 없습니다.");
+        }
+        normalizedAttendeeIds = attendee_ids;
+    }
+
+    const recurrenceResult = validateScheduleRecurrence(
+        recurrence,
+        startDate,
+    );
+
+    if (!recurrenceResult.success) {
+        return recurrenceResult;
+    }
 
     /**
      * 검증 및 정규화 완료
@@ -604,6 +888,12 @@ export function validateScheduleInput(
             location: locationResult.data,
             description: descriptionResult.data,
             color_code,
+            ...(recurrenceResult.data !== undefined
+                ? { recurrence: recurrenceResult.data }
+                : {}),
+            ...(normalizedAttendeeIds !== undefined
+                ? { attendee_ids: normalizedAttendeeIds }
+                : {}),
         },
     };
 }

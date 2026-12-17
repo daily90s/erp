@@ -298,3 +298,86 @@
     outline: 2px solid #2563eb;
     outline-offset: 2px;
 }
+
+/* 반복 일정 및 참석자 */
+.schedule-recurrence-fields {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.schedule-weekdays {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+.schedule-weekdays button,
+.schedule-attendee-selected button {
+    border: 1px solid #dbe1ea;
+    border-radius: 6px;
+    padding: 7px 10px;
+    background: #fff;
+    color: #334155;
+    font-size: 13px;
+    cursor: pointer;
+}
+.schedule-weekdays button.is-selected {
+    border-color: #2563eb;
+    background: #eff6ff;
+    color: #1d4ed8;
+}
+.schedule-weekdays button:disabled,
+.schedule-attendee-selected button:disabled {
+    cursor: default;
+}
+.schedule-edit-scope {
+    margin-bottom: 15px;
+}
+.schedule-attendee-fields {
+    margin: 18px 0 0;
+    min-width: 0;
+    padding: 12px;
+    border: 1px solid #dbe1ea;
+    border-radius: 7px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.schedule-attendee-fields legend,
+.schedule-attendee-summary strong {
+    font-size: 13px;
+    font-weight: 600;
+}
+.schedule-attendee-selected {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+.schedule-attendee-options {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    max-height: 180px;
+    overflow-y: auto;
+    font-size: 13px;
+}
+.schedule-attendee-options label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px;
+}
+.schedule-attendee-summary {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 18px;
+    font-size: 13px;
+}
+.schedule-attendee-summary > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+}
+.schedule-attendee-summary .schedule-response-actions {
+    justify-content: flex-start;
+}
