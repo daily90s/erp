@@ -63,23 +63,65 @@
     min-height: 100vh;
     min-height: 100dvh;
     background-color: var(--erp-sidebar-background);
+    background-image: linear-gradient(
+        180deg,
+        var(--erp-sidebar-background-top),
+        var(--erp-sidebar-background) 260px
+    );
     color: var(--erp-text-inverse);
 }
 
-/* 시스템 로고 영역. 최종 로고 및 파비콘은 인증 화면 개편 시 확정한다. */
+/* 로그인 화면의 이미지와 명칭을 업무 화면에서도 재사용한다. */
 .erp-sidebar-brand {
     display: flex;
     align-items: center;
+    gap: 10px;
     min-height: var(--erp-header-height);
-    padding: 0 var(--erp-spacing-2xl);
+    padding: 8px 18px;
     border-bottom: 1px solid var(--erp-sidebar-border);
+}
+
+/* 원본 로고의 투명 여백은 표시 영역에서만 조정한다. */
+.erp-sidebar-brand-symbol {
+    display: block;
+    position: relative;
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
+    overflow: hidden;
+}
+
+.erp-sidebar-brand-image {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 96px;
+    height: 96px;
+    max-width: none;
+    object-fit: contain;
+    transform: translate(-50%, -50%);
+}
+
+.erp-sidebar-brand-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
 }
 
 .erp-sidebar-brand-title {
     color: var(--erp-text-inverse);
-    font-size: var(--erp-font-size-page-title);
+    font-size: 18px;
     font-weight: var(--erp-font-weight-bold);
     letter-spacing: 0.02em;
+    line-height: 1.25;
+}
+
+.erp-sidebar-brand-description {
+    color: var(--erp-sidebar-text-muted);
+    font-size: var(--erp-font-size-xs);
+    font-weight: var(--erp-font-weight-normal);
+    line-height: 1.4;
 }
 
 /* 사용자의 메뉴 권한 조회 순서와 계층을 그대로 표시한다. */
@@ -87,7 +129,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--erp-spacing-xs);
-    padding: var(--erp-spacing-lg) var(--erp-spacing-md);
+    padding: 18px 12px;
     min-width: 0;
 }
 
@@ -110,9 +152,9 @@
     width: 100%;
     min-height: 44px;
     min-width: 0;
-    padding: 9px 12px;
+    padding: 10px 12px;
     border: 1px solid transparent;
-    border-radius: var(--erp-radius-md);
+    border-radius: var(--erp-radius);
     background-color: transparent;
     color: var(--erp-sidebar-text);
     font-family: inherit;
@@ -137,11 +179,19 @@
     overflow-wrap: anywhere;
 }
 
+/* 펼쳐진 카테고리는 네이비 톤으로 표현하고 현재 업무와 구분한다. */
+.erp-sidebar-menu[aria-expanded="true"]:not(.is-active),
+.erp-sidebar-toggle[aria-expanded="true"] {
+    background-color: var(--erp-sidebar-hover);
+    color: var(--erp-sidebar-text-active);
+}
+
 /* 현재 업무 경로의 일반 메뉴 강조 */
 .erp-sidebar-menu.is-active {
     background-color: var(--erp-primary);
     color: var(--erp-sidebar-text-active);
     font-weight: var(--erp-font-weight-semibold);
+    box-shadow: 0 2px 8px rgb(7 91 219 / 22%);
 }
 
 .erp-sidebar-menu:not(.is-active):hover,
@@ -216,10 +266,10 @@
     display: flex;
     flex-direction: column;
     min-width: 0;
-    margin-inline-start: 15px;
-    padding: 3px 0 5px 10px;
+    margin-inline-start: 17px;
+    padding: 5px 0 7px 10px;
     border-inline-start: 1px solid var(--erp-sidebar-border);
-    gap: 2px;
+    gap: 3px;
 }
 
 .erp-sidebar-submenus .erp-sidebar-menu {
@@ -232,11 +282,11 @@
    3. 상단 공통 헤더
    ========================================================= */
 
-/* 화면 이름 및 계정 관련 작업을 같은 높이로 맞춘다. */
+/* 밝은 헤더에는 내 정보와 로그아웃을 한 줄의 동일한 작업 영역으로 배치한다. */
 .erp-header {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-end;
     flex-shrink: 0;
     flex-wrap: wrap;
     min-height: var(--erp-header-height);
@@ -246,45 +296,43 @@
     background-color: var(--erp-surface);
 }
 
-.erp-header-title {
-    min-width: 0;
-    color: var(--erp-text-heading);
-    font-size: var(--erp-font-size-lg);
-    font-weight: var(--erp-font-weight-semibold);
-}
-
 .erp-header-actions {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: var(--erp-spacing-md);
+    gap: 8px;
     margin-inline-start: auto;
     min-width: 0;
 }
 
-/* 내 정보는 사용자명 및 명시적인 기능명과 함께 표시한다. */
-.erp-header-profile {
-    display: flex;
+/* 두 버튼은 공통 높이, 글자 크기, 배경색 및 hover 상태를 사용한다. */
+.erp-header-profile,
+.erp-header .erp-header-logout {
+    display: inline-flex;
     align-items: center;
-    gap: var(--erp-spacing-sm);
+    justify-content: center;
+    gap: 8px;
     min-height: 44px;
     max-width: 100%;
-    padding: 3px 10px 3px 6px;
-    border: 1px solid var(--erp-border-light);
-    border-radius: var(--erp-radius-md);
-    background-color: var(--erp-surface);
-    color: var(--erp-text);
+    padding: 6px 12px;
+    border: 1px solid transparent;
+    border-radius: var(--erp-radius);
+    background-color: transparent;
+    color: var(--erp-text-secondary);
     font-family: inherit;
-    text-align: left;
+    font-size: var(--erp-font-size-base);
+    font-weight: var(--erp-font-weight-medium);
+    line-height: 1.4;
     cursor: pointer;
     transition:
         background-color var(--erp-transition-fast),
-        border-color var(--erp-transition-fast);
+        color var(--erp-transition-fast);
 }
 
-.erp-header-profile:hover:not(:disabled) {
-    border-color: var(--erp-primary);
+.erp-header-profile:hover:not(:disabled),
+.erp-header .erp-header-logout:hover:not(:disabled) {
     background-color: var(--erp-primary-light);
+    color: var(--erp-primary);
 }
 
 .erp-header-profile:disabled {
@@ -292,18 +340,20 @@
     cursor: not-allowed;
 }
 
-.erp-header-profile:focus-visible {
+.erp-header-profile:focus-visible,
+.erp-header .erp-header-logout:focus-visible {
     outline: 2px solid var(--erp-border-focus);
     outline-offset: 2px;
 }
 
+/* 작은 원형 사용자 아이콘과 한 줄의 사용자명/내 정보 명칭. */
 .erp-header-profile-icon {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    flex: 0 0 34px;
-    width: 34px;
-    height: 34px;
+    flex: 0 0 30px;
+    width: 30px;
+    height: 30px;
     border-radius: var(--erp-radius-full);
     background-color: var(--erp-primary-light);
     color: var(--erp-primary);
@@ -311,17 +361,17 @@
 
 .erp-header-profile-text {
     display: flex;
-    flex-direction: column;
+    align-items: center;
     min-width: 0;
-    max-width: 200px;
-    gap: 2px;
-    line-height: 1.25;
+    max-width: 250px;
+    gap: 9px;
+    line-height: 1.4;
 }
 
 .erp-header-profile-name {
+    min-width: 0;
     overflow: hidden;
     color: var(--erp-text-heading);
-    font-size: var(--erp-font-size-base);
     font-weight: var(--erp-font-weight-semibold);
     white-space: nowrap;
     text-overflow: ellipsis;
@@ -330,13 +380,18 @@
 .erp-header-profile-label {
     color: var(--erp-text-secondary);
     font-size: var(--erp-font-size-sm);
-    font-weight: var(--erp-font-weight-medium);
+    white-space: nowrap;
 }
 
-/* 로그아웃은 공통 버튼을 사용하며 헤더의 높이만 맞춘다. */
+.erp-header-divider {
+    flex: 0 0 1px;
+    width: 1px;
+    height: 24px;
+    background-color: var(--erp-border-light);
+}
+
 .erp-header-logout {
     flex-shrink: 0;
-    min-height: 40px;
 }
 
 
@@ -387,6 +442,7 @@
     border-top-color: var(--erp-primary);
     background-color: var(--erp-surface);
     color: var(--erp-primary);
+    box-shadow: 0 -1px 5px rgb(7 91 219 / 6%);
 }
 
 /* 탭 선택 버튼과 명칭 */
@@ -492,6 +548,7 @@
     .erp-sidebar-chevron,
     .erp-sidebar-branch,
     .erp-header-profile,
+    .erp-header .erp-header-logout,
     .erp-workspace-tab {
         transition: none;
     }

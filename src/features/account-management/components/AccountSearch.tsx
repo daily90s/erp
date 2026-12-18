@@ -66,7 +66,7 @@ interface AccountSearchProps {
 /**
  * 관리자 계정 관리 검색 컴포넌트
  *
- * - 사번, 사원명, 로그인 ID, 부서명 검색
+ * - 사번, 사원명, 로그인 아이디, 소속부서 검색
  * - 계정 활성 상태 필터링
  * - 계정 잠금 상태 필터링
  * - 계정 활성 상태와 잠금 상태 독립 검색
@@ -164,7 +164,7 @@ export default function AccountSearch({
                         onChange={(event) =>
                             setKeyword(event.target.value)
                         }
-                        placeholder="사번, 사원명, 로그인 ID, 부서명"
+                        placeholder="사번, 사원명, 로그인 아이디, 소속부서"
                         disabled={disabled}
                     />
 

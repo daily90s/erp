@@ -37,7 +37,7 @@
 /* 카드 우측 날짜 및 캘린더 아이콘 */
 .dashboard-greeting-date {
     margin: 0;
-    color: #475569;
+    color: var(--erp-text-secondary);
     display: flex;
     align-items: center;
     gap: 10px;
@@ -48,7 +48,7 @@
 /* 사용자 인사말 */
 .dashboard-greeting-title {
     margin: 0;
-    color: #0f172a;
+    color: var(--erp-text-heading);
     font-size: clamp(25px, 2.1vw, 34px);
     font-weight: 700;
     line-height: 1.35;
@@ -58,7 +58,7 @@
 /* 소속 부서와 사번 */
 .dashboard-greeting-detail {
     margin: 0;
-    color: #475569;
+    color: var(--erp-text-secondary);
     font-size: 16px;
     line-height: 1.5;
     overflow-wrap: anywhere;
@@ -94,7 +94,7 @@
 .favorite-panel-header {
     padding-bottom: 14px;
     margin-bottom: 14px;
-    border-bottom: 1px solid #e2e8f0;
+    border-bottom: 1px solid var(--erp-border-light);
 }
 
 /* 홈 패널 제목과 설정 모달 제목은 용도에 맞게 구분한다. */
@@ -114,7 +114,7 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    color: #2563eb;
+    color: var(--erp-primary);
     font-size: 15px;
     font-weight: 500;
     cursor: pointer;
@@ -135,7 +135,7 @@
     gap: 7px;
     min-height: 112px;
     padding: 15px;
-    border: 1px solid #dce3ed;
+    border: 1px solid var(--erp-border-light);
     border-radius: 6px;
     background: #fff;
     text-align: left;
@@ -144,12 +144,12 @@
 
 .favorite-menu-tile:hover {
     border-color: #93c5fd;
-    background: #eff6ff;
+    background: var(--erp-primary-light);
 }
 
 .favorite-tile-icon {
     grid-column: 1 / -1;
-    color: #2563eb;
+    color: var(--erp-primary);
     width: 30px;
     height: 30px;
 }
@@ -202,21 +202,21 @@
     width: min(760px, calc(100% - 32px));
     max-height: calc(100dvh - 32px);
     padding: 0;
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--erp-border-light);
     border-radius: 10px;
     background: #fff;
-    color: #0f172a;
-    box-shadow: 0 16px 48px #0f172a26;
+    color: var(--erp-text-heading);
+    box-shadow: 0 16px 48px var(--erp-text-heading)26;
     overflow: auto;
 }
 
 .favorite-settings-dialog::backdrop {
-    background: #0f172a66;
+    background: var(--erp-text-heading)66;
 }
 
 .favorite-settings-header {
     padding: 18px 20px;
-    border-bottom: 1px solid #e2e8f0;
+    border-bottom: 1px solid var(--erp-border-light);
 }
 
 .favorite-settings-body {
@@ -231,7 +231,7 @@
 
 .favorite-settings-section {
     min-width: 0;
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--erp-border-light);
     border-radius: 6px;
     overflow: hidden;
 }
@@ -243,14 +243,14 @@
     gap: 8px;
     margin: 0;
     padding: 12px;
-    border-bottom: 1px solid #e2e8f0;
+    border-bottom: 1px solid var(--erp-border-light);
     background: #f8fafc;
     font-size: 14px;
     font-weight: 600;
 }
 
 .favorite-count {
-    color: #2563eb;
+    color: var(--erp-primary);
     font-size: 12px;
     white-space: nowrap;
 }
@@ -277,7 +277,7 @@
 }
 
 .favorite-option input {
-    accent-color: #2563eb;
+    accent-color: var(--erp-primary);
     flex-shrink: 0;
 }
 
@@ -307,7 +307,7 @@
 .favorite-settings-footer {
     justify-content: flex-end;
     padding: 14px 20px;
-    border-top: 1px solid #e2e8f0;
+    border-top: 1px solid var(--erp-border-light);
 }
 
 .favorite-menu-panel button:disabled,
@@ -319,7 +319,7 @@
 .favorite-menu-panel button:focus-visible,
 .favorite-settings-dialog button:focus-visible,
 .favorite-settings-dialog input:focus-visible {
-    outline: 2px solid #2563eb;
+    outline: 2px solid var(--erp-primary);
     outline-offset: 2px;
 }
 
@@ -378,7 +378,7 @@
     justify-content: space-between;
     gap: 12px;
     padding-bottom: 10px;
-    border-bottom: 1px solid #e2e8f0;
+    border-bottom: 1px solid var(--erp-border-light);
 }
 
 .today-schedule-header h2 {
@@ -392,7 +392,7 @@
     display: inline-flex;
     align-items: center;
     gap: 2px;
-    color: #2563eb;
+    color: var(--erp-primary);
     font-size: 15px;
     font-weight: 500;
     white-space: nowrap;
@@ -426,7 +426,7 @@
     gap: 10px;
     min-height: 49px;
     padding: 8px 0;
-    border-bottom: 1px solid #e2e8f0;
+    border-bottom: 1px solid var(--erp-border-light);
     font-size: 15px;
 }
 
@@ -444,7 +444,7 @@
 /* 일정 시간 및 시작 날짜 */
 .today-schedule-time,
 .upcoming-schedule-date {
-    color: #475569;
+    color: var(--erp-text-secondary);
     font-weight: 600;
     font-variant-numeric: tabular-nums;
 }
@@ -493,7 +493,7 @@
 
 /* 키보드로 접근하는 사용자에게 버튼 포커스를 표시한다. */
 .today-schedule-panel button:focus-visible {
-    outline: 2px solid #2563eb;
+    outline: 2px solid var(--erp-primary);
     outline-offset: 2px;
 }
 
@@ -567,7 +567,7 @@
     gap: 10px;
     min-width: 0;
     padding: 18px;
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--erp-border-light);
     border-radius: 6px;
     font-size: 16px;
 }
@@ -577,7 +577,7 @@
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    color: #475569;
+    color: var(--erp-text-secondary);
     font-weight: 600;
 }
 

@@ -196,8 +196,11 @@ export default function MenuForm({
 
     const savingRef = useRef(false);
     const isWorkspaceActive = useWorkspaceTabActive();
-    const initialValues = useRef({ depth, parentIds: [...parentIds], menuCode, menuName, menuPath, menuIcon, sortOrder, useYn });
-    const initial = initialValues.current;
+    // 최초 입력값은 화면의 변경 여부를 판단하므로 State에 보관한다.
+    const [initial] = useState(() => ({
+        depth, parentIds: [...parentIds], menuCode, menuName,
+        menuPath, menuIcon, sortOrder, useYn,
+    }));
 
     useWorkspaceTabStatus({ isDirty: depth !== initial.depth || JSON.stringify(parentIds) !== JSON.stringify(initial.parentIds) || menuCode !== initial.menuCode || menuName !== initial.menuName || menuPath !== initial.menuPath || menuIcon !== initial.menuIcon || sortOrder !== initial.sortOrder || useYn !== initial.useYn, isSaving: saving });
 

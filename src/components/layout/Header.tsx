@@ -11,8 +11,8 @@ import { WORKSPACE_PROFILE_PATH } from "@/features/workspace/policy";
 /**
  * ERP 공통 상단 헤더
  *
- * 업무 화면 상단에 시스템 정보와
- * 실제 로그인 사용자 정보를 표시합니다.
+ * 업무 화면 상단에 실제 로그인 사용자와
+ * 계정 관련 작업을 표시합니다.
  *
  * 사용자 정보 영역을 클릭하면
  * 로그인 사용자의 내 정보 업무 탭을 엽니다.
@@ -96,11 +96,6 @@ export default function Header() {
     return (
         <header className="erp-header">
 
-            {/* 시스템 이름 */}
-            <div className="erp-header-title">
-                ERP 관리 시스템
-            </div>
-
             {/* 사용자 정보 및 계정 관련 작업 */}
             <div className="erp-header-actions">
 
@@ -110,10 +105,11 @@ export default function Header() {
                     onClick={handleMyAccount}
                     disabled={loading || !user}
                     title="내 정보"
+                    aria-label={user ? `${user.employeeName} 내 정보` : "내 정보"}
                     className="erp-header-profile"
                 >
                     <span className="erp-header-profile-icon">
-                        <UserRound size={20} aria-hidden="true" />
+                        <UserRound size={17} aria-hidden="true" />
                     </span>
 
                     <span className="erp-header-profile-text">
@@ -128,13 +124,16 @@ export default function Header() {
                     </span>
                 </button>
 
+                {/* 계정 관련 작업 구분선 */}
+                <span className="erp-header-divider" aria-hidden="true" />
+
                 {/* 현재 로그인 세션 종료 */}
                 <Button
                     variant="secondary"
                     className="erp-header-logout"
                     onClick={handleLogout}
                 >
-                    <LogOut size={16} aria-hidden="true" />
+                    <LogOut size={17} aria-hidden="true" />
                     로그아웃
                 </Button>
             </div>

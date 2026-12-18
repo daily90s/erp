@@ -12,8 +12,8 @@ interface UserRoleUserInfoProps {
  *
  * - 사번
  * - 사원명
- * - 로그인 ID
- * - 소속 부서
+ * - 로그인 아이디
+ * - 소속부서
  *
  * 선택된 사용자가 없는 경우 "-" 표시
  */
@@ -57,11 +57,11 @@ export default function UserRoleUserInfo({
 
                 </div>
 
-                {/* 로그인 ID */}
+                {/* 로그인 아이디 */}
                 <div className="min-w-0 px-4">
 
                     <div className="text-sm text-slate-600">
-                        로그인 ID
+                        로그인 아이디
                     </div>
 
                     <div className="mt-2 break-words font-semibold">
@@ -70,11 +70,11 @@ export default function UserRoleUserInfo({
 
                 </div>
 
-                {/* 소속 부서 */}
+                {/* 소속부서 */}
                 <div className="min-w-0 pl-4">
 
                     <div className="text-sm text-slate-600">
-                        소속 부서
+                        소속부서
                     </div>
 
                     <div className="mt-2 break-words font-semibold">

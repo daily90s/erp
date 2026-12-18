@@ -154,6 +154,24 @@ export default function UserPermissionsPage() {
     /**
      * 사용자 목록 조회
      */
+    // 입력 조건 변경 시 다음 화면을 렌더링하기 전에 관련 상태를 동기화한다.
+    const listLookupInputs = [authLoading, canRead] as const;
+    const [previousListLookup, setPreviousListLookup] =
+        useState<typeof listLookupInputs | null>(null);
+    if (
+        previousListLookup === null ||
+        previousListLookup[0] !== authLoading ||
+        previousListLookup[1] !== canRead
+    ) {
+        setPreviousListLookup(listLookupInputs);
+        if (!authLoading) {
+            setListLoading(canRead);
+            if (!canRead) {
+                setUsers([]);
+            }
+        }
+    }
+
     useEffect(() => {
 
         if (authLoading) {
@@ -161,11 +179,6 @@ export default function UserPermissionsPage() {
         }
 
         if (!canRead) {
-
-            setUsers([]);
-
-            setListLoading(false);
-
             return;
         }
 
@@ -174,7 +187,6 @@ export default function UserPermissionsPage() {
 
         async function loadUsers() {
 
-            setListLoading(true);
 
             try {
 
@@ -225,6 +237,28 @@ export default function UserPermissionsPage() {
      *
      * 사용자 변경 시 이전 요청을 취소합니다.
      */
+    // 입력 조건 변경 시 다음 화면을 렌더링하기 전에 관련 상태를 동기화한다.
+    const detailLookupInputs = [selectedUserId, reloadKey, authLoading, canRead] as const;
+    const [previousDetailLookup, setPreviousDetailLookup] =
+        useState<typeof detailLookupInputs | null>(null);
+    if (
+        previousDetailLookup === null ||
+        previousDetailLookup[0] !== selectedUserId ||
+        previousDetailLookup[1] !== reloadKey ||
+        previousDetailLookup[2] !== authLoading ||
+        previousDetailLookup[3] !== canRead
+    ) {
+        setPreviousDetailLookup(detailLookupInputs);
+        setDetailLoading(!authLoading && canRead && selectedUserId !== null);
+        setConfiguration(null);
+        setSelectedMenuId(null);
+        setChanges({});
+        setOverrideEnabled(false);
+        if (!authLoading && canRead && selectedUserId !== null) {
+            setError("");
+        }
+    }
+
     useEffect(() => {
 
         if (
@@ -241,18 +275,6 @@ export default function UserPermissionsPage() {
             new AbortController();
 
         async function loadConfiguration() {
-
-            setDetailLoading(true);
-
-            setConfiguration(null);
-
-            setSelectedMenuId(null);
-
-            setOverrideEnabled(false);
-
-            setChanges({});
-
-            setError("");
 
             try {
 
@@ -310,7 +332,8 @@ export default function UserPermissionsPage() {
      *
      * - 사번
      * - 사원명
-     * - 부서명
+     * - 로그인 아이디
+     * - 소속부서
      */
     const filteredUsers = useMemo(() => {
 
@@ -328,6 +351,10 @@ export default function UserPermissionsPage() {
                 .includes(normalizedKeyword) ||
 
             user.employeeName
+                .toLowerCase()
+                .includes(normalizedKeyword) ||
+
+            user.loginId
                 .toLowerCase()
                 .includes(normalizedKeyword) ||
 
@@ -1112,7 +1139,7 @@ export default function UserPermissionsPage() {
                                         event.target.value
                                     )
                                 }
-                                placeholder="사번, 사원명 또는 부서명 검색"
+                                placeholder="사번, 사원명, 로그인 아이디, 소속부서 검색"
                                 aria-label="사용자 검색"
                                 className="
                                     h-10 w-full
@@ -1190,7 +1217,19 @@ export default function UserPermissionsPage() {
                                         font-medium
                                     "
                                 >
-                                    부서
+                                    로그인 아이디
+                                </th>
+
+                                <th
+                                    className="
+                                        border-b
+                                        border-slate-200
+                                        px-4 py-3
+                                        text-left
+                                        font-medium
+                                    "
+                                >
+                                    소속부서
                                 </th>
 
                                 <th
@@ -1216,7 +1255,7 @@ export default function UserPermissionsPage() {
                                 <tr>
 
                                     <td
-                                        colSpan={4}
+                                        colSpan={5}
                                         className="
                                             py-16
                                             text-center
@@ -1233,7 +1272,7 @@ export default function UserPermissionsPage() {
                                 <tr>
 
                                     <td
-                                        colSpan={4}
+                                        colSpan={5}
                                         className="
                                             py-16
                                             text-center
@@ -1314,7 +1353,14 @@ export default function UserPermissionsPage() {
 
                                         </td>
 
-                                        {/* 부서명 */}
+                                        {/* 로그인 아이디 */}
+                                        <td className="px-4 py-3">
+
+                                            {user.loginId}
+
+                                        </td>
+
+                                        {/* 소속부서 */}
                                         <td className="px-4 py-3">
 
                                             {user.departmentName ?? "-"}
@@ -1568,7 +1614,7 @@ export default function UserPermissionsPage() {
 
                                 </div>
 
-                                {/* 로그인 ID */}
+                                {/* 로그인 아이디 */}
                                 <div
                                     className="
                                         grid grid-cols-[140px_1fr]
@@ -1577,7 +1623,7 @@ export default function UserPermissionsPage() {
                                 >
 
                                     <dt className="text-slate-500">
-                                        로그인 ID
+                                        로그인 아이디
                                     </dt>
 
                                     <dd className="text-slate-800">
@@ -1588,7 +1634,7 @@ export default function UserPermissionsPage() {
 
                                 </div>
 
-                                {/* 부서 */}
+                                {/* 소속부서 */}
                                 <div
                                     className="
                                         grid grid-cols-[140px_1fr]
@@ -1597,7 +1643,7 @@ export default function UserPermissionsPage() {
                                 >
 
                                     <dt className="text-slate-500">
-                                        부서
+                                        소속부서
                                     </dt>
 
                                     <dd className="text-slate-800">

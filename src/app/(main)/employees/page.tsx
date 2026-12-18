@@ -111,7 +111,7 @@ export default function EmployeesPage() {
      *
      * @param keyword - 사번 또는 사원명 검색어
      */
-    const loadEmployees = useCallback(
+    const fetchEmployees = useCallback(
         async (keyword: string = "") => {
 
             // 새로운 조회 요청 번호 생성
@@ -119,60 +119,59 @@ export default function EmployeesPage() {
 
             // 조회 권한이 없는 경우 API 호출 차단
             if (!canRead) {
-                setEmployees([]);
-                setLoadedPermissionKey(null);
-                setLoading(false);
                 return;
             }
 
-            try {
-                setLoading(true);
+            // 사원 목록 API 호출
+            // 서버 응답이 완료된 후에만 화면 상태를 갱신합니다.
+            await getEmployeesApi(keyword)
+                .then((data) => {
+                    // 이전 요청의 응답은 반영하지 않음
+                    if (requestId !== requestIdRef.current) {
+                        return;
+                    }
 
-                // 사원 목록 API 호출
-                const data = await getEmployeesApi(keyword);
+                    // 조회 결과 저장
+                    setEmployees(data);
 
-                // 이전 요청의 응답은 반영하지 않음
-                if (requestId !== requestIdRef.current) {
-                    return;
-                }
+                    // 조회 당시 권한 상태 저장
+                    setLoadedPermissionKey(readPermissionKey);
 
-                // 조회 결과 저장
-                setEmployees(data);
+                    // 검색 후 첫 페이지로 이동
+                    setCurrentPage(1);
+                })
+                .catch((error: unknown) => {
+                    // 이전 요청의 오류는 처리하지 않음
+                    if (requestId !== requestIdRef.current) {
+                        return;
+                    }
 
-                // 조회 당시 권한 상태 저장
-                setLoadedPermissionKey(readPermissionKey);
+                    setEmployees([]);
+                    setLoadedPermissionKey(null);
 
-                // 검색 후 첫 페이지로 이동
-                setCurrentPage(1);
+                    console.error("사원 목록 조회 오류:", error);
 
-            } catch (error) {
-
-                // 이전 요청의 오류는 처리하지 않음
-                if (requestId !== requestIdRef.current) {
-                    return;
-                }
-
-                setEmployees([]);
-                setLoadedPermissionKey(null);
-
-                console.error("사원 목록 조회 오류:", error);
-
-                alert(
-                    error instanceof Error
-                        ? error.message
-                        : "사원 목록 조회 중 오류가 발생했습니다."
-                );
-
-            } finally {
-
-                // 현재 조회 요청에 대해서만 로딩 상태 변경
-                if (requestId === requestIdRef.current) {
-                    setLoading(false);
-                }
-            }
+                    alert(
+                        error instanceof Error
+                            ? error.message
+                            : "사원 목록 조회 중 오류가 발생했습니다."
+                    );
+                })
+                .finally(() => {
+                    // 현재 조회 요청에 대해서만 로딩 상태 변경
+                    if (requestId === requestIdRef.current) {
+                        setLoading(false);
+                    }
+                });
         },
         [canRead, readPermissionKey]
     );
+
+    async function loadEmployees(keyword: string = "") {
+        if (!canRead) return;
+        setLoading(true);
+        await fetchEmployees(keyword);
+    }
 
     /**
      * 페이지 최초 진입 및 조회 권한 변경 처리
@@ -180,76 +179,50 @@ export default function EmployeesPage() {
      * 개인정보 조회 권한이 변경되면
      * 기존 데이터를 제거하고 다시 조회합니다.
      */
-    useEffect(() => {
-
-        // 이전 조회 요청 무효화
-        requestIdRef.current += 1;
-
-        // 기존 사원 목록 초기화
+    // 입력 조건 변경 시 다음 화면을 렌더링하기 전에 관련 상태를 동기화한다.
+    const employeeLookupInputs = [canRead, readPermissionKey, searchKeyword] as const;
+    const [previousEmployeeLookup, setPreviousEmployeeLookup] =
+        useState<typeof employeeLookupInputs | null>(null);
+    if (
+        previousEmployeeLookup === null ||
+        previousEmployeeLookup[0] !== canRead ||
+        previousEmployeeLookup[1] !== readPermissionKey ||
+        previousEmployeeLookup[2] !== searchKeyword
+    ) {
+        setPreviousEmployeeLookup(employeeLookupInputs);
         setEmployees([]);
         setLoadedPermissionKey(null);
         setCurrentPage(1);
-
-        // 수정 중인 사원 정보 초기화
         setEditingEmployee(null);
         setIsFormOpen(false);
+        setLoading(canRead);
+    }
+    /** 이전 목록 조회 응답이 반영되지 않도록 요청 번호를 갱신합니다. */
+    const invalidateListRequest = useCallback(() => {
+        requestIdRef.current++;
+    }, []);
 
-        if (!canRead) {
-            setLoading(false);
-            return;
-        }
-
-        void loadEmployees(searchKeyword);
-
-        return () => {
-            // 컴포넌트 종료 또는 권한 변경 시
-            // 이전 조회 요청의 응답 반영 방지
-            requestIdRef.current += 1;
-        };
-
-    }, [canRead, loadEmployees, searchKeyword]);
+    useEffect(() => {
+        invalidateListRequest();
+        if (canRead) void fetchEmployees(searchKeyword);
+        return invalidateListRequest;
+    }, [canRead, fetchEmployees, searchKeyword, invalidateListRequest]);
 
     /**
      * 등록 및 수정 권한 변경 시 팝업 접근 제어
      */
-    useEffect(() => {
-
-        if (!isFormOpen) {
-            return;
-        }
-
-        // 수정 팝업 접근 권한 확인
-        if (editingEmployee) {
-
-            if (!canRead || !canUpdate) {
-                setEditingEmployee(null);
-                setIsFormOpen(false);
-            }
-
-            return;
-        }
-
-        // 등록 팝업 접근 권한 확인
-        if (!canCreate) {
-            setIsFormOpen(false);
-        }
-
-    }, [
-        isFormOpen,
-        editingEmployee,
-        canRead,
-        canCreate,
-        canUpdate,
-    ]);
+    if (isFormOpen && ((editingEmployee && (!canRead || !canUpdate)) ||
+        (!editingEmployee && !canCreate))) {
+        setEditingEmployee(null);
+        setIsFormOpen(false);
+    }
 
     /**
      * 데이터 변경으로 현재 페이지가 범위를 벗어난 경우 보정
      */
-    useEffect(() => {
-        if (currentPage > totalPages) {
-            setCurrentPage(Math.max(1, totalPages));
-        }
-    }, [currentPage, totalPages]);
+    if (currentPage > Math.max(1, totalPages)) {
+        setCurrentPage(Math.max(1, totalPages));
+    }
 
     /**
      * 사원 등록 처리

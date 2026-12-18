@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 
 import {
     usePathname,
@@ -568,14 +569,24 @@ export default function Sidebar() {
 
         <aside className="erp-sidebar">
 
-            {/* ERP 로고 */}
-
+            {/* 로그인 화면과 동일한 ERP 브랜드 이미지 및 명칭 */}
             <div className="erp-sidebar-brand">
+                <span className="erp-sidebar-brand-symbol" aria-hidden="true">
+                    <Image
+                        src="/images/auth/erp-logo.png"
+                        alt=""
+                        width={96}
+                        height={96}
+                        className="erp-sidebar-brand-image"
+                    />
+                </span>
 
-                <div className="erp-sidebar-brand-title">
-                    ERP
+                <div className="erp-sidebar-brand-copy">
+                    <span className="erp-sidebar-brand-title">ERP SYSTEM</span>
+                    <span className="erp-sidebar-brand-description">
+                        사내 통합관리 시스템
+                    </span>
                 </div>
-
             </div>
 
 

@@ -140,53 +140,32 @@ export default function EmployeeForm({
      * 수정 중 개인정보 조회 권한이 변경된 경우
      * 기존 개인정보 입력 상태 초기화
      */
-    useEffect(() => {
-        if (!isCreate) {
-            setEmail(
-                canReadPersonal ? employee?.email ?? "" : ""
-            );
-
-            setMobilePhone(
-                canReadPersonal ? employee?.mobile_phone ?? "" : ""
-            );
-
-            setBirthDate(
-                canReadPersonal
-                    ? employee?.birth_date?.slice(0, 10) ?? ""
-                    : ""
-            );
-
+    // 입력 조건 변경 시 다음 화면을 렌더링하기 전에 관련 상태를 동기화한다.
+    const personalFieldsInputs = [isCreate, canReadPersonal, employee, canUpdatePersonal] as const;
+    const [previousPersonalFields, setPreviousPersonalFields] =
+        useState<typeof personalFieldsInputs | null>(null);
+    if (
+        previousPersonalFields === null ||
+        previousPersonalFields[0] !== isCreate ||
+        previousPersonalFields[1] !== canReadPersonal ||
+        previousPersonalFields[2] !== employee ||
+        previousPersonalFields[3] !== canUpdatePersonal
+    ) {
+        const resetPersonalFields = previousPersonalFields === null ||
+            previousPersonalFields[0] !== isCreate ||
+            previousPersonalFields[1] !== canReadPersonal ||
+            previousPersonalFields[2] !== employee ||
+            !canUpdatePersonal;
+        setPreviousPersonalFields(personalFieldsInputs);
+        if (resetPersonalFields && !isCreate) {
+            setEmail(canReadPersonal ? employee?.email ?? "" : "");
+            setMobilePhone(canReadPersonal ? employee?.mobile_phone ?? "" : "");
+            setBirthDate(canReadPersonal ? employee?.birth_date?.slice(0, 10) ?? "" : "");
             setEmailChanged(false);
             setMobilePhoneChanged(false);
             setBirthDateChanged(false);
         }
-    }, [isCreate, canReadPersonal, employee]);
-
-    /**
-     * 개인정보 수정 권한이 제거된 경우
-     * 변경 중인 개인정보를 기존 조회 가능 상태로 복원
-     */
-    useEffect(() => {
-        if (!isCreate && !canUpdatePersonal) {
-            setEmail(
-                canReadPersonal ? employee?.email ?? "" : ""
-            );
-
-            setMobilePhone(
-                canReadPersonal ? employee?.mobile_phone ?? "" : ""
-            );
-
-            setBirthDate(
-                canReadPersonal
-                    ? employee?.birth_date?.slice(0, 10) ?? ""
-                    : ""
-            );
-
-            setEmailChanged(false);
-            setMobilePhoneChanged(false);
-            setBirthDateChanged(false);
-        }
-    }, [isCreate, canUpdatePersonal, canReadPersonal, employee]);
+    }
 
     /**
      * 등록 및 수정 팝업 진입 시 부서 목록 조회

@@ -18,7 +18,7 @@ interface UserRoleUserListProps {
  * 사용자 권한 관리 사용자 목록 컴포넌트
  *
  * - 사용자 목록 및 전체 건수 표시
- * - 사번, 사원명, 소속 부서, 로그인 ID 검색
+ * - 사번, 사원명, 로그인 아이디, 소속부서 검색
  * - 선택 사용자 행 강조
  * - 직접 부여된 권한 수 표시
  * - 테이블 내부 독립 스크롤
@@ -92,7 +92,7 @@ export default function UserRoleUserList({
                         onChange={(event) =>
                             onSearch(event.target.value)
                         }
-                        placeholder="사번, 사원명, 소속 부서, 로그인 ID 검색"
+                        placeholder="사번, 사원명, 로그인 아이디, 소속부서 검색"
                         aria-label="사용자 검색"
                         className="w-full rounded-md border border-slate-300 py-2 pl-10 pr-3 text-sm outline-none focus:border-blue-500"
                     />
@@ -120,7 +120,11 @@ export default function UserRoleUserList({
                         </th>
 
                         <th className="px-3 py-3 text-left font-semibold">
-                            소속 부서
+                            로그인 아이디
+                        </th>
+
+                        <th className="px-3 py-3 text-left font-semibold">
+                            소속부서
                         </th>
 
                         <th className="px-3 py-3 text-center font-semibold">
@@ -150,7 +154,7 @@ export default function UserRoleUserList({
                     {loading ? (
                         <tr>
                             <td
-                                colSpan={4}
+                                colSpan={5}
                                 className="px-4 py-10 text-center text-slate-500"
                             >
                                 사용자 목록을 불러오는 중입니다.
@@ -160,7 +164,7 @@ export default function UserRoleUserList({
                     ) : filteredUsers.length === 0 ? (
                         <tr>
                             <td
-                                colSpan={4}
+                                colSpan={5}
                                 className="px-4 py-10 text-center text-slate-500"
                             >
                                 조회된 사용자가 없습니다.
@@ -206,7 +210,12 @@ export default function UserRoleUserList({
                                         {user.employees.employee_name}
                                     </td>
 
-                                    {/* 소속 부서 */}
+                                    {/* 로그인 아이디 */}
+                                    <td className="whitespace-nowrap px-3 py-4">
+                                        {user.login_id}
+                                    </td>
+
+                                    {/* 소속부서 */}
                                     <td className="whitespace-nowrap px-3 py-4">
                                         {
                                             user.employees.departments

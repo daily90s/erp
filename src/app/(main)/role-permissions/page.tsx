@@ -134,6 +134,24 @@ export default function RolePermissionsPage() {
     /**
      * 역할 목록 조회
      */
+    // 입력 조건 변경 시 다음 화면을 렌더링하기 전에 관련 상태를 동기화한다.
+    const listLookupInputs = [authLoading, canRead] as const;
+    const [previousListLookup, setPreviousListLookup] =
+        useState<typeof listLookupInputs | null>(null);
+    if (
+        previousListLookup === null ||
+        previousListLookup[0] !== authLoading ||
+        previousListLookup[1] !== canRead
+    ) {
+        setPreviousListLookup(listLookupInputs);
+        if (!authLoading) {
+            setListLoading(canRead);
+            if (!canRead) {
+                setRoles([]);
+            }
+        }
+    }
+
     useEffect(() => {
 
         if (authLoading) {
@@ -141,11 +159,6 @@ export default function RolePermissionsPage() {
         }
 
         if (!canRead) {
-
-            setRoles([]);
-
-            setListLoading(false);
-
             return;
         }
 
@@ -154,7 +167,6 @@ export default function RolePermissionsPage() {
 
         async function loadRoles() {
 
-            setListLoading(true);
 
             try {
 
@@ -206,6 +218,28 @@ export default function RolePermissionsPage() {
      * 역할 변경 시 이전 요청을 취소하여
      * 조회 결과가 뒤섞이는 문제를 방지합니다.
      */
+    // 입력 조건 변경 시 다음 화면을 렌더링하기 전에 관련 상태를 동기화한다.
+    const detailLookupInputs = [selectedRoleId, reloadKey, authLoading, canRead] as const;
+    const [previousDetailLookup, setPreviousDetailLookup] =
+        useState<typeof detailLookupInputs | null>(null);
+    if (
+        previousDetailLookup === null ||
+        previousDetailLookup[0] !== selectedRoleId ||
+        previousDetailLookup[1] !== reloadKey ||
+        previousDetailLookup[2] !== authLoading ||
+        previousDetailLookup[3] !== canRead
+    ) {
+        setPreviousDetailLookup(detailLookupInputs);
+        setDetailLoading(!authLoading && canRead && selectedRoleId !== null);
+        setConfiguration(null);
+        setSelectedMenuId(null);
+        setChanges({});
+
+        if (!authLoading && canRead && selectedRoleId !== null) {
+            setError("");
+        }
+    }
+
     useEffect(() => {
 
         if (
@@ -222,16 +256,6 @@ export default function RolePermissionsPage() {
             new AbortController();
 
         async function loadConfiguration() {
-
-            setDetailLoading(true);
-
-            setConfiguration(null);
-
-            setSelectedMenuId(null);
-
-            setChanges({});
-
-            setError("");
 
             try {
 

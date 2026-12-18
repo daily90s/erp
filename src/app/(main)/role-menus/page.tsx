@@ -234,6 +234,32 @@ export default function RoleMenusPage() {
      * - 시스템 권한 제외
      * - ADMIN 및 USER 제외
      */
+    // 입력 조건 변경 시 다음 화면을 렌더링하기 전에 관련 상태를 동기화한다.
+    const listLookupInputs = [authLoading, canRead, listReloadKey] as const;
+    const [previousListLookup, setPreviousListLookup] =
+        useState<typeof listLookupInputs | null>(null);
+    if (
+        previousListLookup === null ||
+        previousListLookup[0] !== authLoading ||
+        previousListLookup[1] !== canRead ||
+        previousListLookup[2] !== listReloadKey
+    ) {
+        setPreviousListLookup(listLookupInputs);
+        if (!authLoading) {
+            setListLoading(canRead);
+            if (!canRead) {
+                setRoles([]);
+                setSelectedRoleId(null);
+                setConfiguration(null);
+                setOriginalMenuIds([]);
+                setTargetMenuIds([]);
+                setDetailLoading(false);
+            } else {
+                setListError("");
+            }
+        }
+    }
+
     useEffect(() => {
 
         if (authLoading) {
@@ -241,15 +267,6 @@ export default function RoleMenusPage() {
         }
 
         if (!canRead) {
-
-            setRoles([]);
-            setSelectedRoleId(null);
-            setConfiguration(null);
-            setOriginalMenuIds([]);
-            setTargetMenuIds([]);
-            setListLoading(false);
-            setDetailLoading(false);
-
             return;
         }
 
@@ -257,8 +274,6 @@ export default function RoleMenusPage() {
 
         async function loadRoles() {
 
-            setListLoading(true);
-            setListError("");
 
             try {
 
@@ -342,6 +357,28 @@ export default function RoleMenusPage() {
      * 권한 변경 시 이전 조회 요청을 취소하여
      * 다른 권한의 조회 결과가 반영되는 것을 방지한다.
      */
+    // 입력 조건 변경 시 다음 화면을 렌더링하기 전에 관련 상태를 동기화한다.
+    const detailLookupInputs = [authLoading, canRead, selectedRoleId, detailReloadKey] as const;
+    const [previousDetailLookup, setPreviousDetailLookup] =
+        useState<typeof detailLookupInputs | null>(null);
+    if (
+        previousDetailLookup === null ||
+        previousDetailLookup[0] !== authLoading ||
+        previousDetailLookup[1] !== canRead ||
+        previousDetailLookup[2] !== selectedRoleId ||
+        previousDetailLookup[3] !== detailReloadKey
+    ) {
+        setPreviousDetailLookup(detailLookupInputs);
+        setConfiguration(null);
+        setOriginalMenuIds([]);
+        setTargetMenuIds([]);
+        setDetailError("");
+        setDetailLoading(!authLoading && canRead && selectedRoleId !== null);
+        if (!authLoading && canRead && selectedRoleId !== null) {
+            setHasConflict(false);
+        }
+    }
+
     useEffect(() => {
 
         if (
@@ -349,13 +386,6 @@ export default function RoleMenusPage() {
             !canRead ||
             selectedRoleId === null
         ) {
-
-            setConfiguration(null);
-            setOriginalMenuIds([]);
-            setTargetMenuIds([]);
-            setDetailLoading(false);
-            setDetailError("");
-
             return;
         }
 
@@ -367,12 +397,6 @@ export default function RoleMenusPage() {
 
         async function loadConfiguration() {
 
-            setDetailLoading(true);
-            setConfiguration(null);
-            setOriginalMenuIds([]);
-            setTargetMenuIds([]);
-            setDetailError("");
-            setHasConflict(false);
 
             try {
 

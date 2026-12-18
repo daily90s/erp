@@ -12,7 +12,7 @@ export default function UserSearch({ onSearch }: UserSearchProps) {
     return (
         <SearchBar
             onSearch={onSearch}
-            placeholder="로그인 ID 또는 사원명을 입력하세요."
+            placeholder="사번, 사원명, 로그인 아이디, 소속부서 검색"
             searchLabel="검색"
         />
     );

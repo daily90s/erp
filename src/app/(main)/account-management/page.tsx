@@ -50,7 +50,7 @@ const DEFAULT_SEARCH_CONDITION: AccountSearchCondition = {
  * 관리자 도구 - 계정 관리 페이지
  *
  * - 관리자 전용 계정 목록 조회
- * - 사번, 사원명, 로그인 ID, 부서명 검색
+ * - 사번, 사원명, 로그인 아이디, 소속부서 검색
  * - 계정 활성 상태 필터링
  * - 계정 잠금 상태 필터링 및 잠금 해제
  * - 단일 계정 선택
@@ -61,6 +61,20 @@ const DEFAULT_SEARCH_CONDITION: AccountSearchCondition = {
  * - 페이지네이션
  */
 export default function AccountManagementPage() {
+    const { user } = useAuth();
+
+    // 로그인 사용자나 시스템 관리 권한이 변경되면 기존 계정 조회 상태를 폐기한다.
+    // 이전 사용자의 계정 정보 및 선택 상태를 새 사용자에게 전달하지 않는다.
+    const scopeKey = JSON.stringify([
+        user?.userId ?? null,
+        user?.canAccessSystemManagement === true,
+    ]);
+
+    return <AccountManagementContent key={scopeKey} />;
+}
+
+/** 로그인 사용자 및 시스템 관리 권한 단위의 계정 관리 화면 */
+function AccountManagementContent() {
 
     /**
      * 로그인 사용자 및 관리자 권한 확인
@@ -129,6 +143,9 @@ export default function AccountManagementPage() {
      */
     const [currentPage, setCurrentPage] = useState(1);
 
+    /** 렌더링은 현재 시각 상태만 참조하며 실제 시각은 이벤트/응답에서 갱신한다. */
+    const [now, setNow] = useState(() => Date.now());
+
     /**
      * 화면 입력 제한 여부
      */
@@ -137,91 +154,81 @@ export default function AccountManagementPage() {
     /**
      * 관리자 계정 목록 조회
      */
-    const loadUsers = useCallback(async () => {
+    const fetchUsers = useCallback(async () => {
 
         const requestId = ++requestIdRef.current;
 
-        /**
-         * 시스템 관리 권한이 없는 경우
-         * 계정 목록을 조회하지 않는다.
-         */
+        // 접근 권한이 없는 경우 요청하지 않는다.
         if (!canAccessSystemManagement || !currentUserId) {
+            return;
+        }
 
-            setUsers([]);
-            setSelectedUserId(null);
-            setLoadError("");
-            setLoading(false);
+        // 서버 응답이 완료된 후에만 화면 상태를 갱신합니다.
+        await getAdminUserAccountsApi()
+            .then((data) => {
+                /**
+                 * 이전 요청의 응답은 반영하지 않는다.
+                 */
+                if (requestId !== requestIdRef.current) {
+                    return;
+                }
 
+                setUsers(data);
+                setNow(Date.now());
+            })
+            .catch((error: unknown) => {
+                if (requestId !== requestIdRef.current) {
+                    return;
+                }
+
+                /**
+                 * 조회 실패 시 이전 계정 정보가
+                 * 화면에 남아 있지 않도록 초기화한다.
+                 */
+                setUsers([]);
+                setSelectedUserId(null);
+
+                setLoadError(
+                    error instanceof Error
+                        ? error.message
+                        : "계정 목록 조회에 실패했습니다."
+                );
+            })
+            .finally(() => {
+                if (requestId === requestIdRef.current) {
+                    setLoading(false);
+                }
+            });
+
+    }, [canAccessSystemManagement, currentUserId]);
+
+    /**
+     * 사용자가 다시 조회하거나 계정 변경을 완료한 경우에만
+     * 기존 화면의 조회 진행 상태를 변경하고 서버 목록을 요청한다.
+     */
+    async function loadUsers() {
+        if (!canAccessSystemManagement || !currentUserId) {
             return;
         }
 
         setLoading(true);
         setLoadError("");
+        await fetchUsers();
+    }
 
-        try {
-
-            const data = await getAdminUserAccountsApi();
-
-            /**
-             * 이전 요청의 응답은 반영하지 않는다.
-             */
-            if (requestId !== requestIdRef.current) {
-                return;
-            }
-
-            setUsers(data);
-
-        } catch (error) {
-
-            if (requestId !== requestIdRef.current) {
-                return;
-            }
-
-            /**
-             * 조회 실패 시 이전 계정 정보가
-             * 화면에 남아 있지 않도록 초기화한다.
-             */
-            setUsers([]);
-            setSelectedUserId(null);
-
-            setLoadError(
-                error instanceof Error
-                    ? error.message
-                    : "계정 목록 조회에 실패했습니다."
-            );
-
-        } finally {
-
-            if (requestId === requestIdRef.current) {
-                setLoading(false);
-            }
-
-        }
-
-    }, [canAccessSystemManagement, currentUserId]);
+    /** 진행 중인 이전 조회의 결과 반영을 막는다. */
+    const invalidateRequests = useCallback(() => {
+        requestIdRef.current++;
+    }, []);
 
     /**
-     * 최초 화면 진입 및 로그인 사용자,
-     * 관리자 권한 변경 시 계정 목록 갱신
+     * 최초 조회는 이미 초기화된 화면 상태에서 시작한다.
+     * 권한/사용자 변경 시 상위 key가 달라져 화면 상태가 자동 초기화된다.
      */
     useEffect(() => {
-
-        setUsers([]);
-        setSelectedUserId(null);
-        setCurrentPage(1);
-        setLoadError("");
-
-        void loadUsers();
-
-        /**
-         * 페이지 이탈 또는 권한 변경 시
-         * 진행 중인 이전 조회 요청을 무효화한다.
-         */
-        return () => {
-            requestIdRef.current++;
-        };
-
-    }, [loadUsers]);
+        void fetchUsers();
+        return invalidateRequests;
+    }, [fetchUsers, invalidateRequests]);
 
     /**
      * 검색 조건에 따른 계정 목록 필터링
@@ -273,7 +280,7 @@ export default function AccountManagementPage() {
             }
 
             /**
-             * 사번, 사원명, 로그인 ID, 부서명 검색
+             * 사번, 사원명, 로그인 아이디, 소속부서 검색
              */
             const employeeNumber =
                 account.employees.employee_number;
@@ -316,16 +323,11 @@ export default function AccountManagementPage() {
         totalPages
     );
 
-    useEffect(() => {
-
-        if (currentPage > totalPages) {
-
-            setCurrentPage(totalPages);
-            setSelectedUserId(null);
-
-        }
-
-    }, [currentPage, totalPages]);
+    // 페이지 범위를 벗어난 경우 다음 렌더링 전 페이지와 선택 상태를 함께 보정한다.
+    if (currentPage > totalPages) {
+        setCurrentPage(totalPages);
+        setSelectedUserId(null);
+    }
 
     /**
      * 현재 페이지에 표시할 계정 목록
@@ -349,6 +351,38 @@ export default function AccountManagementPage() {
             (account) =>
                 account.user_id === selectedUserId
         ) ?? null;
+
+    // 선택된 임시 잠금 계정의 만료 시각에 화면 상태를 갱신한다.
+    const selectedLockExpiry =
+        selectedUser?.account_lock_status === "TEMPORARY"
+            ? selectedUser.lock_expire_dt
+            : null;
+
+    useEffect(() => {
+        if (!selectedLockExpiry) {
+            return;
+        }
+
+        const expiresAt = new Date(selectedLockExpiry).getTime();
+        if (!Number.isFinite(expiresAt)) {
+            return;
+        }
+
+        // 타이머 최대 지연을 넘지 않도록 나누어 예약한다.
+        let timeout: ReturnType<typeof setTimeout>;
+        function scheduleExpiryCheck() {
+            const remaining = expiresAt - Date.now();
+            timeout = setTimeout(() => {
+                setNow(Date.now());
+                if (Date.now() < expiresAt) {
+                    scheduleExpiryCheck();
+                }
+            }, Math.min(Math.max(remaining, 0), 2_147_483_647));
+        }
+        scheduleExpiryCheck();
+
+        return () => clearTimeout(timeout);
+    }, [selectedLockExpiry]);
 
     /**
      * 자신의 계정 선택 여부
@@ -392,7 +426,7 @@ export default function AccountManagementPage() {
             (
                 selectedUser.account_lock_status === "TEMPORARY" &&
                 selectedUser.lock_expire_dt !== null &&
-                new Date(selectedUser.lock_expire_dt).getTime() > Date.now()
+                new Date(selectedUser.lock_expire_dt).getTime() > now
             )
         );
 
@@ -451,6 +485,7 @@ export default function AccountManagementPage() {
             return;
         }
 
+        setNow(Date.now());
         setSelectedUserId(userId);
     }
 
@@ -571,7 +606,14 @@ export default function AccountManagementPage() {
         if (
             !canUnlockAccount ||
             !selectedUser ||
-            processingRef.current
+            processingRef.current ||
+            (
+                selectedUser.account_lock_status === "TEMPORARY" &&
+                (
+                    selectedUser.lock_expire_dt === null ||
+                    new Date(selectedUser.lock_expire_dt).getTime() <= Date.now()
+                )
+            )
         ) {
             return;
         }

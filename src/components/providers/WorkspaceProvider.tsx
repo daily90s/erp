@@ -695,25 +695,22 @@ function WorkspaceSessionProvider({
      * 업무 탭 개수가 변경된 경우에도 홈 화면을
      * 추가할 수 있는지 다시 확인합니다.
      */
-    useEffect(() => {
-
-        if (loading || !user) {
-            return;
+    // 입력 조건 변경 시 다음 화면을 렌더링하기 전에 관련 상태를 동기화한다.
+    const tabPermissionInputs = [loading, user, resolveTab, state.tabs.length] as const;
+    const [previousTabPermission, setPreviousTabPermission] =
+        useState<typeof tabPermissionInputs | null>(null);
+    if (
+        previousTabPermission === null ||
+        previousTabPermission[0] !== loading ||
+        previousTabPermission[1] !== user ||
+        previousTabPermission[2] !== resolveTab ||
+        previousTabPermission[3] !== state.tabs.length
+    ) {
+        setPreviousTabPermission(tabPermissionInputs);
+        if (!loading && user) {
+            setState(previous => reconcileWorkspaceTabs(previous, resolveTab));
         }
-
-        setState((previous) =>
-            reconcileWorkspaceTabs(
-                previous,
-                resolveTab,
-            ),
-        );
-
-    }, [
-        loading,
-        user,
-        resolveTab,
-        state.tabs.length,
-    ]);
+    }
 
 
     /**
@@ -722,165 +719,154 @@ function WorkspaceSessionProvider({
      * 활성 탭 종료 요청이 있는 경우 대상 URL에
      * 도착한 이후 기존 탭을 제거합니다.
      */
-    useEffect(() => {
-
-        if (loading || !user) {
-            return;
-        }
-
-
-        /**
-         * 종료 대상 탭의 기존 URL에 머무르는 동안
-         * 해당 탭을 제거하지 않습니다.
-         */
-        if (
-            pendingClose &&
-            currentUrl === pendingClose.sourceUrl
-        ) {
-            return;
-        }
-
-
-        const completedClose =
-            pendingClose !== null &&
-            currentUrl === pendingClose.targetUrl &&
-            currentRouteTab !== null;
+    // 입력 조건 변경 시 다음 화면을 렌더링하기 전에 관련 상태를 동기화한다.
+    const routeSyncInputs = [loading, user, currentUrl, currentRouteTab, pendingClose, resolveTab] as const;
+    const [previousRouteSync, setPreviousRouteSync] =
+        useState<typeof routeSyncInputs | null>(null);
+    if (
+        previousRouteSync === null ||
+        previousRouteSync[0] !== loading ||
+        previousRouteSync[1] !== user ||
+        previousRouteSync[2] !== currentUrl ||
+        previousRouteSync[3] !== currentRouteTab ||
+        previousRouteSync[4] !== pendingClose ||
+        previousRouteSync[5] !== resolveTab
+    ) {
+        setPreviousRouteSync(routeSyncInputs);
+        if (!loading && user && !(pendingClose && currentUrl === pendingClose.sourceUrl)) {
+            const completedClose =
+                pendingClose !== null &&
+                currentUrl === pendingClose.targetUrl &&
+                currentRouteTab !== null;
 
 
-        setState((previous) => {
+            setState((previous) => {
 
-            let nextState =
-                reconcileWorkspaceTabs(
-                    previous,
-                    resolveTab,
-                );
-
-
-            /**
-             * 활성 업무 탭 종료 처리
-             *
-             * 종료 대상 URL로 이동이 완료된 경우
-             * 기존 업무 탭의 종료 가능 여부를 다시 확인합니다.
-             *
-             * URL 이동을 기다리는 동안 저장 작업이 시작되거나
-             * 미저장 상태가 변경될 수 있으므로 종료 요청 당시의
-             * 작업 상태와 현재 작업 상태를 비교합니다.
-             */
-            if (
-                completedClose &&
-                pendingClose
-            ) {
-
-                // 종료 대상 업무 탭 조회
-                const closingTab = nextState.tabs.find(
-                    (tab) =>
-                        tab.tabId === pendingClose.tabId,
-                );
-
-                // 종료 대상 업무 탭의 현재 작업 상태 조회
-                const closingStatus =
-                    nextState.tabStatuses[pendingClose.tabId] ??
-                    DEFAULT_WORKSPACE_TAB_STATUS;
-
-                // 종료 요청 당시의 작업 상태 조회
-                const previousStatus =
-                    pendingClose.status;
+                let nextState =
+                    reconcileWorkspaceTabs(
+                        previous,
+                        resolveTab,
+                    );
 
 
                 /**
-                 * 업무 탭 최종 종료 가능 여부 확인
+                 * 활성 업무 탭 종료 처리
                  *
-                 * - 종료 대상 업무 탭이 존재하는 경우
-                 * - 고정 업무 탭이 아닌 경우
-                 * - 저장 작업이 진행 중이지 않은 경우
-                 * - 종료 요청 당시와 미저장 여부가 동일한 경우
+                 * 종료 대상 URL로 이동이 완료된 경우
+                 * 기존 업무 탭의 종료 가능 여부를 다시 확인합니다.
                  *
-                 * 모든 조건을 충족하는 경우에만 탭을 제거합니다.
-                 * 조건을 충족하지 못하면 기존 업무 탭을 유지하여
-                 * 진행 중인 작업 및 변경사항을 보호합니다.
+                 * URL 이동을 기다리는 동안 저장 작업이 시작되거나
+                 * 미저장 상태가 변경될 수 있으므로 종료 요청 당시의
+                 * 작업 상태와 현재 작업 상태를 비교합니다.
                  */
                 if (
-                    closingTab &&
-                    canCloseWorkspaceTab(
-                        closingTab,
-                        closingStatus,
-                    ) &&
-                    closingStatus.isDirty ===
-                    previousStatus.isDirty
+                    completedClose &&
+                    pendingClose
                 ) {
 
-                    // 종료 대상 업무 탭 및 작업 상태 제거
-                    nextState = removeWorkspaceTab(
+                    // 종료 대상 업무 탭 조회
+                    const closingTab = nextState.tabs.find(
+                        (tab) =>
+                            tab.tabId === pendingClose.tabId,
+                    );
+
+                    // 종료 대상 업무 탭의 현재 작업 상태 조회
+                    const closingStatus =
+                        nextState.tabStatuses[pendingClose.tabId] ??
+                        DEFAULT_WORKSPACE_TAB_STATUS;
+
+                    // 종료 요청 당시의 작업 상태 조회
+                    const previousStatus =
+                        pendingClose.status;
+
+
+                    /**
+                     * 업무 탭 최종 종료 가능 여부 확인
+                     *
+                     * - 종료 대상 업무 탭이 존재하는 경우
+                     * - 고정 업무 탭이 아닌 경우
+                     * - 저장 작업이 진행 중이지 않은 경우
+                     * - 종료 요청 당시와 미저장 여부가 동일한 경우
+                     *
+                     * 모든 조건을 충족하는 경우에만 탭을 제거합니다.
+                     * 조건을 충족하지 못하면 기존 업무 탭을 유지하여
+                     * 진행 중인 작업 및 변경사항을 보호합니다.
+                     */
+                    if (
+                        closingTab &&
+                        canCloseWorkspaceTab(
+                            closingTab,
+                            closingStatus,
+                        ) &&
+                        closingStatus.isDirty ===
+                        previousStatus.isDirty
+                    ) {
+
+                        // 종료 대상 업무 탭 및 작업 상태 제거
+                        nextState = removeWorkspaceTab(
+                            nextState,
+                            pendingClose.tabId,
+                        );
+                    }
+                }
+
+
+                /**
+                 * 현재 URL에 해당하는 업무 탭이 없는 경우
+                 * 활성 업무 탭 상태를 초기화합니다.
+                 */
+                if (!currentRouteTab) {
+                    return setActiveWorkspaceTab(
                         nextState,
-                        pendingClose.tabId,
+                        null,
                     );
                 }
-            }
 
-
-            /**
-             * 현재 URL에 해당하는 업무 탭이 없는 경우
-             * 활성 업무 탭 상태를 초기화합니다.
-             */
-            if (!currentRouteTab) {
-                return setActiveWorkspaceTab(
-                    nextState,
-                    null,
+                // 기존 업무 탭 존재 여부 확인
+                const existingTab = nextState.tabs.find(
+                    (tab) =>
+                        tab.tabId === currentRouteTab.tabId,
                 );
-            }
 
-            // 기존 업무 탭 존재 여부 확인
-            const existingTab = nextState.tabs.find(
-                (tab) =>
-                    tab.tabId === currentRouteTab.tabId,
-            );
+                /**
+                 * 최대 업무 탭 개수 제한
+                 *
+                 * 최대 개수를 초과하는 경우 기존 활성 탭으로
+                 * 복귀할 수 있도록 현재 상태를 유지합니다.
+                 */
+                if (
+                    !existingTab &&
+                    !canAddWorkspaceTab(
+                        nextState.tabs.length,
+                    )
+                ) {
+                    return nextState;
+                }
+
+                // 현재 URL에 해당하는 업무 탭 생성 및 활성화
+                nextState = upsertWorkspaceTab(
+                    nextState,
+                    currentRouteTab,
+                );
+
+                // 업무 탭 접근 권한 및 홈 화면 재동기화
+                return reconcileWorkspaceTabs(
+                    nextState,
+                    resolveTab,
+                );
+            });
 
             /**
-             * 최대 업무 탭 개수 제한
+             * 정상 이동 또는 다른 URL로 이동한 경우
+             * 종료 요청을 정리합니다.
              *
-             * 최대 개수를 초과하는 경우 기존 활성 탭으로
-             * 복귀할 수 있도록 현재 상태를 유지합니다.
+             * 다른 URL로 이동했다면 종료는 취소됩니다.
              */
-            if (
-                !existingTab &&
-                !canAddWorkspaceTab(
-                    nextState.tabs.length,
-                )
-            ) {
-                return nextState;
+            if (pendingClose) {
+                setPendingClose(null);
             }
-
-            // 현재 URL에 해당하는 업무 탭 생성 및 활성화
-            nextState = upsertWorkspaceTab(
-                nextState,
-                currentRouteTab,
-            );
-
-            // 업무 탭 접근 권한 및 홈 화면 재동기화
-            return reconcileWorkspaceTabs(
-                nextState,
-                resolveTab,
-            );
-        });
-
-        /**
-         * 정상 이동 또는 다른 URL로 이동한 경우
-         * 종료 요청을 정리합니다.
-         *
-         * 다른 URL로 이동했다면 종료는 취소됩니다.
-         */
-        if (pendingClose) {
-            setPendingClose(null);
         }
-
-    }, [
-        loading,
-        user,
-        currentUrl,
-        currentRouteTab,
-        pendingClose,
-        resolveTab,
-    ]);
+    }
 
 
     /**

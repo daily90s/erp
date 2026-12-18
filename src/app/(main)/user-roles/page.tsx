@@ -114,8 +114,8 @@ function UserRolesPageContent() {
     const requestIdRef = useRef(0);
 
     // URL을 통한 사용자 자동 선택 처리 여부
-    const processedUserIdRef =
-        useRef<string | null>(null);
+    const [processedUserId, setProcessedUserId] =
+        useState<string | null>(null);
 
     // 이전 권한 조회 요청 응답 반영 방지
     const roleRequestIdRef = useRef(0);
@@ -258,56 +258,48 @@ function UserRolesPageContent() {
     /**
      * 사용자 권한 관리 대상 사용자 목록 조회
      */
-    const loadUsers = useCallback(async () => {
+    const fetchUsers = useCallback(async () => {
 
         const requestId = ++requestIdRef.current;
 
         // 조회 권한이 없는 경우 API 호출 차단
         if (!canRead) {
-            setUsers([]);
-            setLoading(false);
             return;
         }
 
-        try {
+        // 서버 응답이 완료된 후에만 화면 상태를 갱신합니다.
+        await getUserRoleUsersApi()
+            .then((data) => {
+                // 이전 요청의 응답은 반영하지 않음
+                if (requestId !== requestIdRef.current) {
+                    return;
+                }
 
-            setLoading(true);
+                setUsers(data);
+            })
+            .catch((error: unknown) => {
+                if (requestId !== requestIdRef.current) {
+                    return;
+                }
 
-            const data = await getUserRoleUsersApi();
+                setUsers([]);
 
-            // 이전 요청의 응답은 반영하지 않음
-            if (requestId !== requestIdRef.current) {
-                return;
-            }
+                console.error(
+                    "사용자 권한 관리 목록 조회 오류:",
+                    error
+                );
 
-            setUsers(data);
-
-        } catch (error) {
-
-            if (requestId !== requestIdRef.current) {
-                return;
-            }
-
-            setUsers([]);
-
-            console.error(
-                "사용자 권한 관리 목록 조회 오류:",
-                error
-            );
-
-            alert(
-                error instanceof Error
-                    ? error.message
-                    : "사용자 목록 조회 중 오류가 발생했습니다."
-            );
-
-        } finally {
-
-            if (requestId === requestIdRef.current) {
-                setLoading(false);
-            }
-
-        }
+                alert(
+                    error instanceof Error
+                        ? error.message
+                        : "사용자 목록 조회 중 오류가 발생했습니다."
+                );
+            })
+            .finally(() => {
+                if (requestId === requestIdRef.current) {
+                    setLoading(false);
+                }
+            });
 
     }, [canRead]);
 
@@ -320,7 +312,7 @@ function UserRolesPageContent() {
      *
      * @param userId 선택 사용자 ID
      */
-    const loadRoles = useCallback(async (
+    const fetchRoles = useCallback(async (
         userId: number
     ) => {
 
@@ -330,95 +322,87 @@ function UserRolesPageContent() {
             return;
         }
 
-        try {
+        // 부여 가능 권한 및 보유 권한 병렬 조회
+        // 서버 응답이 완료된 후에만 화면 상태를 갱신합니다.
+        await Promise.all([
+            getAssignableRolesApi(),
+            getUserRolesApi(userId),
+        ])
+            .then(([availableData, assignedData]) => {
+                // 이전 사용자 조회 요청은 반영하지 않음
+                if (requestId !== roleRequestIdRef.current) {
+                    return;
+                }
 
-            setRolesLoading(true);
-            setLoadedRoleUserId(null);
+                // 부여 가능한 전체 권한
+                setAssignableRoles(availableData);
 
-            // 부여 가능 권한 및 보유 권한 병렬 조회
-            const [availableData, assignedData] =
-                await Promise.all([
-                    getAssignableRolesApi(),
-                    getUserRolesApi(userId),
-                ]);
+                // 직접 부여된 권한 상세정보 추출
+                const loadedAssignedRoles =
+                    assignedData.map((item) => item.roles);
 
-            // 이전 사용자 조회 요청은 반영하지 않음
-            if (requestId !== roleRequestIdRef.current) {
-                return;
-            }
+                setOriginalAssignedRoles(loadedAssignedRoles);
+                setAssignedRoles(loadedAssignedRoles);
 
-            // 부여 가능한 전체 권한
-            setAssignableRoles(availableData);
+                // 조회 완료 사용자 ID 기록
+                setLoadedRoleUserId(userId);
+            })
+            .catch((error: unknown) => {
+                if (requestId !== roleRequestIdRef.current) {
+                    return;
+                }
 
-            // 직접 부여된 권한 상세정보 추출
-            const loadedAssignedRoles =
-                assignedData.map((item) => item.roles);
+                setAssignableRoles([]);
+                setAssignedRoles([]);
+                setOriginalAssignedRoles([]);
+                setLoadedRoleUserId(null);
 
-            setOriginalAssignedRoles(loadedAssignedRoles);
-            setAssignedRoles(loadedAssignedRoles);
+                console.error(
+                    "사용자 권한 목록 조회 오류:",
+                    error
+                );
 
-            // 조회 완료 사용자 ID 기록
-            setLoadedRoleUserId(userId);
-
-        } catch (error) {
-
-            if (requestId !== roleRequestIdRef.current) {
-                return;
-            }
-
-            setAssignableRoles([]);
-            setAssignedRoles([]);
-            setOriginalAssignedRoles([]);
-            setLoadedRoleUserId(null);
-
-            console.error(
-                "사용자 권한 목록 조회 오류:",
-                error
-            );
-
-            alert(
-                error instanceof Error
-                    ? error.message
-                    : "권한 목록 조회 중 오류가 발생했습니다."
-            );
-
-        } finally {
-
-            if (requestId === roleRequestIdRef.current) {
-                setRolesLoading(false);
-            }
-
-        }
+                alert(
+                    error instanceof Error
+                        ? error.message
+                        : "권한 목록 조회 중 오류가 발생했습니다."
+                );
+            })
+            .finally(() => {
+                if (requestId === roleRequestIdRef.current) {
+                    setRolesLoading(false);
+                }
+            });
 
     }, [canRead]);
 
     /**
      * 페이지 최초 진입 및 조회 권한 변경 처리
      */
-    useEffect(() => {
-
-        // 이전 요청 무효화
-        requestIdRef.current += 1;
-
-        // 기존 사용자 목록 및 선택 정보 초기화
+    // 입력 조건 변경 시 다음 화면을 렌더링하기 전에 관련 상태를 동기화한다.
+    const userLookupInputs = [canRead] as const;
+    const [previousUserLookup, setPreviousUserLookup] =
+        useState<typeof userLookupInputs | null>(null);
+    if (
+        previousUserLookup === null ||
+        previousUserLookup[0] !== canRead
+    ) {
+        setPreviousUserLookup(userLookupInputs);
         setUsers([]);
         setSelectedUserId(null);
+        setProcessedUserId(null);
+        setLoading(canRead);
+    }
+    /** 이전 목록 조회 응답이 반영되지 않도록 요청 번호를 갱신합니다. */
+    const invalidateListRequest = useCallback(() => {
+        requestIdRef.current++;
+    }, []);
 
-        // 사용자 자동 선택 처리 상태 초기화
-        processedUserIdRef.current = null;
-
-        if (!canRead) {
-            setLoading(false);
-            return;
-        }
-
-        void loadUsers();
-
-        return () => {
-            requestIdRef.current += 1;
-        };
-
-    }, [canRead, loadUsers]);
+    useEffect(() => {
+        invalidateListRequest();
+        if (canRead) void fetchUsers();
+        return invalidateListRequest;
+    }, [canRead, fetchUsers, invalidateListRequest]);
 
     /**
      * 기존 사용자 관리 화면에서 전달된 사용자 자동 선택
@@ -429,63 +413,31 @@ function UserRolesPageContent() {
      * - 동일한 Query Parameter 중복 처리 방지
      * - 미저장 변경사항 보호
      */
-    useEffect(() => {
-
-        // 조회 권한 및 목록 조회 상태 확인
-        if (!canRead || loading || saving) {
-            return;
-        }
-
-        // 사이드바를 통한 직접 접근
+    // URL로 지정한 사용자는 목록 조회 후 한 번만 자동 선택한다.
+    // 이미 수정한 권한이 있으면 기존 변경 확인 팝업을 그대로 사용한다.
+    if (canRead && !loading && !saving) {
         if (requestedUserId === null) {
-            processedUserIdRef.current = null;
-            return;
+            if (processedUserId !== null) setProcessedUserId(null);
+        } else if (processedUserId !== requestedUserId) {
+            const userId = Number(requestedUserId);
+            const targetUser = Number.isSafeInteger(userId) && userId > 0
+                ? users.find(item => item.user_id === userId)
+                : undefined;
+
+            if (targetUser) {
+                setProcessedUserId(requestedUserId);
+                if (targetUser.user_id !== selectedUserId) {
+                    if (isDirty) {
+                        setPendingUserId(targetUser.user_id);
+                    } else {
+                        setPendingUserId(null);
+                        setSelectedUserId(targetUser.user_id);
+                    }
+                }
+                setSearchKeyword("");
+            }
         }
-
-        // 이미 처리한 사용자 ID는 다시 선택하지 않음
-        if (
-            processedUserIdRef.current === requestedUserId
-        ) {
-            return;
-        }
-
-        // 사용자 ID 정규화
-        const userId = Number(requestedUserId);
-
-        // 올바르지 않은 사용자 ID 차단
-        if (
-            !Number.isSafeInteger(userId) ||
-            userId <= 0
-        ) {
-            return;
-        }
-
-        // 조회된 사용자 목록에서 대상 사용자 확인
-        const targetUser = users.find(
-            (item) => item.user_id === userId
-        );
-
-        if (!targetUser) {
-            return;
-        }
-
-        // 자동 선택 처리 완료
-        processedUserIdRef.current = requestedUserId;
-
-        // 공통 사용자 변경 요청
-        requestUserChange(targetUser.user_id);
-
-        // 대상 사용자가 검색 조건으로 숨겨지지 않도록 초기화
-        setSearchKeyword("");
-
-    }, [
-        canRead,
-        loading,
-        saving,
-        users,
-        requestedUserId,
-        requestUserChange,
-    ]);
+    }
 
     /**
      * 선택 사용자 및 조회 권한 변경 처리
@@ -495,12 +447,17 @@ function UserRolesPageContent() {
      * - 선택 사용자 권한 재조회
      * - 관리자 권한 변경 시 재조회
      */
-    useEffect(() => {
-
-        // 이전 권한 조회 요청 무효화
-        roleRequestIdRef.current += 1;
-
-        // 기존 권한 정보 초기화
+    // 입력 조건 변경 시 다음 화면을 렌더링하기 전에 관련 상태를 동기화한다.
+    const roleLookupInputs = [canRead, isAdmin, selectedUserId] as const;
+    const [previousRoleLookup, setPreviousRoleLookup] =
+        useState<typeof roleLookupInputs | null>(null);
+    if (
+        previousRoleLookup === null ||
+        previousRoleLookup[0] !== canRead ||
+        previousRoleLookup[1] !== isAdmin ||
+        previousRoleLookup[2] !== selectedUserId
+    ) {
+        setPreviousRoleLookup(roleLookupInputs);
         setAssignableRoles([]);
         setAssignedRoles([]);
         setOriginalAssignedRoles([]);
@@ -509,17 +466,23 @@ function UserRolesPageContent() {
         setLoadedRoleUserId(null);
         setRoleSearchKeyword("");
         setPendingUserId(null);
+        setRolesLoading(canRead && selectedUserId !== null);
+    }
+
+    useEffect(() => {
+
+        // 이전 권한 조회 요청 무효화
+        roleRequestIdRef.current += 1;
 
         // 조회 권한 또는 선택 사용자 확인
         if (!canRead || selectedUserId === null) {
 
-            setRolesLoading(false);
             return;
 
         }
 
         // 선택 사용자 권한 목록 조회
-        void loadRoles(selectedUserId);
+        void fetchRoles(selectedUserId);
 
         return () => {
             roleRequestIdRef.current += 1;
@@ -529,7 +492,7 @@ function UserRolesPageContent() {
         canRead,
         isAdmin,
         selectedUserId,
-        loadRoles,
+        fetchRoles,
     ]);
 
     /**

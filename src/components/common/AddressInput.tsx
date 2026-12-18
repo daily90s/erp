@@ -3,7 +3,7 @@
 import Button from "@/components/common/Button";
 import Input from "@/components/common/Input";
 
-import { useId, useRef, useState, useLayoutEffect } from "react";
+import { useCallback, useId, useRef, useState, useLayoutEffect } from "react";
 import Script from "next/script";
 import { ADDRESS_DETAIL_MAX_LENGTH } from "@/lib/validation";
 
@@ -120,11 +120,13 @@ export default function AddressInput({
      * - 비활성화 시 이전 주소 검색 요청 무효화
      * - 컴포넌트 종료 후 주소 검색 결과 반영 방지
      */
+    const invalidateAddressSearch = useCallback(() => {
+        addressSearchVersion.current++;
+    }, []);
+
     useLayoutEffect(() => {
-        return () => {
-            addressSearchVersion.current++;
-        };
-    }, [disabled]);
+        return invalidateAddressSearch;
+    }, [disabled, invalidateAddressSearch]);
 
     /**
      * 주소 검색 처리

@@ -98,7 +98,7 @@ const ACCOUNT_LOCK_STATUS_DISPLAY: Record<
 /**
  * 관리자 계정 목록 컴포넌트
  *
- * - 사번, 사원명, 부서명, 로그인 ID 표시
+ * - 사번, 사원명, 로그인 아이디, 소속부서 표시
  * - 계정 활성 및 비활성 상태 표시
  * - 현재 유효한 계정 잠금 상태 표시
  * - 로그인 실패 횟수 표시
@@ -151,8 +151,8 @@ export default function AccountTable({
                 <tr className="h-12 text-center font-medium text-slate-600">
                     <th scope="col">사번</th>
                     <th scope="col">사원명</th>
-                    <th scope="col">부서명</th>
-                    <th scope="col">로그인 ID</th>
+                    <th scope="col">로그인 아이디</th>
+                    <th scope="col">소속부서</th>
                     <th scope="col">계정 상태</th>
                     <th scope="col">잠금 상태</th>
                     <th scope="col">로그인 실패 횟수</th>
@@ -202,7 +202,7 @@ export default function AccountTable({
                             selectedUserId === user.user_id;
 
                         /**
-                         * 소속 부서가 없는 경우 "-" 표시
+                         * 소속부서가 없는 경우 "-" 표시
                          */
                         const departmentName =
                             user.employees.departments
@@ -299,20 +299,20 @@ export default function AccountTable({
                                     {user.employees.employee_name}
                                 </td>
 
-                                {/* 부서명 */}
-                                <td
-                                    className="truncate px-3"
-                                    title={departmentName}
-                                >
-                                    {departmentName}
-                                </td>
-
-                                {/* 로그인 ID */}
+                                {/* 로그인 아이디 */}
                                 <td
                                     className="truncate px-3"
                                     title={user.login_id}
                                 >
                                     {user.login_id}
+                                </td>
+
+                                {/* 소속부서 */}
+                                <td
+                                    className="truncate px-3"
+                                    title={departmentName}
+                                >
+                                    {departmentName}
                                 </td>
 
                                 {/* 계정 활성 상태 */}
