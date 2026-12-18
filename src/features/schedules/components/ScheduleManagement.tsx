@@ -1,5 +1,8 @@
 "use client";
 
+import LoadingState from "@/components/common/LoadingState";
+import PageHeader from "@/components/common/PageHeader";
+
 import {
     useCallback,
     useEffect,
@@ -373,40 +376,39 @@ export default function ScheduleManagement({
         <div className="schedule-management">
 
             {/* 페이지 헤더 */}
-            <div className="schedule-management-header">
-                <h1 className="page-title">
-                    일정 관리
-                </h1>
-
-                {/* 일정 구분 필터 */}
-                <div
-                    className="schedule-filter-bar"
-                    role="group"
-                    aria-label="일정 구분 필터"
-                >
-                    {FILTER_OPTIONS.map((item) => (
-                        <button
-                            key={item.value}
-                            type="button"
-                            className={
-                                `schedule-filter-button ${
+            <PageHeader
+                title="일정 관리"
+                className="schedule-management-header"
+                actions={
+                    <div
+                        className="schedule-filter-bar"
+                        role="group"
+                        aria-label="일정 구분 필터"
+                    >
+                        {FILTER_OPTIONS.map((item) => (
+                            <button
+                                key={item.value}
+                                type="button"
+                                className={
+                                    `schedule-filter-button ${
+                                        filter === item.value
+                                            ? "is-selected"
+                                            : ""
+                                    }`
+                                }
+                                aria-pressed={
                                     filter === item.value
-                                        ? "is-selected"
-                                        : ""
-                                }`
-                            }
-                            aria-pressed={
-                                filter === item.value
-                            }
-                            onClick={() =>
-                                handleFilterChange(item.value)
-                            }
-                        >
-                            {item.label}
-                        </button>
-                    ))}
-                </div>
-            </div>
+                                }
+                                onClick={() =>
+                                    handleFilterChange(item.value)
+                                }
+                            >
+                                {item.label}
+                            </button>
+                        ))}
+                    </div>
+                }
+            />
 
             {/* 조회 오류 */}
             {(loadError || detailError) && (
@@ -430,14 +432,12 @@ export default function ScheduleManagement({
 
             {/* 조회 진행 상태 */}
             {(loading || detailLoading) && (
-                <div
+                <LoadingState
                     className="schedule-management-loading"
-                    role="status"
-                >
-                    {detailLoading
+                    message={detailLoading
                         ? "일정 상세 정보를 조회하고 있습니다."
                         : "일정 목록을 조회하고 있습니다."}
-                </div>
+                />
             )}
 
             {/* 캘린더 */}

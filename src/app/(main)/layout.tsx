@@ -77,7 +77,7 @@ export default async function MainLayout({
 
                 <Suspense
                     fallback={
-                        <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-500">
+                        <div className="erp-layout-preparing">
 
                             업무 화면을 준비하고 있습니다.
 
@@ -87,7 +87,7 @@ export default async function MainLayout({
 
                     <WorkspaceProvider>
 
-                        <div className="flex min-h-screen">
+                        <div className="erp-layout">
 
                             {/* 왼쪽 공통 메뉴 */}
 
@@ -96,7 +96,7 @@ export default async function MainLayout({
 
                             {/* 오른쪽 전체 영역 */}
 
-                            <div className="flex min-w-0 flex-1 flex-col">
+                            <div className="erp-layout-main">
 
                                 {/* 상단 공통 헤더 */}
 
@@ -110,7 +110,7 @@ export default async function MainLayout({
 
                                 {/* 업무별 화면 영역 */}
 
-                                <main className="min-w-0 flex-1 bg-slate-50 p-6">
+                                <main className="erp-layout-content">
 
                                     {/*
                                         공통 업무 화면 관리

@@ -1,5 +1,9 @@
 "use client";
 
+import Button from "@/components/common/Button";
+import PageHeader from "@/components/common/PageHeader";
+import Pagination from "@/components/common/Pagination";
+
 import { useWorkspaceTabStatus } from "@/features/workspace/hooks/useWorkspaceTabStatus";
 
 import {
@@ -1787,13 +1791,7 @@ export default function RolesPage() {
         <section className="management-page flex h-full min-h-0 w-full flex-col">
 
             {/* 페이지 제목 */}
-            <div className="page-header">
-
-                <h1 className="page-title">
-                    권한 관리
-                </h1>
-
-            </div>
+            <PageHeader title="권한 관리" />
 
             {/* 권한 관리 화면 */}
             {canRead && (
@@ -1820,9 +1818,9 @@ export default function RolesPage() {
 
                             {/* 권한 등록 버튼 */}
                             {canCreate && (
-                                <button
+                                <Button
                                     type="button"
-                                    className="btn-primary"
+                                    variant="primary"
                                     disabled={
                                         loading ||
                                         roleMutating ||
@@ -1833,7 +1831,7 @@ export default function RolesPage() {
                                     onClick={handleOpenCreate}
                                 >
                                     권한 등록
-                                </button>
+                                </Button>
                             )}
 
                         </div>
@@ -1875,54 +1873,14 @@ export default function RolesPage() {
                         </div>
 
                         {/* 페이지네이션 */}
-                        <div className="pagination">
-
-                            <span className="pagination-info">
-                                총 {filteredRoles.length}건
-                            </span>
-
-                            <div className="pagination-controls">
-
-                                {/* 이전 페이지 */}
-                                <button
-                                    type="button"
-                                    className="pagination-button"
-                                    disabled={
-                                        currentPage === 1
-                                    }
-                                    onClick={() =>
-                                        setPage(
-                                            currentPage - 1
-                                        )
-                                    }
-                                >
-                                    이전
-                                </button>
-
-                                {/* 현재 페이지 */}
-                                <span>
-                                    {currentPage} / {totalPages}
-                                </span>
-
-                                {/* 다음 페이지 */}
-                                <button
-                                    type="button"
-                                    className="pagination-button"
-                                    disabled={
-                                        currentPage === totalPages
-                                    }
-                                    onClick={() =>
-                                        setPage(
-                                            currentPage + 1
-                                        )
-                                    }
-                                >
-                                    다음
-                                </button>
-
-                            </div>
-
-                        </div>
+                        <Pagination
+                            currentPage={currentPage}
+                            totalPages={totalPages}
+                            totalCount={filteredRoles.length}
+                            countLabel="총"
+                            mode="summary"
+                            onPageChange={setPage}
+                        />
 
                     </div>
 

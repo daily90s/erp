@@ -146,19 +146,9 @@ export default function IdentityVerificationForm() {
     }
 
     return (
-        <div className="flex min-h-screen items-center justify-center bg-slate-100 px-4">
-            <div className="w-full max-w-md rounded-xl bg-white p-10 shadow-lg">
+        <div className="auth-screen auth-screen--identity">
+            <div className="auth-card auth-card--standard">
 
-                {/* 시스템 제목 */}
-                <div className="mb-8 text-center">
-                    <h1 className="text-3xl font-bold text-slate-900">
-                        ERP SYSTEM
-                    </h1>
-
-                    <p className="mt-2 text-sm text-slate-500">
-                        사내 통합관리 시스템
-                    </p>
-                </div>
 
                 {/* 회원가입 진행 단계 */}
                 <div className="mb-8 flex items-start justify-between">
@@ -200,7 +190,7 @@ export default function IdentityVerificationForm() {
                 </div>
 
                 {/* 본인인증 안내 */}
-                <div className="mb-8 border-t border-slate-200 pt-8 text-center">
+                <div className="auth-identity-intro">
 
                     <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-blue-50 text-blue-600">
                         <svg
@@ -220,9 +210,9 @@ export default function IdentityVerificationForm() {
                         </svg>
                     </div>
 
-                    <h2 className="text-xl font-bold text-slate-900">
+                    <h1 className="auth-section-title">
                         휴대전화 본인인증
-                    </h2>
+                    </h1>
 
                     <p className="mt-3 text-sm leading-relaxed text-slate-500">
                         회원가입을 위해 본인인증을 진행해 주세요.
@@ -247,7 +237,7 @@ export default function IdentityVerificationForm() {
                     type="button"
                     onClick={handleIdentityVerification}
                     disabled={isLoading}
-                    className="w-full rounded-lg bg-blue-600 py-3 font-semibold text-white transition hover:bg-blue-700 disabled:opacity-50"
+                    className="auth-primary-button"
                 >
                     {isLoading
                         ? "본인인증 진행 중..."
@@ -258,7 +248,7 @@ export default function IdentityVerificationForm() {
                 <div className="mt-6 text-center">
                     <Link
                         href="/login"
-                        className="text-sm text-slate-500 transition hover:text-blue-600"
+                        className="auth-text-link"
                     >
                         로그인 화면으로 돌아가기
                     </Link>

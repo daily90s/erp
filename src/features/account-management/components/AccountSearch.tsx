@@ -1,5 +1,10 @@
 "use client";
 
+import Button from "@/components/common/Button";
+import FormField from "@/components/common/FormField";
+import Input from "@/components/common/Input";
+import Select from "@/components/common/Select";
+
 import { useState } from "react";
 import type { FormEvent } from "react";
 import type { AccountLockStatus } from "@/features/account-management/types";
@@ -151,16 +156,8 @@ export default function AccountSearch({
             <div className="flex items-end gap-4">
 
                 {/* 검색어 입력 영역 */}
-                <div className="min-w-0 flex-1">
-
-                    <label
-                        htmlFor="account-search-keyword"
-                        className="mb-2 block text-sm font-medium text-slate-700"
-                    >
-                        검색어
-                    </label>
-
-                    <input
+                <FormField id="account-search-keyword" label="검색어" className="min-w-0 flex-1">
+                    <Input
                         id="account-search-keyword"
                         type="text"
                         value={keyword}
@@ -169,33 +166,13 @@ export default function AccountSearch({
                         }
                         placeholder="사번, 사원명, 로그인 ID, 부서명"
                         disabled={disabled}
-                        className="
-                            h-10 w-full rounded-md
-                            border border-slate-300
-                            bg-white px-3 text-sm
-                            text-slate-900
-                            placeholder:text-slate-400
-                            outline-none transition-colors
-                            focus:border-blue-500
-                            focus:ring-2 focus:ring-blue-100
-                            disabled:cursor-not-allowed
-                            disabled:bg-slate-100
-                        "
                     />
 
-                </div>
+                </FormField>
 
                 {/* 계정 상태 선택 영역 */}
-                <div className="w-44 shrink-0">
-
-                    <label
-                        htmlFor="account-search-status"
-                        className="mb-2 block text-sm font-medium text-slate-700"
-                    >
-                        계정 상태
-                    </label>
-
-                    <select
+                <FormField id="account-search-status" label="계정 상태" className="w-44 shrink-0">
+                    <Select
                         id="account-search-status"
                         value={status}
                         onChange={(event) =>
@@ -204,36 +181,17 @@ export default function AccountSearch({
                             )
                         }
                         disabled={disabled}
-                        className="
-                            h-10 w-full rounded-md
-                            border border-slate-300
-                            bg-white px-3 text-sm
-                            text-slate-700
-                            outline-none transition-colors
-                            focus:border-blue-500
-                            focus:ring-2 focus:ring-blue-100
-                            disabled:cursor-not-allowed
-                            disabled:bg-slate-100
-                        "
                     >
                         <option value="ALL">전체</option>
                         <option value="ACTIVE">활성</option>
                         <option value="INACTIVE">비활성</option>
-                    </select>
+                    </Select>
 
-                </div>
+                </FormField>
 
                 {/* 계정 잠금 상태 선택 영역 */}
-                <div className="w-44 shrink-0">
-
-                    <label
-                        htmlFor="account-search-lock-status"
-                        className="mb-2 block text-sm font-medium text-slate-700"
-                    >
-                        잠금 상태
-                    </label>
-
-                    <select
+                <FormField id="account-search-lock-status" label="잠금 상태" className="w-44 shrink-0">
+                    <Select
                         id="account-search-lock-status"
                         value={lockStatus}
                         onChange={(event) =>
@@ -242,62 +200,34 @@ export default function AccountSearch({
                             )
                         }
                         disabled={disabled}
-                        className="
-                            h-10 w-full rounded-md
-                            border border-slate-300
-                            bg-white px-3 text-sm
-                            text-slate-700
-                            outline-none transition-colors
-                            focus:border-blue-500
-                            focus:ring-2 focus:ring-blue-100
-                            disabled:cursor-not-allowed
-                            disabled:bg-slate-100
-                        "
                     >
                         <option value="ALL">전체</option>
                         <option value="NORMAL">정상</option>
                         <option value="PERMANENT">영구 잠금</option>
                         <option value="TEMPORARY">일시적 잠금</option>
-                    </select>
+                    </Select>
 
-                </div>
+                </FormField>
 
                 {/* 검색 및 초기화 버튼 영역 */}
                 <div className="flex shrink-0 items-center gap-2">
 
-                    <button
+                    <Button
                         type="button"
                         onClick={handleReset}
                         disabled={disabled}
-                        className="
-                            h-10 rounded-md
-                            border border-slate-300
-                            bg-white px-5 text-sm
-                            font-medium text-slate-700
-                            transition-colors
-                            hover:bg-slate-50
-                            disabled:cursor-not-allowed
-                            disabled:opacity-50
-                        "
+                        variant="secondary"
                     >
                         초기화
-                    </button>
+                    </Button>
 
-                    <button
+                    <Button
                         type="submit"
                         disabled={disabled}
-                        className="
-                            h-10 rounded-md
-                            bg-blue-600 px-5 text-sm
-                            font-medium text-white
-                            transition-colors
-                            hover:bg-blue-700
-                            disabled:cursor-not-allowed
-                            disabled:opacity-50
-                        "
+                        variant="primary"
                     >
                         검색
-                    </button>
+                    </Button>
 
                 </div>
 

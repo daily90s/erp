@@ -1,3 +1,6 @@
+import Button from "@/components/common/Button";
+import Checkbox from "@/components/common/Checkbox";
+
 import {
     Search,
     ChevronRight,
@@ -157,8 +160,8 @@ export default function UserRoleTransfer({
                                 >
 
                                     {/* 부여 가능 권한 선택 */}
-                                    <input
-                                        type="checkbox"
+                                    <Checkbox
+
                                         checked={selectedAvailableRoleIds.includes(
                                             role.role_id
                                         )}
@@ -279,8 +282,8 @@ export default function UserRoleTransfer({
                                 >
 
                                     {/* 보유 권한 선택 */}
-                                    <input
-                                        type="checkbox"
+                                    <Checkbox
+
                                         checked={selectedAssignedRoleIds.includes(
                                             role.role_id
                                         )}
@@ -326,7 +329,7 @@ export default function UserRoleTransfer({
                     <>
 
                         {/* 초기화 버튼 */}
-                        <button
+                        <Button
                             type="button"
                             onClick={onReset}
                             disabled={
@@ -336,13 +339,13 @@ export default function UserRoleTransfer({
                                 saving ||
                                 !isDirty
                             }
-                            className="rounded-md border border-slate-300 bg-white px-5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
+                            variant="secondary"
                         >
                             초기화
-                        </button>
+                        </Button>
 
                         {/* 저장 버튼 */}
-                        <button
+                        <Button
                             type="button"
                             onClick={() => void onSave()}
                             disabled={
@@ -352,10 +355,10 @@ export default function UserRoleTransfer({
                                 saving ||
                                 !isDirty
                             }
-                            className="rounded-md bg-blue-600 px-6 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-40"
+                            variant="primary"
                         >
                             {saving ? "저장 중..." : "저장"}
-                        </button>
+                        </Button>
 
                     </>
                 )}

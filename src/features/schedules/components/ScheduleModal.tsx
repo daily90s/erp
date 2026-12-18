@@ -1,5 +1,8 @@
 "use client";
 
+import Button from "@/components/common/Button";
+import Select from "@/components/common/Select";
+
 import {
     useEffect,
     useId,
@@ -44,7 +47,6 @@ import {
     getKoreanDateKey
 } from "@/features/schedules/calendar-utils";
 
-import "../schedule-modal.css";
 
 interface ScheduleModalProps {
     state: ScheduleModalState;
@@ -616,11 +618,11 @@ export default function ScheduleModal({
                         {isView && isOccurrence && (canUpdate || canDelete) && (
                             <label className="schedule-form-field schedule-edit-scope">
                                 <span>수정·삭제 범위</span>
-                                <select value={editScope} disabled={isSaving || confirmAction !== null}
+                                <Select value={editScope} disabled={isSaving || confirmAction !== null}
                                     onChange={event => setEditScope(event.target.value === "SERIES" ? "SERIES" : "ONE")}>
                                     <option value="ONE">이번 일정만</option>
                                     {original?.series && <option value="SERIES">전체 반복 일정</option>}
-                                </select>
+                                </Select>
                             </label>
                         )}
 
@@ -689,12 +691,12 @@ export default function ScheduleModal({
                                 ))}
                                 {original.can_respond && onRespond && (
                                     <div className="schedule-response-actions">
-                                        <button type="button" className="schedule-action-primary"
+                                        <Button type="button" variant="primary"
                                             disabled={isSaving || confirmAction !== null || original.my_response_status === "ACCEPTED"}
-                                            onClick={() => void handleRespond("ACCEPTED")}>참석</button>
-                                        <button type="button" className="schedule-action-secondary"
+                                            onClick={() => void handleRespond("ACCEPTED")}>참석</Button>
+                                        <Button type="button" variant="secondary"
                                             disabled={isSaving || confirmAction !== null || original.my_response_status === "DECLINED"}
-                                            onClick={() => void handleRespond("DECLINED")}>불참</button>
+                                            onClick={() => void handleRespond("DECLINED")}>불참</Button>
                                     </div>
                                 )}
                             </div>
@@ -729,32 +731,32 @@ export default function ScheduleModal({
                     <footer className="schedule-modal-footer">
                         {confirmAction ? (
                             <>
-                                <button
+                                <Button
                                     type="button"
-                                    className="schedule-action-secondary"
+                                    variant="secondary"
                                     onClick={() =>
                                         setConfirmAction(null)
                                     }
                                 >
                                     취소
-                                </button>
+                                </Button>
 
-                                <button
+                                <Button
                                     type="button"
-                                    className="schedule-action-danger"
+                                    variant="danger-solid"
                                     onClick={handleConfirm}
                                 >
                                     {confirmAction === "DELETE"
                                         ? "삭제"
                                         : "변경 취소"}
-                                </button>
+                                </Button>
                             </>
                         ) : isView ? (
                             <>
                                 {canDelete && (
-                                    <button
+                                    <Button
                                         type="button"
-                                        className="schedule-action-danger schedule-action-left"
+                                        variant="danger-solid" className="schedule-action-left"
                                         disabled={isSaving}
                                         onClick={() =>
                                             setConfirmAction("DELETE")
@@ -763,43 +765,43 @@ export default function ScheduleModal({
                                         {pendingAction === "DELETE"
                                             ? "삭제 중..."
                                             : "삭제"}
-                                    </button>
+                                    </Button>
                                 )}
 
-                                <button
+                                <Button
                                     type="button"
-                                    className="schedule-action-secondary"
+                                    variant="secondary"
                                     disabled={isSaving}
                                     onClick={requestClose}
                                 >
                                     닫기
-                                </button>
+                                </Button>
 
                                 {canUpdate && (
-                                    <button
+                                    <Button
                                         type="button"
-                                        className="schedule-action-primary"
+                                        variant="primary"
                                         onClick={beginEdit}
                                         disabled={isSaving}
                                     >
                                         수정
-                                    </button>
+                                    </Button>
                                 )}
                             </>
                         ) : (
                             <>
-                                <button
+                                <Button
                                     type="button"
-                                    className="schedule-action-secondary"
+                                    variant="secondary"
                                     disabled={isSaving}
                                     onClick={handleCancel}
                                 >
                                     취소
-                                </button>
+                                </Button>
 
-                                <button
+                                <Button
                                     type="submit"
-                                    className="schedule-action-primary"
+                                    variant="primary"
                                     disabled={
                                         !canSave ||
                                         isSaving ||
@@ -812,7 +814,7 @@ export default function ScheduleModal({
                                     {pendingAction === "SAVE"
                                         ? "저장 중..."
                                         : "저장"}
-                                </button>
+                                </Button>
                             </>
                         )}
                     </footer>

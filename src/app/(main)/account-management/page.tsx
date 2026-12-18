@@ -1,5 +1,8 @@
 "use client";
 
+import Button from "@/components/common/Button";
+import PageHeader from "@/components/common/PageHeader";
+
 import { useWorkspaceTabStatus } from "@/features/workspace/hooks/useWorkspaceTabStatus";
 
 
@@ -733,11 +736,7 @@ export default function AccountManagementPage() {
         return (
             <div className="flex w-full flex-col gap-6">
 
-                <div>
-                    <h1 className="text-2xl font-bold text-slate-900">
-                        계정 관리
-                    </h1>
-                </div>
+                <PageHeader title="계정 관리" />
 
                 <div className="
                     rounded-lg border border-slate-200
@@ -760,17 +759,7 @@ export default function AccountManagementPage() {
         <div className="flex w-full flex-col gap-6">
 
             {/* 페이지 제목 및 설명 */}
-            <div>
-
-                <h1 className="text-2xl font-bold text-slate-900">
-                    계정 관리
-                </h1>
-
-                <p className="mt-1 text-sm text-slate-500">
-                    사용자 계정의 상태를 조회하고 관리합니다.
-                </p>
-
-            </div>
+            <PageHeader title="계정 관리" description="사용자 계정의 상태를 조회하고 관리합니다." />
 
             {/* 계정 검색 영역 */}
             <AccountSearch
@@ -813,7 +802,7 @@ export default function AccountManagementPage() {
                     <div className="flex shrink-0 items-center gap-2">
 
                         {/* 계정 활성화 및 비활성화 */}
-                        <button
+                        <Button
                             type="button"
                             onClick={handleChangeActivation}
                             disabled={!canChangeActivation}
@@ -822,24 +811,13 @@ export default function AccountManagementPage() {
                                     ? "자신의 계정은 비활성화할 수 없습니다."
                                     : undefined
                             }
-                            className={`
-                                h-9 rounded-md px-4
-                                text-sm font-medium text-white
-                                transition-colors
-                                disabled:cursor-not-allowed
-                                disabled:opacity-50
-
-                                ${selectedUser && !selectedUser.is_active
-                                ? "bg-blue-600 hover:bg-blue-700"
-                                : "bg-red-600 hover:bg-red-700"
-                            }
-                            `}
+                            variant={selectedUser && !selectedUser.is_active ? "primary" : "danger-solid"}
                         >
                             {activationButtonLabel}
-                        </button>
+                        </Button>
 
                         {/* 사용자 비밀번호 초기화 */}
-                        <button
+                        <Button
                             type="button"
                             onClick={handleResetPassword}
                             disabled={!canResetPassword}
@@ -850,34 +828,20 @@ export default function AccountManagementPage() {
                                         ? "관리자 계정의 비밀번호는 관리자만 초기화할 수 있습니다."
                                         : undefined
                             }
-                            className="
-                                h-9 rounded-md border border-slate-300
-                                bg-white px-4 text-sm
-                                font-medium text-slate-700
-                                transition-colors hover:bg-slate-50
-                                disabled:cursor-not-allowed
-                                disabled:opacity-50
-    "
+                            variant="secondary"
                         >
                             비밀번호 초기화
-                        </button>
+                        </Button>
 
                         {/* 계정 잠금 해제 */}
-                        <button
+                        <Button
                             type="button"
                             onClick={handleUnlockAccount}
                             disabled={!canUnlockAccount}
-                            className="
-                                h-9 rounded-md border border-slate-300
-                                bg-white px-4 text-sm
-                                font-medium text-slate-700
-                                transition-colors hover:bg-slate-50
-                                disabled:cursor-not-allowed
-                                disabled:opacity-50
-                            "
+                            variant="secondary"
                         >
                             잠금 해제
-                        </button>
+                        </Button>
 
                     </div>
 

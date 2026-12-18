@@ -1,5 +1,9 @@
 "use client";
 
+import Button from "@/components/common/Button";
+import PageHeader from "@/components/common/PageHeader";
+import Pagination from "@/components/common/Pagination";
+
 import { useWorkspaceTabStatus } from "@/features/workspace/hooks/useWorkspaceTabStatus";
 
 
@@ -538,31 +542,22 @@ export default function UsersPage() {
                 )}
 
             {/* 페이지 제목 및 등록 버튼 */}
-            <div className="page-header">
-                <div>
-                    <h1 className="page-title">
-                        사용자 관리
-                    </h1>
-
-                    <p className="mt-1 text-sm text-slate-500">
-                        ERP 로그인 계정 및 사용자 정보를 관리합니다.
-                    </p>
-                </div>
-
-                {/* 사용자 등록 권한 보유 시 표시 */}
-                {canCreate && (
-                    <button
+            <PageHeader
+                title="사용자 관리"
+                description="ERP 로그인 계정 및 사용자 정보를 관리합니다."
+                actions={canCreate && (
+                    <Button
                         type="button"
                         onClick={() => {
                             setEditingUser(null);
                             setIsFormOpen(true);
                         }}
-                        className="btn-primary"
+                        variant="primary"
                     >
                         사용자 등록
-                    </button>
+                    </Button>
                 )}
-            </div>
+            />
 
             {/* 사용자 검색 */}
             {canRead && (
@@ -589,60 +584,12 @@ export default function UsersPage() {
 
             {/* 전체 건수 및 페이지 이동 */}
             {canRead && (
-                <div className="pagination">
-
-                    {/* 전체 사용자 수 */}
-                    <div className="pagination-info">
-                        전체 {filteredUsers.length}건
-                    </div>
-
-                    {/* 페이지 이동 */}
-                    <div className="pagination-controls">
-
-                        {/* 이전 페이지 */}
-                        <button
-                            type="button"
-                            disabled={currentPage === 1}
-                            onClick={() => setCurrentPage(currentPage - 1)}
-                            className="pagination-button"
-                        >
-                            이전
-                        </button>
-
-                        {/* 페이지 번호 */}
-                        {Array.from(
-                            { length: totalPages },
-                            (_, index) => index + 1
-                        ).map((page) => (
-                            <button
-                                key={page}
-                                type="button"
-                                onClick={() => setCurrentPage(page)}
-                                className={`pagination-button ${
-                                    currentPage === page
-                                        ? "pagination-button-active"
-                                        : ""
-                                }`}
-                            >
-                                {page}
-                            </button>
-                        ))}
-
-                        {/* 다음 페이지 */}
-                        <button
-                            type="button"
-                            disabled={
-                                totalPages === 0 ||
-                                currentPage >= totalPages
-                            }
-                            onClick={() => setCurrentPage(currentPage + 1)}
-                            className="pagination-button"
-                        >
-                            다음
-                        </button>
-
-                    </div>
-                </div>
+                <Pagination
+                    currentPage={currentPage}
+                    totalPages={totalPages}
+                    totalCount={filteredUsers.length}
+                    onPageChange={setCurrentPage}
+                />
             )}
         </div>
     );

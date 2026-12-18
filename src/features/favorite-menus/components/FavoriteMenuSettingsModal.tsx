@@ -1,5 +1,9 @@
 "use client";
 
+import Button from "@/components/common/Button";
+import Checkbox from "@/components/common/Checkbox";
+import EmptyState from "@/components/common/EmptyState";
+
 import {
     useEffect,
     useRef,
@@ -189,15 +193,15 @@ export default function FavoriteMenuSettingsModal({
                         빠른 메뉴 설정
                     </h2>
 
-                    <button
+                    <Button
                         type="button"
-                        className="favorite-icon-button"
+                        variant="icon"
                         disabled={saving}
                         onClick={requestClose}
                         aria-label="닫기"
                     >
                         <X size={20} />
-                    </button>
+                    </Button>
                 </header>
 
                 <div className="favorite-settings-body">
@@ -207,9 +211,7 @@ export default function FavoriteMenuSettingsModal({
 
                             <div className="favorite-settings-list">
                                 {availableMenus.length === 0 && (
-                                    <p className="favorite-empty-text">
-                                        등록 가능한 메뉴가 없습니다.
-                                    </p>
+                                    <EmptyState message="등록 가능한 메뉴가 없습니다." />
                                 )}
 
                                 {availableMenus.map(menu => (
@@ -217,8 +219,7 @@ export default function FavoriteMenuSettingsModal({
                                         key={menu.menuId}
                                         className="favorite-option"
                                     >
-                                        <input
-                                            type="checkbox"
+                                        <Checkbox
                                             checked={selectedSet.has(menu.menuId)}
                                             disabled={
                                                 disabled ||
@@ -248,9 +249,7 @@ export default function FavoriteMenuSettingsModal({
 
                             <div className="favorite-settings-list">
                                 {selectedMenus.length === 0 && (
-                                    <p className="favorite-empty-text">
-                                        선택한 메뉴가 없습니다.
-                                    </p>
+                                    <EmptyState message="선택한 메뉴가 없습니다." />
                                 )}
 
                                 {selectedMenus.map((menu, index) => (
@@ -263,19 +262,19 @@ export default function FavoriteMenuSettingsModal({
                                         </span>
 
                                         <div className="favorite-order-actions">
-                                            <button
+                                            <Button
                                                 type="button"
-                                                className="favorite-icon-button"
+                                                variant="icon"
                                                 aria-label={menu.menuName + " 위로 이동"}
                                                 disabled={disabled || index === 0}
                                                 onClick={() => moveMenu(index, -1)}
                                             >
                                                 <ChevronUp size={16} />
-                                            </button>
+                                            </Button>
 
-                                            <button
+                                            <Button
                                                 type="button"
-                                                className="favorite-icon-button"
+                                                variant="icon"
                                                 aria-label={menu.menuName + " 아래로 이동"}
                                                 disabled={
                                                     disabled ||
@@ -284,11 +283,11 @@ export default function FavoriteMenuSettingsModal({
                                                 onClick={() => moveMenu(index, 1)}
                                             >
                                                 <ChevronDown size={16} />
-                                            </button>
+                                            </Button>
 
-                                            <button
+                                            <Button
                                                 type="button"
-                                                className="favorite-icon-button"
+                                                variant="icon"
                                                 aria-label={menu.menuName + " 제거"}
                                                 disabled={disabled}
                                                 onClick={() =>
@@ -296,7 +295,7 @@ export default function FavoriteMenuSettingsModal({
                                                 }
                                             >
                                                 <X size={16} />
-                                            </button>
+                                            </Button>
                                         </div>
                                     </div>
                                 ))}
@@ -320,40 +319,42 @@ export default function FavoriteMenuSettingsModal({
                 <footer className="favorite-settings-footer">
                     {confirmDiscard ? (
                         <>
-                            <button
+                            <Button
                                 type="button"
-                                className="favorite-button"
+                                variant="secondary"
                                 onClick={() => setConfirmDiscard(false)}
                             >
                                 계속 편집
-                            </button>
+                            </Button>
 
-                            <button
+                            <Button
                                 type="button"
-                                className="favorite-button favorite-button-danger"
+                                variant="danger-solid"
                                 onClick={onClose}
                             >
                                 종료
-                            </button>
+                            </Button>
                         </>
                     ) : (
                         <>
-                            <button
+                            <Button
                                 type="button"
-                                className="favorite-button"
+                                variant="secondary"
                                 disabled={saving}
                                 onClick={requestClose}
                             >
                                 취소
-                            </button>
+                            </Button>
 
-                            <button
+                            <Button
                                 type="submit"
-                                className="favorite-button favorite-button-primary"
+                                variant="primary"
                                 disabled={saving || !isDirty}
+                                loading={saving}
+                                loadingText="저장 중..."
                             >
-                                {saving ? "저장 중..." : "저장"}
-                            </button>
+                                저장
+                            </Button>
                         </>
                     )}
                 </footer>

@@ -10,19 +10,9 @@ import Link from "next/link";
  */
 export default function RegisterCompletePage() {
     return (
-        <div className="flex min-h-screen items-center justify-center bg-slate-100 px-4 py-8">
-            <div className="w-full max-w-md rounded-xl bg-white p-10 shadow-lg">
+        <div className="auth-screen auth-screen--complete">
+            <div className="auth-card auth-card--standard">
 
-                {/* 화면 제목 */}
-                <div className="mb-8 text-center">
-                    <h1 className="text-3xl font-bold text-slate-900">
-                        ERP SYSTEM
-                    </h1>
-
-                    <p className="mt-2 text-sm text-slate-500">
-                        사내 통합관리 시스템
-                    </p>
-                </div>
 
                 {/* 회원가입 진행 단계 */}
                 <div className="mb-10 flex items-center justify-between">
@@ -87,9 +77,9 @@ export default function RegisterCompletePage() {
                         </svg>
                     </div>
 
-                    <h2 className="text-2xl font-semibold text-slate-900">
+                    <h1 className="auth-section-title">
                         회원가입 완료
-                    </h2>
+                    </h1>
 
                     <p className="mt-4 text-sm leading-6 text-slate-600">
                         회원가입이 정상적으로 완료되었습니다.
@@ -106,7 +96,7 @@ export default function RegisterCompletePage() {
                 <Link
                     href="/login"
                     replace
-                    className="block w-full rounded-lg bg-blue-600 py-3 text-center font-semibold text-white transition hover:bg-blue-700"
+                    className="auth-primary-button"
                 >
                     로그인 화면으로 이동
                 </Link>

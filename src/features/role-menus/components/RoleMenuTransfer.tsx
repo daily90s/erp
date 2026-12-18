@@ -1,5 +1,8 @@
 "use client";
 
+import Button from "@/components/common/Button";
+import Checkbox from "@/components/common/Checkbox";
+
 import { useState } from "react";
 import type { RoleMenuItem } from "../types";
 
@@ -412,8 +415,8 @@ export default function RoleMenuTransfer({
                         >
 
                             {/* 메뉴 선택 */}
-                            <input
-                                type="checkbox"
+                            <Checkbox
+
                                 checked={checked}
                                 disabled={!isSelectable}
                                 aria-label={`${menu.menuName} 선택`}
@@ -759,19 +762,19 @@ export default function RoleMenuTransfer({
                         {canUpdate && (
                             <div className="flex items-center gap-2">
 
-                                <button
+                                <Button
                                     type="button"
                                     disabled={
                                         !canManage ||
                                         !isDirty
                                     }
                                     onClick={handleCancel}
-                                    className="btn-secondary disabled:cursor-not-allowed disabled:opacity-50"
+                                    variant="secondary" className="disabled:cursor-not-allowed disabled:opacity-50"
                                 >
                                     취소
-                                </button>
+                                </Button>
 
-                                <button
+                                <Button
                                     type="button"
                                     disabled={
                                         !canManage ||
@@ -780,12 +783,12 @@ export default function RoleMenuTransfer({
                                     onClick={() => {
                                         void handleSave();
                                     }}
-                                    className="btn-primary disabled:cursor-not-allowed disabled:opacity-50"
+                                    variant="primary" className="disabled:cursor-not-allowed disabled:opacity-50"
                                 >
                                     {saving
                                         ? "저장 중..."
                                         : "저장"}
-                                </button>
+                                </Button>
 
                             </div>
                         )}

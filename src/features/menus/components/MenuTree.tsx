@@ -1,5 +1,7 @@
 "use client";
 
+import Button from "@/components/common/Button";
+
 import { useMemo, useState } from "react";
 import {
     ChevronRight,
@@ -9,7 +11,7 @@ import {
 } from "lucide-react";
 
 import {
-    getMenuIcon,
+    MenuIcon,
 } from "@/lib/menus/icons";
 
 import type {
@@ -125,8 +127,6 @@ function MenuTreeItem({
     onSelect: (menuId: number) => void;
 }) {
 
-    const MenuIcon =
-        getMenuIcon(node.menu_icon);
 
     const hasChildren =
         node.children.length > 0;
@@ -185,7 +185,7 @@ function MenuTreeItem({
     className="flex min-w-0 flex-1 items-center gap-2 py-2 pr-3 text-left"
     >
 
-    <MenuIcon
+    <MenuIcon iconName={node.menu_icon}
         size={17}
     className="shrink-0"
     />
@@ -306,15 +306,15 @@ export default function MenuTree({
     </h2>
 
     {canCreate && (
-        <button
+        <Button
             type="button"
         disabled={disabled || loading}
         onClick={onCreate}
-        className="flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+        variant="primary" className="gap-2"
         >
         <Plus size={16} />
         메뉴 등록
-    </button>
+    </Button>
     )}
 
     </div>

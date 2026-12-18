@@ -1,0 +1,498 @@
+/* =========================================================
+   ERP 공통 업무 레이아웃
+
+   레이아웃, 상단 헤더, 사이드바 및 업무 탭의 스타일을 관리한다.
+   공통 디자인 변수는 variables.css에서 참조한다.
+   업무별 화면 및 모달의 표시 범위와 상태 관리는 TSX에서 처리한다.
+   ========================================================= */
+
+
+/* =========================================================
+   1. ERP 전체 업무 화면
+   ========================================================= */
+
+/* 기존 문서 스크롤 방식과 좌우 업무 화면 구조를 유지한다. */
+.erp-layout {
+    display: flex;
+    width: 100%;
+    min-height: 100vh;
+    min-height: 100dvh;
+    background-color: var(--erp-background);
+}
+
+.erp-layout-main {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.erp-layout-content {
+    flex: 1;
+    min-width: 0;
+    padding: var(--erp-page-padding);
+    background-color: var(--erp-background);
+    color: var(--erp-text);
+    font-size: var(--erp-font-size-base);
+}
+
+.erp-layout-preparing {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: var(--erp-page-padding);
+    background-color: var(--erp-background);
+    color: var(--erp-text-muted);
+    font-size: var(--erp-font-size-base);
+}
+
+
+/* =========================================================
+   2. 좌측 사이드바
+   ========================================================= */
+
+/* 너비는 공통 변수의 270px 규격을 사용한다. */
+.erp-sidebar {
+    display: flex;
+    flex-direction: column;
+    flex: 0 0 var(--erp-sidebar-width);
+    width: var(--erp-sidebar-width);
+    min-width: 0;
+    min-height: 100vh;
+    min-height: 100dvh;
+    background-color: var(--erp-sidebar-background);
+    color: var(--erp-text-inverse);
+}
+
+/* 시스템 로고 영역. 최종 로고 및 파비콘은 인증 화면 개편 시 확정한다. */
+.erp-sidebar-brand {
+    display: flex;
+    align-items: center;
+    min-height: var(--erp-header-height);
+    padding: 0 var(--erp-spacing-2xl);
+    border-bottom: 1px solid var(--erp-sidebar-border);
+}
+
+.erp-sidebar-brand-title {
+    color: var(--erp-text-inverse);
+    font-size: var(--erp-font-size-page-title);
+    font-weight: var(--erp-font-weight-bold);
+    letter-spacing: 0.02em;
+}
+
+/* 사용자의 메뉴 권한 조회 순서와 계층을 그대로 표시한다. */
+.erp-sidebar-nav {
+    display: flex;
+    flex-direction: column;
+    gap: var(--erp-spacing-xs);
+    padding: var(--erp-spacing-lg) var(--erp-spacing-md);
+    min-width: 0;
+}
+
+.erp-sidebar-user-menus {
+    display: flex;
+    flex-direction: column;
+    gap: var(--erp-spacing-xs);
+    min-width: 0;
+}
+
+.erp-sidebar-user-menus[hidden] {
+    display: none;
+}
+
+/* 일반 메뉴와 상위 카테고리 사이의 글자 크기, 아이콘, 높이를 통일한다. */
+.erp-sidebar-menu {
+    display: flex;
+    align-items: center;
+    gap: var(--erp-spacing-md);
+    width: 100%;
+    min-height: 44px;
+    min-width: 0;
+    padding: 9px 12px;
+    border: 1px solid transparent;
+    border-radius: var(--erp-radius-md);
+    background-color: transparent;
+    color: var(--erp-sidebar-text);
+    font-family: inherit;
+    font-size: var(--erp-font-size-base);
+    font-weight: var(--erp-font-weight-medium);
+    line-height: 1.4;
+    text-align: left;
+    cursor: pointer;
+    transition:
+        background-color var(--erp-transition-fast),
+        color var(--erp-transition-fast);
+}
+
+.erp-sidebar-menu > svg,
+.erp-sidebar-toggle > svg {
+    flex-shrink: 0;
+}
+
+.erp-sidebar-label {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+/* 현재 업무 경로의 일반 메뉴 강조 */
+.erp-sidebar-menu.is-active {
+    background-color: var(--erp-primary);
+    color: var(--erp-sidebar-text-active);
+    font-weight: var(--erp-font-weight-semibold);
+}
+
+.erp-sidebar-menu:not(.is-active):hover,
+.erp-sidebar-toggle:hover {
+    background-color: var(--erp-sidebar-hover);
+    color: var(--erp-sidebar-text-active);
+}
+
+.erp-sidebar-menu:focus-visible,
+.erp-sidebar-toggle:focus-visible {
+    outline: 2px solid #93c5fd;
+    outline-offset: -2px;
+}
+
+/* 자체 화면 경로와 하위 메뉴가 모두 존재하는 상위 카테고리 */
+.erp-sidebar-category-row {
+    display: flex;
+    align-items: center;
+    gap: var(--erp-spacing-xs);
+    min-width: 0;
+}
+
+.erp-sidebar-parent-link {
+    flex: 1;
+    width: auto;
+}
+
+.erp-sidebar-toggle {
+    display: inline-flex;
+    flex: 0 0 32px;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 40px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--erp-radius-md);
+    background-color: transparent;
+    color: var(--erp-sidebar-text);
+    cursor: pointer;
+    transition:
+        background-color var(--erp-transition-fast),
+        color var(--erp-transition-fast);
+}
+
+/* 카테고리 화살표 및 하위 메뉴 펼침 애니메이션 */
+.erp-sidebar-chevron {
+    transition: transform var(--erp-transition-slow);
+}
+
+.erp-sidebar-chevron.is-open {
+    transform: rotate(180deg);
+}
+
+.erp-sidebar-branch {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows var(--erp-transition-slow);
+}
+
+.erp-sidebar-branch.is-open {
+    grid-template-rows: 1fr;
+}
+
+.erp-sidebar-branch-inner {
+    min-height: 0;
+    overflow: hidden;
+}
+
+/* 계층마다 일정한 들여쓰기와 간격을 적용한다. */
+.erp-sidebar-submenus {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    margin-inline-start: 15px;
+    padding: 3px 0 5px 10px;
+    border-inline-start: 1px solid var(--erp-sidebar-border);
+    gap: 2px;
+}
+
+.erp-sidebar-submenus .erp-sidebar-menu {
+    min-height: 40px;
+    padding: 8px 10px;
+}
+
+
+/* =========================================================
+   3. 상단 공통 헤더
+   ========================================================= */
+
+/* 화면 이름 및 계정 관련 작업을 같은 높이로 맞춘다. */
+.erp-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+    min-height: var(--erp-header-height);
+    gap: var(--erp-spacing-md);
+    padding: 8px var(--erp-spacing-2xl);
+    border-bottom: 1px solid var(--erp-border-light);
+    background-color: var(--erp-surface);
+}
+
+.erp-header-title {
+    min-width: 0;
+    color: var(--erp-text-heading);
+    font-size: var(--erp-font-size-lg);
+    font-weight: var(--erp-font-weight-semibold);
+}
+
+.erp-header-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--erp-spacing-md);
+    margin-inline-start: auto;
+    min-width: 0;
+}
+
+/* 내 정보는 사용자명 및 명시적인 기능명과 함께 표시한다. */
+.erp-header-profile {
+    display: flex;
+    align-items: center;
+    gap: var(--erp-spacing-sm);
+    min-height: 44px;
+    max-width: 100%;
+    padding: 3px 10px 3px 6px;
+    border: 1px solid var(--erp-border-light);
+    border-radius: var(--erp-radius-md);
+    background-color: var(--erp-surface);
+    color: var(--erp-text);
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition:
+        background-color var(--erp-transition-fast),
+        border-color var(--erp-transition-fast);
+}
+
+.erp-header-profile:hover:not(:disabled) {
+    border-color: var(--erp-primary);
+    background-color: var(--erp-primary-light);
+}
+
+.erp-header-profile:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.erp-header-profile:focus-visible {
+    outline: 2px solid var(--erp-border-focus);
+    outline-offset: 2px;
+}
+
+.erp-header-profile-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 34px;
+    width: 34px;
+    height: 34px;
+    border-radius: var(--erp-radius-full);
+    background-color: var(--erp-primary-light);
+    color: var(--erp-primary);
+}
+
+.erp-header-profile-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    max-width: 200px;
+    gap: 2px;
+    line-height: 1.25;
+}
+
+.erp-header-profile-name {
+    overflow: hidden;
+    color: var(--erp-text-heading);
+    font-size: var(--erp-font-size-base);
+    font-weight: var(--erp-font-weight-semibold);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.erp-header-profile-label {
+    color: var(--erp-text-secondary);
+    font-size: var(--erp-font-size-sm);
+    font-weight: var(--erp-font-weight-medium);
+}
+
+/* 로그아웃은 공통 버튼을 사용하며 헤더의 높이만 맞춘다. */
+.erp-header-logout {
+    flex-shrink: 0;
+    min-height: 40px;
+}
+
+
+/* =========================================================
+   4. 워크스페이스 업무 탭
+   ========================================================= */
+
+/* 다수의 탭이 열려도 기존 가로 스크롤 방식을 유지한다. */
+.erp-workspace-tabs {
+    display: flex;
+    flex-shrink: 0;
+    align-items: flex-end;
+    min-width: 0;
+    min-height: 48px;
+    gap: var(--erp-spacing-xs);
+    overflow-x: auto;
+    padding: 8px var(--erp-spacing-lg) 0;
+    border-bottom: 1px solid var(--erp-border-light);
+    background-color: var(--erp-surface-muted);
+}
+
+/* 일반 탭과 활성 탭 공통 크기 */
+.erp-workspace-tab {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    min-width: 0;
+    height: 40px;
+    max-width: 300px;
+    border: 1px solid transparent;
+    border-top: 2px solid transparent;
+    border-bottom: 0;
+    border-radius: var(--erp-radius-md) var(--erp-radius-md) 0 0;
+    background-color: transparent;
+    color: var(--erp-text-secondary);
+    transition:
+        background-color var(--erp-transition-fast),
+        color var(--erp-transition-fast);
+}
+
+.erp-workspace-tab:hover:not(.is-active) {
+    background-color: var(--erp-border-light);
+}
+
+/* 활성 탭 배경 및 상단 색상으로 현재 업무를 표시한다. */
+.erp-workspace-tab.is-active {
+    border-color: var(--erp-border-light);
+    border-top-color: var(--erp-primary);
+    background-color: var(--erp-surface);
+    color: var(--erp-primary);
+}
+
+/* 탭 선택 버튼과 명칭 */
+.erp-workspace-tab-label {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    height: 100%;
+    gap: var(--erp-spacing-sm);
+    padding: 0 8px 0 14px;
+    border: 0;
+    border-radius: 4px 4px 0 0;
+    background-color: transparent;
+    color: inherit;
+    font-family: inherit;
+    font-size: var(--erp-font-size-base);
+    font-weight: var(--erp-font-weight-medium);
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.erp-workspace-tab-label.is-pinned {
+    padding-inline-end: 14px;
+}
+
+.erp-workspace-tab.is-active .erp-workspace-tab-label {
+    font-weight: var(--erp-font-weight-semibold);
+}
+
+.erp-workspace-tab-label > svg {
+    flex-shrink: 0;
+}
+
+.erp-workspace-tab-label:focus-visible {
+    outline: 2px solid var(--erp-border-focus);
+    outline-offset: -2px;
+}
+
+.erp-workspace-tab-title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* 미저장 작업 표시 및 처리 중 표시 */
+.erp-workspace-tab-dirty {
+    flex: 0 0 8px;
+    width: 8px;
+    height: 8px;
+    border-radius: var(--erp-radius-full);
+    background-color: var(--erp-warning);
+}
+
+.erp-workspace-tab-saving.btn-spinner {
+    width: 14px;
+    height: 14px;
+    flex-basis: 14px;
+    color: var(--erp-primary);
+}
+
+/* 공통 아이콘 버튼을 업무 탭 크기에 맞게 사용한다. */
+.erp-workspace-tab-close.btn-icon {
+    flex: 0 0 28px;
+    width: 28px;
+    min-height: 28px;
+    margin-inline-end: 6px;
+    padding: 0;
+    color: var(--erp-text-muted);
+}
+
+.erp-workspace-tab-close.btn-icon:hover:not(:disabled) {
+    background-color: var(--erp-surface-muted);
+    color: var(--erp-text-heading);
+}
+
+
+/* =========================================================
+   5. 업무 화면 영역
+   ========================================================= */
+
+.erp-workspace-content,
+.erp-workspace-page {
+    min-width: 0;
+}
+
+/* 비활성 탭은 컴포넌트 및 입력 상태를 보존하면서 화면에서 숨긴다. */
+.erp-workspace-page[hidden] {
+    display: none;
+}
+
+.erp-workspace-loading {
+    min-height: 160px;
+}
+
+
+/* =========================================================
+   6. 움직임 감소 설정 지원
+   ========================================================= */
+
+@media (prefers-reduced-motion: reduce) {
+    .erp-sidebar-menu,
+    .erp-sidebar-toggle,
+    .erp-sidebar-chevron,
+    .erp-sidebar-branch,
+    .erp-header-profile,
+    .erp-workspace-tab {
+        transition: none;
+    }
+}

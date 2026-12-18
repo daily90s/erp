@@ -1,22 +1,26 @@
 "use client";
 
+import Button from "@/components/common/Button";
+import FormField from "@/components/common/FormField";
+import Input from "@/components/common/Input";
+import Modal from "@/components/common/Modal";
+import Select from "@/components/common/Select";
+
 import { useWorkspaceTabStatus } from "@/features/workspace/hooks/useWorkspaceTabStatus";
 import { useWorkspaceTabActive } from "@/features/workspace/hooks/useWorkspaceTabActive";
 
 
 import {
-    useEffect,
     useMemo,
     useRef,
     useState,
     type FormEvent,
 } from "react";
 
-import { X } from "lucide-react";
 
 import {
     MENU_ICON_OPTIONS,
-    getMenuIcon,
+    MenuIcon,
 } from "@/lib/menus/icons";
 
 import {
@@ -287,40 +291,7 @@ export default function MenuForm({
         [menus]
     );
 
-    const SelectedIcon = getMenuIcon(
-        menuIcon || null
-    );
 
-    /**
-     * ESC 모달 닫기
-     */
-    useEffect(() => {
-
-        if (!isWorkspaceActive) return;
-
-        function handleKeyDown(event: KeyboardEvent) {
-
-            if (
-                event.key === "Escape" &&
-                !savingRef.current
-            ) {
-                onClose();
-            }
-        }
-
-        window.addEventListener(
-            "keydown",
-            handleKeyDown
-        );
-
-        return () => {
-            window.removeEventListener(
-                "keydown",
-                handleKeyDown
-            );
-        };
-
-    }, [onClose, isWorkspaceActive]);
 
     /**
      * Depth 변경
@@ -616,413 +587,327 @@ export default function MenuForm({
         }
     }
 
-    const inputClass =
-        "w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-blue-500 disabled:bg-slate-100 disabled:text-slate-500";
-
-    const labelClass =
-        "mb-2 block text-sm font-medium text-slate-700";
-
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-6">
-
-            <section
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="menu-form-title"
-                className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl bg-white shadow-xl"
+        <Modal
+            open
+            title={isEdit ? "메뉴 정보 수정" : "메뉴 등록"}
+            onClose={() => { if (!savingRef.current) onClose(); }}
+            active={isWorkspaceActive}
+            busy={saving}
+            size="lg"
+        >
+            <form
+                onSubmit={handleSubmit}
+                className="form-stack"
             >
 
-                <div className="flex items-center justify-between border-b border-slate-200 px-6 py-5">
+                <div className="space-y-5">
 
-                    <h2
-                        id="menu-form-title"
-                        className="text-xl font-semibold text-slate-800"
-                    >
-                        {isEdit ? "메뉴 정보 수정" : "메뉴 등록"}
-                    </h2>
+                    {/* Depth 및 상위 메뉴 */}
 
-                    <button
-                        type="button"
-                        disabled={saving}
-                        onClick={onClose}
-                        aria-label="닫기"
-                        className="rounded p-1 text-slate-400 hover:bg-slate-100"
-                    >
-                        <X size={22} />
-                    </button>
+                    <FormField id="menu-depth" label="Depth">
+                        <Select
+                            id="menu-depth"
+                            value={depth}
+                            disabled={
+                                saving || !canEditParent
+                            }
+                            onChange={(event) =>
+                                handleDepthChange(
+                                    Number(event.target.value)
+                                )
+                            }
+                        >
+                            {Array.from(
+                                { length: maxDepth },
+                                (_, index) => index + 1
+                            ).map((value) => (
+                                <option
+                                    key={value}
+                                    value={value}
+                                >
+                                    Depth {value}
+                                </option>
+                            ))}
+                        </Select>
 
-                </div>
+                    </FormField>
 
-                <form
-                    onSubmit={handleSubmit}
-                    className="flex min-h-0 flex-1 flex-col"
-                >
+                    {Array.from(
+                        { length: depth - 1 },
+                        (_, index) => (
 
-                    <div className="space-y-5 overflow-y-auto p-6">
-
-                        {/* Depth 및 상위 메뉴 */}
-
-                        <div>
-
-                            <label
-                                htmlFor="menu-depth"
-                                className={labelClass}
-                            >
-                                Depth
-                            </label>
-
-                            <select
-                                id="menu-depth"
-                                value={depth}
-                                disabled={
-                                    saving || !canEditParent
-                                }
-                                onChange={(event) =>
-                                    handleDepthChange(
-                                        Number(event.target.value)
-                                    )
-                                }
-                                className={inputClass}
-                            >
-                                {Array.from(
-                                    { length: maxDepth },
-                                    (_, index) => index + 1
-                                ).map((value) => (
-                                    <option
-                                        key={value}
-                                        value={value}
-                                    >
-                                        Depth {value}
-                                    </option>
-                                ))}
-                            </select>
-
-                        </div>
-
-                        {Array.from(
-                            { length: depth - 1 },
-                            (_, index) => (
-
-                                <div key={index}>
-
-                                    <label
-                                        htmlFor={`menu-parent-${index}`}
-                                        className={labelClass}
-                                    >
-                                        상위 메뉴 (Depth {index + 1})
-                                    </label>
-
-                                    <select
-                                        id={`menu-parent-${index}`}
-                                        value={parentIds[index] ?? ""}
-                                        disabled={
-                                            saving ||
-                                            !canEditParent ||
-                                            (
-                                                index > 0 &&
-                                                parentIds[index - 1] == null
-                                            )
-                                        }
-                                        onChange={(event) =>
-                                            handleParentChange(
-                                                index,
-                                                event.target.value
-                                                    ? Number(event.target.value)
-                                                    : null
-                                            )
-                                        }
-                                        className={inputClass}
-                                    >
-
-                                        <option value="">
-                                            상위 메뉴 선택
-                                        </option>
-
-                                        {getParentOptions(index).map(
-                                            (item) => (
-                                                <option
-                                                    key={item.menu_id}
-                                                    value={item.menu_id}
-                                                >
-                                                    {item.menu_name}
-                                                    {" "}
-                                                    ({item.menu_code})
-                                                    {!item.is_available
-                                                        ? " - 사용 불가"
-                                                        : ""}
-                                                </option>
-                                            )
-                                        )}
-
-                                    </select>
-
-                                </div>
-
-                            )
-                        )}
-
-                        {/* 메뉴 기본 정보 */}
-
-                        <div className="grid grid-cols-2 gap-4">
-
-                            <div>
+                            <div key={index}>
 
                                 <label
-                                    htmlFor="menu-code"
-                                    className={labelClass}
+                                    htmlFor={`menu-parent-${index}`}
+                                    className="form-label"
                                 >
-                                    메뉴 코드 *
+                                    상위 메뉴 (Depth {index + 1})
                                 </label>
 
-                                <input
-                                    id="menu-code"
-                                    value={menuCode}
-                                    maxLength={50}
+                                <Select
+                                    id={`menu-parent-${index}`}
+                                    value={parentIds[index] ?? ""}
                                     disabled={
                                         saving ||
-                                        isEdit ||
-                                        !canCreate
-                                    }
-                                    onChange={(event) =>
-                                        setMenuCode(
-                                            event.target.value.toUpperCase()
+                                        !canEditParent ||
+                                        (
+                                            index > 0 &&
+                                            parentIds[index - 1] == null
                                         )
                                     }
-                                    placeholder="MENU_CODE"
-                                    required
-                                    className={inputClass}
-                                />
-
-                            </div>
-
-                            <div>
-
-                                <label
-                                    htmlFor="menu-name"
-                                    className={labelClass}
-                                >
-                                    메뉴명 *
-                                </label>
-
-                                <input
-                                    id="menu-name"
-                                    value={menuName}
-                                    maxLength={100}
-                                    disabled={
-                                        saving || !canEditInfo
-                                    }
                                     onChange={(event) =>
-                                        setMenuName(event.target.value)
+                                        handleParentChange(
+                                            index,
+                                            event.target.value
+                                                ? Number(event.target.value)
+                                                : null
+                                        )
                                     }
-                                    required
-                                    className={inputClass}
-                                />
-
-                            </div>
-
-                        </div>
-
-                        {/* 메뉴 경로 */}
-
-                        <div>
-
-                            <label
-                                htmlFor="menu-path"
-                                className={labelClass}
-                            >
-                                메뉴 경로
-                            </label>
-
-                            <input
-                                id="menu-path"
-                                value={menuPath}
-                                maxLength={255}
-                                disabled={
-                                    saving || !canEditPath
-                                }
-                                onChange={(event) =>
-                                    setMenuPath(event.target.value)
-                                }
-                                placeholder="/example"
-                                className={inputClass}
-                            />
-
-                            <p className="mt-2 text-xs text-slate-500">
-                                경로를 입력하지 않으면 메뉴 그룹으로 등록됩니다.
-                            </p>
-
-                        </div>
-
-                        {/* 아이콘 */}
-
-                        <div>
-
-                            <label
-                                htmlFor="menu-icon"
-                                className={labelClass}
-                            >
-                                메뉴 아이콘
-                            </label>
-
-                            <div className="flex items-center gap-3">
-
-                                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50">
-                                    <SelectedIcon size={22} />
-                                </div>
-
-                                <select
-                                    id="menu-icon"
-                                    value={menuIcon}
-                                    disabled={
-                                        saving || !canEditInfo
-                                    }
-                                    onChange={(event) =>
-                                        setMenuIcon(event.target.value)
-                                    }
-                                    className={inputClass}
                                 >
 
                                     <option value="">
-                                        기본 아이콘
+                                        상위 메뉴 선택
                                     </option>
 
-                                    {MENU_ICON_OPTIONS.map(
-                                        (icon) => (
+                                    {getParentOptions(index).map(
+                                        (item) => (
                                             <option
-                                                key={icon}
-                                                value={icon}
+                                                key={item.menu_id}
+                                                value={item.menu_id}
                                             >
-                                                {icon}
+                                                {item.menu_name}
+                                                {" "}
+                                                ({item.menu_code})
+                                                {!item.is_available
+                                                    ? " - 사용 불가"
+                                                    : ""}
                                             </option>
                                         )
                                     )}
 
-                                </select>
+                                </Select>
 
                             </div>
 
-                        </div>
+                        )
+                    )}
 
-                        {/* 정렬 순서 및 사용 상태 */}
+                    {/* 메뉴 기본 정보 */}
 
-                        <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-2 gap-4">
 
-                            <div>
+                        <FormField id="menu-code" label="메뉴 코드" required>
+                            <Input
+                                id="menu-code"
+                                value={menuCode}
+                                maxLength={50}
+                                disabled={
+                                    saving ||
+                                    isEdit ||
+                                    !canCreate
+                                }
+                                onChange={(event) =>
+                                    setMenuCode(
+                                        event.target.value.toUpperCase()
+                                    )
+                                }
+                                placeholder="MENU_CODE"
+                                required
+                            />
 
-                                <label
-                                    htmlFor="menu-sort-order"
-                                    className={labelClass}
-                                >
-                                    정렬 순서
-                                </label>
+                        </FormField>
 
-                                <input
-                                    id="menu-sort-order"
-                                    type="number"
-                                    min={0}
-                                    max={2147483647}
-                                    step={1}
-                                    value={sortOrder}
-                                    disabled={
-                                        saving || !canEditInfo
-                                    }
-                                    onChange={(event) =>
-                                        setSortOrder(event.target.value)
-                                    }
-                                    required
-                                    className={inputClass}
-                                />
+                        <FormField id="menu-name" label="메뉴명" required>
+                            <Input
+                                id="menu-name"
+                                value={menuName}
+                                maxLength={100}
+                                disabled={
+                                    saving || !canEditInfo
+                                }
+                                onChange={(event) =>
+                                    setMenuName(event.target.value)
+                                }
+                                required
+                            />
 
-                            </div>
-
-                            <div>
-
-                                <label
-                                    htmlFor="menu-status"
-                                    className={labelClass}
-                                >
-                                    사용 상태
-                                </label>
-
-                                <select
-                                    id="menu-status"
-                                    value={useYn}
-                                    disabled={
-                                        saving || !canEditStatus
-                                    }
-                                    onChange={(event) =>
-                                        setUseYn(
-                                            event.target.value === "N"
-                                                ? "N"
-                                                : "Y"
-                                        )
-                                    }
-                                    className={inputClass}
-                                >
-                                    <option value="Y">
-                                        활성
-                                    </option>
-                                    <option value="N">
-                                        비활성
-                                    </option>
-                                </select>
-
-                            </div>
-
-                        </div>
-
-                        {menu?.is_protected && (
-                            <p className="rounded-lg bg-slate-50 p-3 text-sm text-slate-600">
-                                시스템 보호 대상 메뉴는 상위 계층 및 사용 상태 변경이 제한됩니다.
-                            </p>
-                        )}
-
-                        {error && (
-                            <div
-                                role="alert"
-                                className="rounded-lg bg-red-50 p-3 text-sm text-red-600"
-                            >
-                                {error}
-                            </div>
-                        )}
+                        </FormField>
 
                     </div>
 
-                    <div className="flex justify-end gap-3 border-t border-slate-200 px-6 py-4">
+                    {/* 메뉴 경로 */}
 
-                        <button
-                            type="button"
-                            disabled={saving}
-                            onClick={onClose}
-                            className="rounded-lg border border-slate-300 px-5 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                        >
-                            취소
-                        </button>
-
-                        <button
-                            type="submit"
+                    <FormField id="menu-path" label="메뉴 경로">
+                        <Input
+                            id="menu-path"
+                            value={menuPath}
+                            maxLength={255}
                             disabled={
-                                saving ||
-                                (
-                                    !canEditInfo &&
-                                    !canEditStatus
-                                )
+                                saving || !canEditPath
                             }
-                            className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+                            onChange={(event) =>
+                                setMenuPath(event.target.value)
+                            }
+                            placeholder="/example"
+                        />
+
+                        <p className="mt-2 text-xs text-slate-500">
+                            경로를 입력하지 않으면 메뉴 그룹으로 등록됩니다.
+                        </p>
+
+                    </FormField>
+
+                    {/* 아이콘 */}
+
+                    <div>
+
+                        <label
+                            htmlFor="menu-icon"
+                            className="form-label"
                         >
-                            {saving
-                                ? "저장 중..."
-                                : isEdit
-                                    ? "저장"
-                                    : "등록"}
-                        </button>
+                            메뉴 아이콘
+                        </label>
+
+                        <div className="flex items-center gap-3">
+
+                            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50">
+                                <MenuIcon iconName={menuIcon || null} size={22} />
+                            </div>
+
+                            <Select
+                                id="menu-icon"
+                                value={menuIcon}
+                                disabled={
+                                    saving || !canEditInfo
+                                }
+                                onChange={(event) =>
+                                    setMenuIcon(event.target.value)
+                                }
+                            >
+
+                                <option value="">
+                                    기본 아이콘
+                                </option>
+
+                                {MENU_ICON_OPTIONS.map(
+                                    (icon) => (
+                                        <option
+                                            key={icon}
+                                            value={icon}
+                                        >
+                                            {icon}
+                                        </option>
+                                    )
+                                )}
+
+                            </Select>
+
+                        </div>
 
                     </div>
 
-                </form>
+                    {/* 정렬 순서 및 사용 상태 */}
 
-            </section>
+                    <div className="grid grid-cols-2 gap-4">
 
-        </div>
+                        <FormField id="menu-sort-order" label="정렬 순서" required>
+                            <Input
+                                id="menu-sort-order"
+                                type="number"
+                                min={0}
+                                max={2147483647}
+                                step={1}
+                                value={sortOrder}
+                                disabled={
+                                    saving || !canEditInfo
+                                }
+                                onChange={(event) =>
+                                    setSortOrder(event.target.value)
+                                }
+                                required
+                            />
+
+                        </FormField>
+
+                        <FormField id="menu-status" label="사용 상태">
+                            <Select
+                                id="menu-status"
+                                value={useYn}
+                                disabled={
+                                    saving || !canEditStatus
+                                }
+                                onChange={(event) =>
+                                    setUseYn(
+                                        event.target.value === "N"
+                                            ? "N"
+                                            : "Y"
+                                    )
+                                }
+                            >
+                                <option value="Y">
+                                    활성
+                                </option>
+                                <option value="N">
+                                    비활성
+                                </option>
+                            </Select>
+
+                        </FormField>
+
+                    </div>
+
+                    {menu?.is_protected && (
+                        <p className="rounded-lg bg-slate-50 p-3 text-sm text-slate-600">
+                            시스템 보호 대상 메뉴는 상위 계층 및 사용 상태 변경이 제한됩니다.
+                        </p>
+                    )}
+
+                    {error && (
+                        <div
+                            role="alert"
+                            className="rounded-lg bg-red-50 p-3 text-sm text-red-600"
+                        >
+                            {error}
+                        </div>
+                    )}
+
+                </div>
+
+                <div className="form-actions">
+
+                    <Button
+                        type="button"
+                        disabled={saving}
+                        onClick={onClose}
+                        variant="secondary"
+                    >
+                        취소
+                    </Button>
+
+                    <Button
+                        type="submit"
+                        disabled={
+                            saving ||
+                            (
+                                !canEditInfo &&
+                                !canEditStatus
+                            )
+                        }
+                        variant="primary"
+                    >
+                        {saving
+                            ? "저장 중..."
+                            : isEdit
+                                ? "저장"
+                                : "등록"}
+                    </Button>
+
+                </div>
+
+            </form>
+
+        </Modal>
     );
 }

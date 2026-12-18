@@ -1,6 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { LogOut, UserRound } from "lucide-react";
+import Button from "@/components/common/Button";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { useWorkspace } from "@/features/workspace/context";
 import { WORKSPACE_PROFILE_PATH } from "@/features/workspace/policy";
@@ -92,63 +94,50 @@ export default function Header() {
 
 
     return (
+        <header className="erp-header">
 
-        <header className="flex h-16 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-6">
-
-            {/* 현재 시스템 이름 */}
-
-            <div className="text-lg font-semibold text-slate-800">
+            {/* 시스템 이름 */}
+            <div className="erp-header-title">
                 ERP 관리 시스템
             </div>
 
+            {/* 사용자 정보 및 계정 관련 작업 */}
+            <div className="erp-header-actions">
 
-            {/* 사용자 정보 영역 */}
-
-            <div className="flex items-center gap-3 text-sm text-slate-600">
-
-                {/* 내 정보 업무 탭 열기 버튼 */}
-
+                {/* 내 정보 탭을 여는 명확한 버튼 */}
                 <button
                     type="button"
                     onClick={handleMyAccount}
                     disabled={loading || !user}
                     title="내 정보"
-                    className="flex items-center gap-3 rounded-md px-2 py-1 transition-colors hover:bg-slate-100 disabled:cursor-default disabled:hover:bg-transparent"
+                    className="erp-header-profile"
                 >
-
-                    {/* 현재 로그인 사용자 이름 */}
-
-                    <span>
-                        {loading
-                            ? "사용자 정보 조회 중..."
-                            : user?.employeeName ??
-                            "사용자 정보 없음"}
+                    <span className="erp-header-profile-icon">
+                        <UserRound size={20} aria-hidden="true" />
                     </span>
 
-
-                    {/* 현재 로그인 사용자 프로필 아이콘 */}
-
-                    <div className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-200 font-semibold text-slate-700">
-
-                        {user?.employeeName?.charAt(0) ?? "?"}
-
-                    </div>
-
+                    <span className="erp-header-profile-text">
+                        <span className="erp-header-profile-name">
+                            {loading
+                                ? "사용자 정보 조회 중..."
+                                : user?.employeeName ?? "사용자 정보 없음"}
+                        </span>
+                        <span className="erp-header-profile-label">
+                            내 정보
+                        </span>
+                    </span>
                 </button>
 
-
-                {/* 로그아웃 버튼 */}
-
-                <button
-                    type="button"
+                {/* 현재 로그인 세션 종료 */}
+                <Button
+                    variant="secondary"
+                    className="erp-header-logout"
                     onClick={handleLogout}
-                    className="ml-2 rounded-md border border-slate-300 px-3 py-2 text-sm hover:bg-slate-100"
                 >
+                    <LogOut size={16} aria-hidden="true" />
                     로그아웃
-                </button>
-
+                </Button>
             </div>
-
         </header>
     );
 }

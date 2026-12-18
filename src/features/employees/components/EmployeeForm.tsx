@@ -1,9 +1,16 @@
 "use client";
 
+import Button from "@/components/common/Button";
+import FormField from "@/components/common/FormField";
+import Input from "@/components/common/Input";
+import Modal from "@/components/common/Modal";
+import Select from "@/components/common/Select";
+import { useWorkspaceTabActive } from "@/features/workspace/hooks/useWorkspaceTabActive";
+
 import { useWorkspaceTabStatus } from "@/features/workspace/hooks/useWorkspaceTabStatus";
 
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { getDepartmentReferencesApi } from "@/features/departments/api";
 import type { DepartmentReference } from "@/features/departments/types";
 import type { Employee } from "@/features/employees/types";
@@ -45,6 +52,9 @@ export default function EmployeeForm({
                                          onClose,
                                          onSave,
                                      }: EmployeeFormProps) {
+
+    const formId = useId();
+    const isWorkspaceActive = useWorkspaceTabActive();
 
     // 등록 모드 여부
     const isCreate = !employee;
@@ -286,229 +296,185 @@ export default function EmployeeForm({
     }
 
     return (
-        <div className="modal-overlay">
-            <div className="modal-container modal-container">
+        <Modal
+            open
+            title={employee ? "사원 수정" : "사원 등록"}
+            onClose={onClose}
+            active={isWorkspaceActive}
+            busy={saving}
+            closeOnEscape={false}
+        >
 
-                {/* 팝업 제목 */}
-                <div className="modal-header">
-                    <h2 className="modal-title">
-                        {employee ? "사원 수정" : "사원 등록"}
-                    </h2>
+            <form
+                onSubmit={handleSubmit}
+                className="form-stack"
+            >
 
-                    <button
+                {/* 사번 */}
+                <FormField id={`${formId}-field-1`} label="사번" required>
+                    <Input
+                        id={`${formId}-field-1`}
+                        type="text"
+                        required
+                        maxLength={20}
+                        value={employeeNumber}
+                        readOnly={saving || !canSave}
+                        onChange={(e) => setEmployeeNumber(e.target.value)}
+                    />
+                </FormField>
+
+                {/* 사원명 */}
+                <FormField id={`${formId}-field-2`} label="사원명" required>
+                    <Input
+                        id={`${formId}-field-2`}
+                        type="text"
+                        required
+                        maxLength={100}
+                        value={employeeName}
+                        readOnly={saving || !canSave}
+                        onChange={(e) => setEmployeeName(e.target.value)}
+                    />
+                </FormField>
+
+                {/* 생년월일 */}
+                {showPersonalFields && (
+                    <FormField id={`${formId}-field-3`} label="생년월일">
+                        <Input
+                            id={`${formId}-field-3`}
+                            type="date"
+                            value={
+                                isCreate || canReadPersonal || birthDateChanged
+                                    ? birthDate
+                                    : ""
+                            }
+                            readOnly={saving || !canEditPersonal}
+                            onChange={(e) => {
+                                setBirthDate(e.target.value);
+                                setBirthDateChanged(true);
+                            }}
+                        />
+                    </FormField>
+                )}
+
+                {/* 소속 부서 */}
+                <FormField id={`${formId}-field-4`} label="소속 부서" required>
+                    <Select
+                        id={`${formId}-field-4`}
+                        required
+                        value={departmentId}
+                        disabled={saving || !canSave}
+                        onChange={(e) => setDepartmentId(e.target.value)}
+                    >
+                        <option value="">부서를 선택해주세요</option>
+
+                        {departments
+                            .filter((department) => department.use_yn === "Y")
+                            .map((department) => (
+                                <option
+                                    key={department.department_id}
+                                    value={department.department_id}
+                                >
+                                    {department.department_name}
+                                </option>
+                            ))}
+                    </Select>
+                </FormField>
+
+                {/* 이메일 */}
+                {showPersonalFields && (
+                    <FormField id={`${formId}-field-5`} label="이메일">
+                        <Input
+                            id={`${formId}-field-5`}
+                            type="email"
+                            maxLength={255}
+                            value={
+                                isCreate || canReadPersonal || emailChanged
+                                    ? email
+                                    : ""
+                            }
+                            readOnly={saving || !canEditPersonal}
+                            onChange={(e) => {
+                                setEmail(e.target.value);
+                                setEmailChanged(true);
+                            }}
+                        />
+                    </FormField>
+                )}
+
+                {/* 연락처 */}
+                {showPersonalFields && (
+                    <FormField id={`${formId}-field-6`} label="연락처">
+                        <Input
+                            id={`${formId}-field-6`}
+                            type="tel"
+                            maxLength={20}
+                            value={
+                                isCreate || canReadPersonal || mobilePhoneChanged
+                                    ? mobilePhone
+                                    : ""
+                            }
+                            readOnly={saving || !canEditPersonal}
+                            onChange={(e) => {
+                                setMobilePhone(e.target.value);
+                                setMobilePhoneChanged(true);
+                            }}
+                        />
+                    </FormField>
+                )}
+
+                {/* 입사일 */}
+                <FormField id={`${formId}-field-7`} label="입사일" required>
+                    <Input
+                        id={`${formId}-field-7`}
+                        type="date"
+                        required
+                        value={hireDate}
+                        readOnly={saving || !canSave}
+                        onChange={(e) => setHireDate(e.target.value)}
+                    />
+                </FormField>
+
+                {/* 재직 상태 */}
+                <FormField id={`${formId}-field-8`} label="재직 상태" required>
+                    <Select
+                        id={`${formId}-field-8`}
+                        value={employmentStatus}
+                        disabled={saving || !canSave}
+                        onChange={(e) => setEmploymentStatus(e.target.value)}
+                    >
+                        <option value="재직">재직</option>
+                        <option value="휴직">휴직</option>
+                        <option value="퇴사">퇴사</option>
+                    </Select>
+                </FormField>
+
+                {/* 하단 버튼 */}
+                <div className="form-actions">
+                    <Button
                         type="button"
                         onClick={onClose}
+                        variant="secondary"
                         disabled={saving}
-                        className="modal-close"
-                        aria-label="닫기"
                     >
-                        ×
-                    </button>
+                        취소
+                    </Button>
+
+                    {canSave && (
+                        <Button
+                            type="submit"
+                            disabled={saving}
+                            variant="primary"
+                        >
+                            {saving
+                                ? "저장 중..."
+                                : employee
+                                    ? "수정"
+                                    : "등록"}
+                        </Button>
+                    )}
                 </div>
 
-                <form
-                    onSubmit={handleSubmit}
-                    className="form-stack"
-                >
-
-                    {/* 사번 */}
-                    <div className="form-field">
-                        <label className="form-label">
-                            사번 *
-                        </label>
-
-                        <input
-                            type="text"
-                            required
-                            maxLength={20}
-                            value={employeeNumber}
-                            readOnly={saving || !canSave}
-                            onChange={(e) => setEmployeeNumber(e.target.value)}
-                            className="form-input"
-                        />
-                    </div>
-
-                    {/* 사원명 */}
-                    <div className="form-field">
-                        <label className="form-label">
-                            사원명 *
-                        </label>
-
-                        <input
-                            type="text"
-                            required
-                            maxLength={100}
-                            value={employeeName}
-                            readOnly={saving || !canSave}
-                            onChange={(e) => setEmployeeName(e.target.value)}
-                            className="form-input"
-                        />
-                    </div>
-
-                    {/* 생년월일 */}
-                    {showPersonalFields && (
-                        <div className="form-field">
-                            <label className="form-label">
-                                생년월일
-                            </label>
-
-                            <input
-                                type="date"
-                                value={
-                                    isCreate || canReadPersonal || birthDateChanged
-                                        ? birthDate
-                                        : ""
-                                }
-                                readOnly={saving || !canEditPersonal}
-                                onChange={(e) => {
-                                    setBirthDate(e.target.value);
-                                    setBirthDateChanged(true);
-                                }}
-                                className="form-input"
-                            />
-                        </div>
-                    )}
-
-                    {/* 소속 부서 */}
-                    <div className="form-field">
-                        <label className="form-label">
-                            소속 부서 *
-                        </label>
-
-                        <select
-                            required
-                            value={departmentId}
-                            disabled={saving || !canSave}
-                            onChange={(e) => setDepartmentId(e.target.value)}
-                            className="form-input"
-                        >
-                            <option value="">부서를 선택해주세요</option>
-
-                            {departments
-                                .filter((department) => department.use_yn === "Y")
-                                .map((department) => (
-                                    <option
-                                        key={department.department_id}
-                                        value={department.department_id}
-                                    >
-                                        {department.department_name}
-                                    </option>
-                                ))}
-                        </select>
-                    </div>
-
-                    {/* 이메일 */}
-                    {showPersonalFields && (
-                        <div className="form-field">
-                            <label className="form-label">
-                                이메일
-                            </label>
-
-                            <input
-                                type="email"
-                                maxLength={255}
-                                value={
-                                    isCreate || canReadPersonal || emailChanged
-                                        ? email
-                                        : ""
-                                }
-                                readOnly={saving || !canEditPersonal}
-                                onChange={(e) => {
-                                    setEmail(e.target.value);
-                                    setEmailChanged(true);
-                                }}
-                                className="form-input"
-                            />
-                        </div>
-                    )}
-
-                    {/* 연락처 */}
-                    {showPersonalFields && (
-                        <div className="form-field">
-                            <label className="form-label">
-                                연락처
-                            </label>
-
-                            <input
-                                type="tel"
-                                maxLength={20}
-                                value={
-                                    isCreate || canReadPersonal || mobilePhoneChanged
-                                        ? mobilePhone
-                                        : ""
-                                }
-                                readOnly={saving || !canEditPersonal}
-                                onChange={(e) => {
-                                    setMobilePhone(e.target.value);
-                                    setMobilePhoneChanged(true);
-                                }}
-                                className="form-input"
-                            />
-                        </div>
-                    )}
-
-                    {/* 입사일 */}
-                    <div className="form-field">
-                        <label className="form-label">
-                            입사일 *
-                        </label>
-
-                        <input
-                            type="date"
-                            required
-                            value={hireDate}
-                            readOnly={saving || !canSave}
-                            onChange={(e) => setHireDate(e.target.value)}
-                            className="form-input"
-                        />
-                    </div>
-
-                    {/* 재직 상태 */}
-                    <div className="form-field">
-                        <label className="form-label">
-                            재직 상태 *
-                        </label>
-
-                        <select
-                            value={employmentStatus}
-                            disabled={saving || !canSave}
-                            onChange={(e) => setEmploymentStatus(e.target.value)}
-                            className="form-input"
-                        >
-                            <option value="재직">재직</option>
-                            <option value="휴직">휴직</option>
-                            <option value="퇴사">퇴사</option>
-                        </select>
-                    </div>
-
-                    {/* 하단 버튼 */}
-                    <div className="form-actions">
-                        <button
-                            type="button"
-                            onClick={onClose}
-                            className="btn-secondary"
-                            disabled={saving}
-                        >
-                            취소
-                        </button>
-
-                        {canSave && (
-                            <button
-                                type="submit"
-                                disabled={saving}
-                                className="btn-primary"
-                            >
-                                {saving
-                                    ? "저장 중..."
-                                    : employee
-                                        ? "수정"
-                                        : "등록"}
-                            </button>
-                        )}
-                    </div>
-
-                </form>
-            </div>
-        </div>
+            </form>
+        </Modal>
     );
 }

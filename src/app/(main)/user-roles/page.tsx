@@ -1,5 +1,7 @@
 "use client";
 
+import PageHeader from "@/components/common/PageHeader";
+
 import { useAuth } from "@/components/providers/AuthProvider";
 
 import {
@@ -935,11 +937,7 @@ function UserRolesPageContent() {
         <div className="management-page flex h-full min-h-0 w-full flex-col">
 
             {/* 페이지 제목 */}
-            <div className="page-header shrink-0">
-                <h1 className="page-title">
-                    사용자 권한 관리
-                </h1>
-            </div>
+            <PageHeader title="사용자 권한 관리" className="shrink-0" />
 
             {/* 사용자 권한 관리 영역 */}
             {canRead && (

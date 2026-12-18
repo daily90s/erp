@@ -1,3 +1,9 @@
+import Button from "@/components/common/Button";
+import FormField from "@/components/common/FormField";
+import Input from "@/components/common/Input";
+import Modal from "@/components/common/Modal";
+import { useWorkspaceTabActive } from "@/features/workspace/hooks/useWorkspaceTabActive";
+
 import { useId } from "react";
 import type { Department } from "@/features/departments/types";
 
@@ -50,175 +56,168 @@ export default function DepartmentForm({
     // 등록 모드 또는 수정 권한 보유 시 입력 및 저장 허용
     const canEditFields = mode === "create" || canUpdate;
     const radioId = useId();
+    const formId = radioId;
+    const isWorkspaceActive = useWorkspaceTabActive();
 
     return (
-        <div className="modal-overlay">
-            <div className="modal-container">
+        <Modal
+            open
+            title={mode === "create"
+                ? "부서 등록"
+                : canUpdate
+                    ? "부서 수정"
+                    : "부서 상세"}
+            onClose={onClose}
+            active={isWorkspaceActive}
+            busy={saving}
+            closeOnEscape={false}
+            showClose={false}
+        >
 
-                {/* 팝업 제목 */}
-                <div className="modal-header">
-                    <h2 className="modal-title">
-                        {mode === "create"
-                            ? "부서 등록"
-                            : canUpdate
-                                ? "부서 수정"
-                                : "부서 상세"}
-                    </h2>
+            {/* 입력 필드 영역 */}
+            <div className="form-stack">
+
+                {/* 부서 코드 입력 */}
+                <FormField id={`${formId}-field-1`} label="부서 코드">
+                    <Input
+                        id={`${formId}-field-1`}
+                        type="text"
+                        value={department.department_code}
+                        readOnly={saving || !canEditFields}
+                        onChange={(e) =>
+                            onChange({
+                                ...department,
+                                department_code: e.target.value,
+                            })
+                        }
+                    />
+                </FormField>
+
+                {/* 부서명 입력 */}
+                <FormField id={`${formId}-field-2`} label="부서명">
+                    <Input
+                        id={`${formId}-field-2`}
+                        type="text"
+                        value={department.department_name}
+                        readOnly={saving || !canEditFields}
+                        onChange={(e) =>
+                            onChange({
+                                ...department,
+                                department_name: e.target.value,
+                            })
+                        }
+                    />
+                </FormField>
+
+                {/* 부서 사용 여부 */}
+                <div className="form-field">
+                    <label className="form-label">
+                        사용 여부
+                    </label>
+
+                    <div className="flex items-center gap-6">
+
+                        <label className="flex items-center gap-2">
+                            <input
+                                type="radio"
+                                name={`${radioId}-use_yn`}
+                                value="Y"
+                                checked={department.use_yn === "Y"}
+                                disabled={saving || !canEditFields}
+                                onChange={() =>
+                                    onChange({
+                                        ...department,
+                                        use_yn: "Y",
+                                    })
+                                }
+                            />
+                            사용
+                        </label>
+
+                        <label className="flex items-center gap-2">
+                            <input
+                                type="radio"
+                                name={`${radioId}-use_yn`}
+                                value="N"
+                                checked={department.use_yn === "N"}
+                                disabled={saving || !canEditFields}
+                                onChange={() =>
+                                    onChange({
+                                        ...department,
+                                        use_yn: "N",
+                                    })
+                                }
+                            />
+                            미사용
+                        </label>
+
+                    </div>
                 </div>
 
-                {/* 입력 필드 영역 */}
-                <div className="form-stack">
-
-                    {/* 부서 코드 입력 */}
+                {/* 시스템 관리 권한은 ADMIN 수정 화면에만 표시 */}
+                {mode === "edit" && isAdmin && (
                     <div className="form-field">
-                        <label className="form-label">
-                            부서 코드
-                        </label>
-
-                        <input
-                            type="text"
-                            value={department.department_code}
-                            readOnly={saving || !canEditFields}
-                            onChange={(e) =>
-                                onChange({
-                                    ...department,
-                                    department_code: e.target.value,
-                                })
-                            }
-                            className="form-input"
-                        />
-                    </div>
-
-                    {/* 부서명 입력 */}
-                    <div className="form-field">
-                        <label className="form-label">
-                            부서명
-                        </label>
-
-                        <input
-                            type="text"
-                            value={department.department_name}
-                            readOnly={saving || !canEditFields}
-                            onChange={(e) =>
-                                onChange({
-                                    ...department,
-                                    department_name: e.target.value,
-                                })
-                            }
-                            className="form-input"
-                        />
-                    </div>
-
-                    {/* 부서 사용 여부 */}
-                    <div className="form-field">
-                        <label className="form-label">
-                            사용 여부
-                        </label>
-
+                        <label className="form-label">시스템 관리 권한</label>
                         <div className="flex items-center gap-6">
-
-                            <label className="flex items-center gap-2">
-                                <input
-                                    type="radio"
-                                    name={`${radioId}-use_yn`}
-                                    value="Y"
-                                    checked={department.use_yn === "Y"}
-                                    disabled={saving || !canEditFields}
-                                    onChange={() =>
-                                        onChange({
-                                            ...department,
-                                            use_yn: "Y",
-                                        })
-                                    }
-                                />
-                                사용
-                            </label>
-
-                            <label className="flex items-center gap-2">
-                                <input
-                                    type="radio"
-                                    name={`${radioId}-use_yn`}
-                                    value="N"
-                                    checked={department.use_yn === "N"}
-                                    disabled={saving || !canEditFields}
-                                    onChange={() =>
-                                        onChange({
-                                            ...department,
-                                            use_yn: "N",
-                                        })
-                                    }
-                                />
-                                미사용
-                            </label>
-
+                            {[true, false].map(value => (
+                                <label key={String(value)} className="flex items-center gap-2">
+                                    <input type="radio" name={`${radioId}-is_system_mgr`}
+                                        checked={department.is_system_mgr === value}
+                                        disabled={saving || !canUpdate || department.is_system_mgr === undefined}
+                                        onChange={() => onChange({ ...department, is_system_mgr: value })} />
+                                    {value ? "허용" : "미허용"}
+                                </label>
+                            ))}
                         </div>
+                        <p className="text-xs text-slate-500">활성 부서의 소속 사용자에게 시스템 관리 권한을 허용합니다.</p>
                     </div>
+                )}
 
-                    {/* 시스템 관리 권한은 ADMIN 수정 화면에만 표시 */}
-                    {mode === "edit" && isAdmin && (
-                        <div className="form-field">
-                            <label className="form-label">시스템 관리 권한</label>
-                            <div className="flex items-center gap-6">
-                                {[true, false].map(value => (
-                                    <label key={String(value)} className="flex items-center gap-2">
-                                        <input type="radio" name={`${radioId}-is_system_mgr`}
-                                            checked={department.is_system_mgr === value}
-                                            disabled={saving || !canUpdate || department.is_system_mgr === undefined}
-                                            onChange={() => onChange({ ...department, is_system_mgr: value })} />
-                                        {value ? "허용" : "미허용"}
-                                    </label>
-                                ))}
-                            </div>
-                            <p className="text-xs text-slate-500">활성 부서의 소속 사용자에게 시스템 관리 권한을 허용합니다.</p>
-                        </div>
-                    )}
+                {/* 팝업 버튼 */}
+                <div className="form-actions justify-between">
 
-                    {/* 팝업 버튼 */}
-                    <div className="form-actions justify-between">
-
-                        {/* 수정 모드 및 삭제 권한 보유 시 삭제 버튼 표시 */}
-                        <div>
-                            {mode === "edit" && canDelete && onDelete && (
-                                <button
-                                    type="button"
-                                    onClick={onDelete}
-                                    disabled={saving}
-                                    className="btn-danger"
-                                >
-                                    삭제
-                                </button>
-                            )}
-                        </div>
-
-                        {/* 취소 / 저장 버튼 */}
-                        <div className="flex gap-2">
-
-                            <button
+                    {/* 수정 모드 및 삭제 권한 보유 시 삭제 버튼 표시 */}
+                    <div>
+                        {mode === "edit" && canDelete && onDelete && (
+                            <Button
                                 type="button"
-                                onClick={onClose}
-                                    disabled={saving}
-                                className="btn-secondary"
+                                onClick={onDelete}
+                                disabled={saving}
+                                variant="danger"
                             >
-                                취소
-                            </button>
-
-                            {/* 등록 모드 또는 수정 권한 보유 시 저장 버튼 표시 */}
-                            {canEditFields && (
-                                <button
-                                    type="button"
-                                    onClick={onSave}
-                                    disabled={saving}
-                                    className="btn-primary"
-                                >
-                                    저장
-                                </button>
-                            )}
-
-                        </div>
+                                삭제
+                            </Button>
+                        )}
                     </div>
 
+                    {/* 취소 / 저장 버튼 */}
+                    <div className="flex gap-2">
+
+                        <Button
+                            type="button"
+                            onClick={onClose}
+                                disabled={saving}
+                            variant="secondary"
+                        >
+                            취소
+                        </Button>
+
+                        {/* 등록 모드 또는 수정 권한 보유 시 저장 버튼 표시 */}
+                        {canEditFields && (
+                            <Button
+                                type="button"
+                                onClick={onSave}
+                                disabled={saving}
+                                variant="primary"
+                            >
+                                저장
+                            </Button>
+                        )}
+
+                    </div>
                 </div>
+
             </div>
-        </div>
+        </Modal>
     );
 }

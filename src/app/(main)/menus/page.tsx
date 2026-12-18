@@ -1,5 +1,7 @@
 "use client";
 
+import PageHeader from "@/components/common/PageHeader";
+
 import { useWorkspaceTabStatus } from "@/features/workspace/hooks/useWorkspaceTabStatus";
 
 
@@ -565,17 +567,7 @@ export default function MenusPage() {
 
             {/* 페이지 제목 */}
 
-            <div>
-
-                <h1 className="text-2xl font-bold text-slate-800">
-                    메뉴 관리
-                </h1>
-
-                <p className="mt-1 text-sm text-slate-500">
-                    ERP 메뉴의 계층 구조 및 기본 정보를 관리합니다.
-                </p>
-
-            </div>
+            <PageHeader title="메뉴 관리" description="ERP 메뉴의 계층 구조 및 기본 정보를 관리합니다." />
 
             {/* 처리 결과 */}
 

@@ -1,5 +1,13 @@
 "use client";
 
+import Button from "@/components/common/Button";
+import EmptyState from "@/components/common/EmptyState";
+import FormField from "@/components/common/FormField";
+import Input from "@/components/common/Input";
+import LoadingState from "@/components/common/LoadingState";
+import PageHeader from "@/components/common/PageHeader";
+import StatusBadge from "@/components/common/StatusBadge";
+
 import { useWorkspaceTabStatus } from "@/features/workspace/hooks/useWorkspaceTabStatus";
 
 
@@ -143,19 +151,10 @@ export default function ProfilePage() {
         <div className="management-page w-full">
 
             {/* 페이지 제목 */}
-            <div className="page-header">
-
-                <div>
-                    <h1 className="page-title">
-                        내 정보
-                    </h1>
-
-                    <p className="mt-1 text-sm text-slate-500">
-                        나의 사원 정보 및 계정 보안을 관리합니다.
-                    </p>
-                </div>
-
-            </div>
+            <PageHeader
+                title="내 정보"
+                description="나의 사원 정보 및 계정 보안을 관리합니다."
+            />
 
             {/*
                 내 정보 콘텐츠 영역
@@ -169,11 +168,8 @@ export default function ProfilePage() {
 
                 {/* 인증 상태 확인 중 */}
                 {loading && (
-                    <div
-                        className="rounded-xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-500"
-                        role="status"
-                    >
-                        사용자 정보를 확인하는 중입니다...
+                    <div className="panel">
+                        <LoadingState message="사용자 정보를 확인하는 중입니다..." />
                     </div>
                 )}
 
@@ -193,8 +189,8 @@ export default function ProfilePage() {
 
                 {/* 로그인 사용자 확인 실패 */}
                 {!loading && currentUserId === null && (
-                    <div className="rounded-xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-500">
-                        로그인 사용자 정보를 확인할 수 없습니다.
+                    <div className="panel">
+                        <EmptyState message="로그인 사용자 정보를 확인할 수 없습니다." />
                     </div>
                 )}
 
@@ -898,11 +894,8 @@ function ProfileContent() {
     if (loading) {
 
         return (
-            <div
-                className="rounded-xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-500"
-                role="status"
-            >
-                내 정보를 불러오는 중입니다...
+            <div className="panel">
+                <LoadingState message="내 정보를 불러오는 중입니다..." />
             </div>
         );
     }
@@ -922,7 +915,7 @@ function ProfileContent() {
                     {loadError}
                 </p>
 
-                <button
+                <Button
                     type="button"
                     onClick={() =>
                         setReloadVersion(
@@ -933,10 +926,10 @@ function ProfileContent() {
                         saving ||
                         isPasswordChangeInProgress
                     }
-                    className="btn-secondary disabled:opacity-50"
+                    variant="secondary" className="disabled:opacity-50"
                 >
                     다시 시도
-                </button>
+                </Button>
 
             </div>
         );
@@ -963,7 +956,7 @@ function ProfileContent() {
                 - 사번
                 - 재직 상태
             */}
-            <section className="rounded-xl border border-slate-200 bg-white p-6">
+            <section className="panel">
 
                 <div className="flex items-center gap-4">
 
@@ -986,9 +979,9 @@ function ProfileContent() {
                     </div>
 
                     {/* 재직 상태 */}
-                    <span className="shrink-0 rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700">
+                    <StatusBadge tone="neutral" className="shrink-0">
                         {profile.employmentStatus}
-                    </span>
+                    </StatusBadge>
 
                 </div>
 
@@ -1002,12 +995,12 @@ function ProfileContent() {
                 - 2열 배치
                 - 개인정보 수정 모드에서도 변경 불가
             */}
-            <section className="rounded-xl border border-slate-200 bg-white p-6">
+            <section className="panel">
 
                 {/* 카드 제목 */}
-                <div className="flex items-center justify-between border-b border-slate-200 pb-4">
+                <div className="panel-header">
 
-                    <h2 className="text-base font-semibold text-slate-900">
+                    <h2 className="panel-title">
                         사원 정보
                     </h2>
 
@@ -1096,27 +1089,27 @@ function ProfileContent() {
                 기본 상태에서는 일반 텍스트로 표시하며,
                 수정 모드에서만 입력 컴포넌트를 표시합니다.
             */}
-            <section className="rounded-xl border border-slate-200 bg-white p-6">
+            <section className="panel">
 
                 {/* 카드 제목 및 수정 버튼 */}
-                <div className="flex items-center justify-between border-b border-slate-200 pb-4">
+                <div className="panel-header">
 
-                    <h2 className="text-base font-semibold text-slate-900">
+                    <h2 className="panel-title">
                         개인정보
                     </h2>
 
                     {!isEditing && (
-                        <button
+                        <Button
                             type="button"
                             onClick={handleStartEdit}
                             disabled={
                                 saving ||
                                 isPasswordChangeInProgress
                             }
-                            className="btn-secondary disabled:opacity-50"
+                            variant="secondary" className="disabled:opacity-50"
                         >
                             수정
-                        </button>
+                        </Button>
                     )}
 
                 </div>
@@ -1146,21 +1139,8 @@ function ProfileContent() {
                     >
 
                         {/* 개인 이메일 입력 */}
-                        <div className="form-field">
-
-                            <label
-                                htmlFor="profile-personal-email"
-                                className="form-label"
-                            >
-                                개인 이메일
-
-                                <span className="ml-1 text-red-500">
-                                    *
-                                </span>
-
-                            </label>
-
-                            <input
+                        <FormField id="profile-personal-email" label="개인 이메일" required>
+                            <Input
                                 id="profile-personal-email"
                                 type="email"
                                 autoComplete="email"
@@ -1177,10 +1157,10 @@ function ProfileContent() {
                                     )
                                 }
                                 placeholder="개인 이메일을 입력하세요"
-                                className="form-input disabled:bg-slate-100"
+                                className="disabled:bg-slate-100"
                             />
 
-                        </div>
+                        </FormField>
 
                         {/*
                             공통 주소 입력 컴포넌트
@@ -1219,30 +1199,30 @@ function ProfileContent() {
                         {/* 개인정보 수정 하단 버튼 */}
                         <div className="flex justify-end gap-2 border-t border-slate-200 pt-4">
 
-                            <button
+                            <Button
                                 type="button"
                                 onClick={handleCancelEdit}
                                 disabled={
                                     saving ||
                                     isPasswordChangeInProgress
                                 }
-                                className="btn-secondary disabled:opacity-50"
+                                variant="secondary" className="disabled:opacity-50"
                             >
                                 취소
-                            </button>
+                            </Button>
 
-                            <button
+                            <Button
                                 type="submit"
                                 disabled={
                                     saving ||
                                     isPasswordChangeInProgress
                                 }
-                                className="btn-primary disabled:opacity-50"
+                                variant="primary" className="disabled:opacity-50"
                             >
                                 {saving
                                     ? "저장 중..."
                                     : "저장"}
-                            </button>
+                            </Button>
 
                         </div>
 
@@ -1312,12 +1292,12 @@ function ProfileContent() {
                 비밀번호 입력값 및 변경 요청 상태는
                 내 정보 페이지에서 직접 관리하지 않습니다.
             */}
-            <section className="rounded-xl border border-slate-200 bg-white p-6">
+            <section className="panel">
 
                 {/* 카드 제목 */}
-                <div className="border-b border-slate-200 pb-4">
+                <div className="panel-header">
 
-                    <h2 className="text-base font-semibold text-slate-900">
+                    <h2 className="panel-title">
                         계정 보안
                     </h2>
 
@@ -1351,14 +1331,14 @@ function ProfileContent() {
                     </div>
 
                     {/* 공통 비밀번호 변경 모달 열기 */}
-                    <button
+                    <Button
                         type="button"
                         onClick={handleOpenPasswordChangeModal}
                         disabled={isPasswordChangeDisabled}
-                        className="btn-secondary shrink-0 disabled:cursor-not-allowed disabled:opacity-50"
+                        variant="secondary" className="shrink-0 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                         비밀번호 변경
-                    </button>
+                    </Button>
 
                 </div>
 

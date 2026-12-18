@@ -1,3 +1,7 @@
+import Button from "@/components/common/Button";
+import EmptyState from "@/components/common/EmptyState";
+import LoadingState from "@/components/common/LoadingState";
+
 import type { Employee } from "../types";
 
 /**
@@ -88,18 +92,18 @@ export default function EmployeeTable({
                     <tr>
                         <td
                             colSpan={columnCount}
-                            className="table-empty"
+                            className="text-center"
                         >
-                            조회 중입니다.
+                            <LoadingState message="조회 중입니다." />
                         </td>
                     </tr>
                 ) : employees.length === 0 ? (
                     <tr>
                         <td
                             colSpan={columnCount}
-                            className="table-empty"
+                            className="text-center"
                         >
-                            조회된 사원이 없습니다.
+                            <EmptyState message="조회된 사원이 없습니다." />
                         </td>
                     </tr>
                 ) : (
@@ -154,24 +158,24 @@ export default function EmployeeTable({
 
                                         {/* 수정 권한 보유 시 표시 */}
                                         {canUpdate && (
-                                            <button
+                                            <Button
                                                 type="button"
                                                 onClick={() => onEdit(employee)}
-                                                className="btn-edit"
+                                                variant="edit"
                                             >
                                                 수정
-                                            </button>
+                                            </Button>
                                         )}
 
                                         {/* 삭제 권한 보유 시 표시 */}
                                         {canDelete && (
-                                            <button
+                                            <Button
                                                 type="button"
                                                 onClick={() => onDelete(employee)}
-                                                className="btn-danger"
+                                                variant="danger"
                                             >
                                                 삭제
-                                            </button>
+                                            </Button>
                                         )}
 
                                     </div>

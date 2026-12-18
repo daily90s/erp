@@ -1,5 +1,8 @@
 "use client";
 
+import Button from "@/components/common/Button";
+import Checkbox from "@/components/common/Checkbox";
+
 import type { RoleInheritance } from "../types";
 
 /**
@@ -145,8 +148,8 @@ export default function RoleInheritanceTransfer({
                         >
 
                             {/* 권한 선택 */}
-                            <input
-                                type="checkbox"
+                            <Checkbox
+
                                 checked={checked}
                                 disabled={!canManage}
                                 onChange={() =>
@@ -357,20 +360,20 @@ export default function RoleInheritanceTransfer({
                             <div className="flex items-center gap-2">
 
                                 {/* 변경사항 초기화 */}
-                                <button
+                                <Button
                                     type="button"
                                     disabled={
                                         !canManage ||
                                         !isDirty
                                     }
                                     onClick={onReset}
-                                    className="btn-secondary disabled:cursor-not-allowed disabled:opacity-50"
+                                    variant="secondary" className="disabled:cursor-not-allowed disabled:opacity-50"
                                 >
                                     초기화
-                                </button>
+                                </Button>
 
                                 {/* 변경사항 저장 */}
-                                <button
+                                <Button
                                     type="button"
                                     disabled={
                                         !canManage ||
@@ -379,12 +382,12 @@ export default function RoleInheritanceTransfer({
                                     onClick={() => {
                                         void onSave();
                                     }}
-                                    className="btn-primary disabled:cursor-not-allowed disabled:opacity-50"
+                                    variant="primary" className="disabled:cursor-not-allowed disabled:opacity-50"
                                 >
                                     {saving
                                         ? "저장 중..."
                                         : "저장"}
-                                </button>
+                                </Button>
 
                             </div>
                         )}

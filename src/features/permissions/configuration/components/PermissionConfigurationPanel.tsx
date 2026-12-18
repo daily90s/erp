@@ -1,5 +1,7 @@
 "use client";
 
+import Checkbox from "@/components/common/Checkbox";
+
 import {
     useMemo,
     useState,
@@ -795,8 +797,8 @@ export default function PermissionConfigurationPanel({
             >
 
                 {/* 상세 권한 체크박스 */}
-                <input
-                    type="checkbox"
+                <Checkbox
+
                 checked={
                     permission.isAllowed
                 }
@@ -868,22 +870,6 @@ export default function PermissionConfigurationPanel({
                         permission.permissionDescription
                     }
                     </div>
-
-                )}
-
-                {/* 역할 상속 안내 */}
-                {mode === "ROLE" &&
-                permission.inherited && (
-
-                    <div
-                        className="
-                    mt-1
-                    text-xs
-                    text-slate-500
-                    "
-                    >
-                    상속받은 권한
-                </div>
 
                 )}
 

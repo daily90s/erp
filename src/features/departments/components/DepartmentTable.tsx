@@ -1,3 +1,8 @@
+import Button from "@/components/common/Button";
+import EmptyState from "@/components/common/EmptyState";
+import LoadingState from "@/components/common/LoadingState";
+import StatusBadge from "@/components/common/StatusBadge";
+
 import type { Department } from "@/features/departments/types";
 
 /**
@@ -59,14 +64,14 @@ export default function DepartmentTable({
                 <tbody>
                 {loading ? (
                     <tr>
-                        <td colSpan={columnCount} className="table-empty">
-                            조회 중...
+                        <td colSpan={columnCount} className="text-center">
+                            <LoadingState message="조회 중..." />
                         </td>
                     </tr>
                 ) : departments.length === 0 ? (
                     <tr>
-                        <td colSpan={columnCount} className="table-empty">
-                            등록된 부서가 없습니다.
+                        <td colSpan={columnCount} className="text-center">
+                            <EmptyState message="등록된 부서가 없습니다." />
                         </td>
                     </tr>
                 ) : (
@@ -79,9 +84,9 @@ export default function DepartmentTable({
 
                             {/* 부서 사용 여부 */}
                             <td>
-                                {department.use_yn === "Y"
-                                    ? "사용"
-                                    : "미사용"}
+                                <StatusBadge tone={department.use_yn === "Y" ? "success" : "neutral"}>
+                                    {department.use_yn === "Y" ? "사용" : "미사용"}
+                                </StatusBadge>
                             </td>
 
                             {isAdmin && <td>{department.is_system_mgr === undefined ? "-" : department.is_system_mgr ? "허용" : "미허용"}</td>}
@@ -108,13 +113,13 @@ export default function DepartmentTable({
                             {canEdit && (
                                 <td className="text-center">
                                     <div className="table-actions">
-                                        <button
+                                        <Button
                                             type="button"
                                             onClick={() => onEdit(department)}
-                                            className="btn-edit"
+                                            variant="edit"
                                         >
                                             수정
-                                        </button>
+                                        </Button>
                                     </div>
                                 </td>
                             )}

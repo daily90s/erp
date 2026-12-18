@@ -1,5 +1,7 @@
 "use client";
 
+import StatusBadge from "@/components/common/StatusBadge";
+
 import { useEffect, useState } from "react";
 import { Database, Radio, Server } from "lucide-react";
 
@@ -12,7 +14,6 @@ import { useWorkspaceTabActive } from "@/features/workspace/hooks/useWorkspaceTa
 import { getSystemStatusApi } from "@/features/system-status/api";
 import type { SystemStatus } from "@/features/system-status/types";
 
-import "../system-status.css";
 
 /**
  * 서버 상태 재조회 대기 시간 (30초)
@@ -38,9 +39,9 @@ const TIME_FORMATTER = new Intl.DateTimeFormat("ko-KR", {
 
 /**
  * 상태 표시 색상 구분
- * normal: 정상 / warning: 주의 / error: 연결 실패 / unknown: 확인 불가 또는 확인 중
+ * success: 정상 / warning: 주의 / danger: 연결 실패 / neutral: 확인 불가 또는 확인 중
  */
-type StatusTone = "normal" | "warning" | "error" | "unknown";
+type StatusTone = "success" | "warning" | "danger" | "neutral";
 
 /**
  * 각 서비스의 화면 표시 정보
@@ -68,7 +69,7 @@ interface StatusResult {
  */
 const UNKNOWN_STATUS: StatusDisplay = {
     label: "조회 불가",
-    tone: "unknown",
+    tone: "neutral",
 };
 
 /**
@@ -76,7 +77,7 @@ const UNKNOWN_STATUS: StatusDisplay = {
  */
 const CHECKING_STATUS: StatusDisplay = {
     label: "확인 중",
-    tone: "unknown",
+    tone: "neutral",
 };
 
 /**
@@ -84,10 +85,10 @@ const CHECKING_STATUS: StatusDisplay = {
  * SSE에 별도 연결하거나 상태 조회 API를 호출하지 않는다.
  */
 const SSE_STATUS: Record<EventConnectionStatus, StatusDisplay> = {
-    CONNECTED: { label: "정상", tone: "normal" },
+    CONNECTED: { label: "정상", tone: "success" },
     CONNECTING: { label: "연결 중", tone: "warning" },
     RECONNECTING: { label: "재연결 중", tone: "warning" },
-    DISCONNECTED: { label: "연결 끊김", tone: "error" },
+    DISCONNECTED: { label: "연결 끊김", tone: "danger" },
 };
 
 /**
@@ -232,8 +233,8 @@ export default function SystemStatusPanel() {
     const database: StatusDisplay = !data
         ? fallback
         : data.database === "AVAILABLE"
-            ? { label: "정상", tone: "normal" }
-            : { label: "응답 없음", tone: "error" };
+            ? { label: "정상", tone: "success" }
+            : { label: "응답 없음", tone: "danger" };
 
     /**
      * Redis 표시 상태
@@ -242,10 +243,10 @@ export default function SystemStatusPanel() {
     const redis: StatusDisplay = !data
         ? fallback
         : data.redis !== "AVAILABLE"
-            ? { label: "응답 없음", tone: "error" }
+            ? { label: "응답 없음", tone: "danger" }
             : !data.redisSubscriberReady
                 ? { label: "구독 미연결", tone: "warning" }
-                : { label: "정상", tone: "normal" };
+                : { label: "정상", tone: "success" };
 
     // SSE 연결이 유지되더라도 Redis 구독 장애 중에는
     // 실시간 업무 이벤트가 전달되지 않을 수 있다.
@@ -267,7 +268,7 @@ export default function SystemStatusPanel() {
     ];
 
     return (
-        <section className="system-status-panel">
+        <section className="panel system-status-panel">
             {/* 시스템 상태 제목 및 서버 점검 시각 */}
             <header className="system-status-header">
                 <h2>시스템 상태</h2>
@@ -294,17 +295,13 @@ export default function SystemStatusPanel() {
                         </div>
 
                         {/* 상태별 색상 및 문구 (색상만으로 상태를 구분하지 않는다.) */}
-                        <div
-                            className={
-                                "system-status-value system-status-" + status.tone
-                            }
-                        >
+                        <StatusBadge tone={status.tone}>
                             <span
                                 className="system-status-dot"
                                 aria-hidden="true"
                             />
                             {status.label}
-                        </div>
+                        </StatusBadge>
                     </div>
                 ))}
             </div>

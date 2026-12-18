@@ -1,0 +1,202 @@
+/* =========================================================
+   인증 화면 공통 레이아웃
+   업무 화면에 영향을 주지 않도록 auth-layout 하위에 적용한다.
+   ========================================================= */
+.auth-layout {
+    --auth-card-width: 440px;
+    --auth-card-medium-width: 520px;
+    --auth-card-wide-width: 690px;
+    --auth-text: #142441;
+    --auth-primary: #075bdb;
+    --auth-primary-hover: #084bb4;
+    --auth-border: #cbd5e1;
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    flex-direction: column;
+    min-height: 100dvh;
+    color: var(--auth-text);
+    background-color: #cbd8f5;
+}
+
+/* 화면 내용이 길어져도 배경 이미지는 뷰포트에 고정한다. */
+.auth-layout::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: #cbd8f5 url("/images/auth/auth-background.png") center / cover no-repeat;
+}
+
+/* 공통 ERP 로고 및 서비스 명칭 */
+.auth-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    align-self: flex-start;
+    padding: clamp(24px, 3.4vw, 64px) clamp(24px, 4.6vw, 88px) 0;
+}
+
+/* 투명 여백이 포함된 로고 파일에서 중앙 심볼을 표시한다. */
+.auth-brand-symbol {
+    position: relative;
+    display: block;
+    flex: 0 0 52px;
+    width: 52px;
+    height: 52px;
+}
+.auth-brand-image {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 150px;
+    height: 150px;
+    max-width: none;
+    object-fit: contain;
+    transform: translate(-50%, -50%);
+}
+.auth-brand-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.auth-brand-name {
+    font-size: clamp(22px, 2vw, 32px);
+    font-weight: 750;
+    letter-spacing: -0.035em;
+    line-height: 1.15;
+}
+.auth-brand-description {
+    color: #42536e;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+/* 화면 오른쪽 영역에 카드 배치, 긴 폼은 페이지 자체 스크롤 허용 */
+.auth-content {
+    flex: 1 0 auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 48%);
+    align-items: center;
+    padding: 32px clamp(24px, 5vw, 96px) 64px;
+}
+/* 회원가입은 입력 항목이 많으므로 우측 영역을 조금 더 넓게 배정한다. */
+.auth-content:has(> .auth-screen--register) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 60%);
+}
+.auth-screen {
+    grid-column: 2;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-width: 0;
+    width: 100%;
+}
+.auth-card,
+.auth-layout .auth-screen--password-change > .modal-overlay > .modal-container {
+    box-sizing: border-box;
+    width: 100%;
+    padding: clamp(28px, 2.8vw, 44px);
+    border: 1px solid rgba(255, 255, 255, 0.8);
+    border-radius: 22px;
+    background: rgba(255, 255, 255, 0.94);
+    box-shadow: 0 18px 48px rgba(45, 64, 115, 0.16);
+}
+.auth-card--standard { max-width: var(--auth-card-width); }
+.auth-card--medium { max-width: var(--auth-card-medium-width); }
+.auth-card--wide { max-width: var(--auth-card-wide-width); }
+
+/* 로그인 및 본인인증 화면의 공통 제목과 입력 요소 */
+.auth-title {
+    margin: 0 0 32px;
+    color: var(--auth-text);
+    font-size: 30px;
+    font-weight: 700;
+    line-height: 1.25;
+    text-align: center;
+}
+.auth-section-title {
+    color: var(--auth-text);
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1.4;
+}
+.auth-label {
+    display: block;
+    margin-bottom: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    color: #334155;
+}
+.auth-input {
+    display: block;
+    width: 100%;
+    min-height: 48px;
+    padding: 12px 14px;
+    border: 1px solid var(--auth-border);
+    border-radius: 9px;
+    background: #fff;
+    color: var(--auth-text);
+    font-size: 15px;
+    transition: border-color 150ms, box-shadow 150ms;
+}
+.auth-input:focus {
+    outline: 2px solid transparent;
+    border-color: var(--auth-primary);
+    box-shadow: 0 0 0 3px rgba(7, 91, 219, 0.15);
+}
+.auth-primary-button {
+    display: block;
+    width: 100%;
+    min-height: 48px;
+    padding: 12px 16px;
+    border-radius: 9px;
+    background: var(--auth-primary);
+    color: #fff;
+    font-size: 15px;
+    font-weight: 600;
+    text-align: center;
+    cursor: pointer;
+    transition: background-color 150ms;
+}
+.auth-primary-button:hover:not(:disabled) { background: var(--auth-primary-hover); }
+.auth-primary-button:disabled { opacity: 0.55; cursor: not-allowed; }
+.auth-text-link {
+    color: var(--auth-primary);
+    font-size: 14px;
+    font-weight: 500;
+    text-underline-offset: 3px;
+}
+.auth-text-link:hover { text-decoration: underline; }
+.auth-link-row { display: flex; justify-content: center; margin-top: 24px; }
+.auth-identity-intro { margin-bottom: 32px; padding-top: 16px; text-align: center; }
+
+/* 강제 비밀번호 변경 전용 화면만 일반 모달과 다르게 배치한다.
+   업무 화면에서 사용하는 ChangePasswordModal의 기본 CSS는 변경하지 않는다. */
+.auth-layout .auth-screen--password-change > .modal-overlay {
+    position: static;
+    z-index: auto;
+    width: 100%;
+    padding: 0;
+    background: transparent;
+}
+.auth-layout .auth-screen--password-change > .modal-overlay > .modal-container {
+    max-width: var(--auth-card-medium-width);
+    max-height: none;
+    overflow: visible;
+}
+
+/* 좁은 화면에서는 인증 폼 가독성을 우선하여 중앙 배치한다. */
+@media (max-width: 900px) {
+    .auth-content, .auth-content:has(> .auth-screen--register) { grid-template-columns: minmax(0, 1fr); padding: 32px 24px 48px; }
+    .auth-screen { grid-column: 1; }
+    .auth-layout::before { background-position: 28% center; }
+}
+@media (max-width: 480px) {
+    .auth-brand { padding: 24px 20px 0; gap: 8px; }
+    .auth-content { padding: 24px 16px 36px; }
+    .auth-card, .auth-layout .auth-screen--password-change > .modal-overlay > .modal-container { padding: 24px 20px; border-radius: 16px; }
+    .auth-title { font-size: 26px; margin-bottom: 24px; }
+    .auth-screen--register .grid-cols-2 { grid-template-columns: minmax(0, 1fr); }
+}

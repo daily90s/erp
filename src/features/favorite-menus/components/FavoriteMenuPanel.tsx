@@ -1,5 +1,8 @@
 "use client";
 
+import Button from "@/components/common/Button";
+import LoadingState from "@/components/common/LoadingState";
+
 import {
     useEffect,
     useState,
@@ -29,7 +32,7 @@ import {
     useWorkspaceTabActive,
 } from "@/features/workspace/hooks/useWorkspaceTabActive";
 
-import { getMenuIcon } from "@/lib/menus/icons";
+import { MenuIcon } from "@/lib/menus/icons";
 
 import {
     getFavoriteMenusApi,
@@ -49,7 +52,6 @@ import type {
 import FavoriteMenuSettingsModal
     from "./FavoriteMenuSettingsModal";
 
-import "../favorite-menus.css";
 
 type FavoriteAuthUser = NonNullable<
     ReturnType<typeof useAuth>["user"]
@@ -175,7 +177,7 @@ export default function FavoriteMenuPanel({
         .slice(0, MAX_FAVORITE_MENUS);
 
     return (
-        <section className="favorite-menu-panel">
+        <section className="panel favorite-menu-panel">
             <header className="favorite-panel-header">
                 <h2>빠른 메뉴</h2>
 
@@ -193,25 +195,22 @@ export default function FavoriteMenuPanel({
             {currentResult?.error ? (
                 <div className="favorite-load-error">
                     <p role="alert">{currentResult.error}</p>
-                    <button
+                    <Button
                         type="button"
-                        className="favorite-button"
+                        variant="secondary" size="sm"
                         onClick={() => {
                             setResult(null);
                             setRefreshVersion(previous => previous + 1);
                         }}
                     >
                         다시 시도
-                    </button>
+                    </Button>
                 </div>
             ) : !data ? (
-                <p className="favorite-empty-text" role="status">
-                    빠른 메뉴를 불러오는 중입니다.
-                </p>
+                <LoadingState message="빠른 메뉴를 불러오는 중입니다." />
             ) : (
                 <div className="favorite-menu-grid">
                     {favorites.map(menu => {
-                        const MenuIcon = getMenuIcon(menu.menuIcon);
 
                         return (
                             <button
@@ -220,7 +219,7 @@ export default function FavoriteMenuPanel({
                                 className="favorite-menu-tile"
                                 onClick={() => handleOpenMenu(menu)}
                             >
-                                <MenuIcon
+                                <MenuIcon iconName={menu.menuIcon}
                                     className="favorite-tile-icon"
                                     size={23}
                                 />

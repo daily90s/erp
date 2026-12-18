@@ -1,5 +1,7 @@
 "use client";
 
+import Button from "@/components/common/Button";
+
 import {
     useEffect,
     useId,
@@ -342,17 +344,17 @@ export default function PasswordChangeCompleteModal({
                 {/* 하단 확인 버튼 영역 */}
                 <div className="mt-6 border-t border-slate-200 pt-4">
 
-                    <button
+                    <Button
                         ref={confirmButtonRef}
                         type="button"
                         disabled={confirming}
                         onClick={handleConfirm}
-                        className="btn-primary w-full disabled:cursor-not-allowed disabled:opacity-50"
+                        variant="primary" className="w-full disabled:cursor-not-allowed disabled:opacity-50"
                     >
                         {confirming
                             ? "이동 중..."
                             : "확인"}
-                    </button>
+                    </Button>
 
                 </div>
 

@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import "./globals.css";
-import "@/styles/common.css";
 
 export const metadata: Metadata = {
     title: "ERP System",

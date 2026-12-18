@@ -5,6 +5,8 @@ import {
     X,
 } from "lucide-react";
 
+import Button from "@/components/common/Button";
+
 import {
     useWorkspace,
 } from "@/features/workspace/context";
@@ -37,181 +39,72 @@ export default function WorkspaceTabs() {
 
 
     return (
-
-        <div
-            className="
-                flex min-w-0 shrink-0 items-end
-                gap-1 overflow-x-auto
-                border-b border-gray-200
-                bg-gray-100 px-3 pt-2
-            "
-            aria-label="업무 탭"
-        >
-
+        <nav className="erp-workspace-tabs" aria-label="업무 탭">
             {tabs.map((tab) => {
-
-                const isActive =
-                    activeTabId === tab.tabId;
-
+                const isActive = activeTabId === tab.tabId;
                 const status =
-                    tabStatuses[tab.tabId] ??
-                    DEFAULT_WORKSPACE_TAB_STATUS;
-
+                    tabStatuses[tab.tabId] ?? DEFAULT_WORKSPACE_TAB_STATUS;
 
                 return (
-
                     <div
                         key={tab.tabId}
-                        className={`
-                            flex h-10 shrink-0
-                            items-center rounded-t-md
-                            border border-b-0
-                            transition-colors
-
-                            ${isActive
-                            ? `
-                                    border-gray-200
-                                    bg-white
-                                    text-blue-700
-                                `
-                            : `
-                                    border-transparent
-                                    bg-gray-100
-                                    text-gray-600
-                                    hover:bg-gray-200
-                                `
-                        }
-                        `}
+                        className={`erp-workspace-tab${isActive ? " is-active" : ""}`}
                     >
-
-                        {/* 업무 탭 활성화 버튼 */}
+                        {/* 탭 활성화와 기존 업무 화면 상태 유지 */}
                         <button
                             type="button"
-                            onClick={() =>
-                                activateTab(tab.tabId)
-                            }
-                            aria-current={
-                                isActive
-                                    ? "page"
-                                    : undefined
-                            }
+                            onClick={() => activateTab(tab.tabId)}
+                            aria-current={isActive ? "page" : undefined}
                             title={tab.title}
-                            className={`
-                                flex h-full min-w-0
-                                items-center gap-2
-                                whitespace-nowrap
-                                text-sm
-                                ${tab.isPinned
-                                ? "px-4"
-                                : "pl-4 pr-2"
-                            }
-                                ${isActive
-                                ? "font-semibold"
-                                : "font-medium"
-                            }
-                            `}
+                            className={`erp-workspace-tab-label${tab.isPinned ? " is-pinned" : ""}`}
                         >
-
-                            {/* 홈 화면 아이콘 */}
                             {tab.type === "HOME" && (
-
-                                <Home
-                                    size={15}
-                                    aria-hidden="true"
-                                />
-
+                                <Home size={17} aria-hidden="true" />
                             )}
 
-
-                            {/* 업무 탭 명칭 */}
-                            <span>
+                            <span className="erp-workspace-tab-title">
                                 {tab.title}
                             </span>
 
-
                             {/* 미저장 변경사항 표시 */}
                             {status.isDirty && (
-
                                 <span
-                                    className="
-                                        h-2 w-2 shrink-0
-                                        rounded-full
-                                        bg-amber-500
-                                    "
+                                    className="erp-workspace-tab-dirty"
                                     title="저장되지 않은 변경사항"
+                                    role="img"
                                     aria-label="저장되지 않은 변경사항"
                                 />
-
                             )}
-
 
                             {/* 작업 진행 상태 표시 */}
                             {status.isSaving && (
-
                                 <span
-                                    className="
-                                        h-3 w-3 shrink-0
-                                        animate-spin
-                                        rounded-full
-                                        border-2
-                                        border-gray-300
-                                        border-t-blue-600
-                                    "
+                                    className="erp-workspace-tab-saving btn-spinner"
                                     title="작업 진행 중"
+                                    role="img"
                                     aria-label="작업 진행 중"
                                 />
-
                             )}
-
                         </button>
 
-
-                        {/* 업무 탭 종료 버튼 */}
+                        {/* 고정 탭은 종료할 수 없고 저장 중 종료도 제한한다. */}
                         {!tab.isPinned && (
-
-                            <button
-                                type="button"
+                            <Button
+                                variant="icon"
+                                className="erp-workspace-tab-close"
                                 disabled={status.isSaving}
-                                onClick={() =>
-                                    closeTab(tab.tabId)
-                                }
-                                title={
-                                    status.isSaving
-                                        ? "작업 진행 중"
-                                        : `${tab.title} 닫기`
-                                }
+                                onClick={() => closeTab(tab.tabId)}
+                                title={status.isSaving
+                                    ? "작업 진행 중"
+                                    : `${tab.title} 닫기`}
                                 aria-label={`${tab.title} 닫기`}
-                                className="
-                                    mr-2 flex h-6 w-6
-                                    shrink-0 items-center
-                                    justify-center
-                                    rounded
-                                    text-gray-400
-                                    transition-colors
-                                    hover:bg-gray-200
-                                    hover:text-gray-700
-                                    disabled:cursor-not-allowed
-                                    disabled:opacity-40
-                                "
                             >
-
-                                <X
-                                    size={14}
-                                    aria-hidden="true"
-                                />
-
-                            </button>
-
+                                <X size={15} aria-hidden="true" />
+                            </Button>
                         )}
-
                     </div>
-
                 );
-
             })}
-
-        </div>
-
+        </nav>
     );
-
 }

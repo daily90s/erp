@@ -1,5 +1,8 @@
 "use client";
 
+import Button from "@/components/common/Button";
+import Input from "@/components/common/Input";
+
 import { useId, useRef, useState, useLayoutEffect } from "react";
 import Script from "next/script";
 import { ADDRESS_DETAIL_MAX_LENGTH } from "@/lib/validation";
@@ -252,7 +255,7 @@ export default function AddressInput({
 
             {/* 우편번호 검색 */}
             <div className="flex gap-2">
-                <input
+                <Input
                     id={`${inputId}-postalCode`}
                     type="text"
                     autoComplete="postal-code"
@@ -260,24 +263,24 @@ export default function AddressInput({
                     placeholder="우편번호"
                     readOnly
                     aria-required={required}
-                    className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-slate-100 px-4 py-3 text-slate-600 outline-none"
+                    className="min-w-0 flex-1"
                 />
 
-                <button
+                <Button
                     type="button"
                     onClick={handleSearchAddress}
                     disabled={
                         disabled ||
                         !isPostcodeReady
                     }
-                    className="shrink-0 rounded-lg border border-blue-600 px-4 text-sm font-medium text-blue-600 transition hover:bg-blue-50 disabled:opacity-50"
+                    variant="edit" className="shrink-0"
                 >
                     주소 검색
-                </button>
+                </Button>
             </div>
 
             {/* 기본 주소 */}
-            <input
+            <Input
                 id={`${inputId}-address`}
                 aria-label="기본 주소"
                 type="text"
@@ -286,11 +289,10 @@ export default function AddressInput({
                 placeholder="기본 주소"
                 readOnly
                 aria-required={required}
-                className="w-full rounded-lg border border-slate-200 bg-slate-100 px-4 py-3 text-slate-600 outline-none"
             />
 
             {/* 상세 주소 */}
-            <input
+            <Input
                 ref={addressDetailRef}
                 id={`${inputId}-addressDetail`}
                 aria-label="상세 주소"
@@ -308,7 +310,6 @@ export default function AddressInput({
                 disabled={
                     disabled || !value.address
                 }
-                className="w-full rounded-lg border border-slate-300 px-4 py-3 text-slate-900 outline-none focus:border-blue-500 disabled:bg-slate-50"
             />
 
             {value.address && (

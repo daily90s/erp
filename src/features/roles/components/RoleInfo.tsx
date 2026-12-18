@@ -1,3 +1,5 @@
+import Button from "@/components/common/Button";
+
 import type { Role } from "../types";
 
 /**
@@ -46,13 +48,13 @@ export default function RoleInfo({
 
                     {/* 정보 수정 및 상태 변경 버튼 */}
                     {role && !loading && !error && canUpdate && (
-                        <button
+                        <Button
                             type="button"
-                            className="btn-edit"
+                            variant="edit"
                             onClick={() => onEdit(role)}
                         >
                             정보 수정
-                        </button>
+                        </Button>
                     )}
 
                     {/* 권한 삭제 버튼 */}
@@ -62,13 +64,13 @@ export default function RoleInfo({
                         canDelete &&
                         !role.is_system &&
                         !["ADMIN", "USER"].includes(role.role_code) && (
-                            <button
+                            <Button
                                 type="button"
-                                className="btn-danger"
+                                variant="danger"
                                 onClick={() => onDelete(role)}
                             >
                                 권한 삭제
-                            </button>
+                            </Button>
                         )}
 
                 </div>
