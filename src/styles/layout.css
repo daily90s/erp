@@ -553,3 +553,274 @@
         transition: none;
     }
 }
+
+
+/* =========================================================
+   공통 알림센터 / 실시간 Toast
+   기존 ERP 디자인 변수 및 공통 모달의 레이어 순서를 유지한다.
+   ========================================================= */
+
+.erp-notification-center {
+    position: relative;
+    flex-shrink: 0;
+}
+
+.erp-notification-trigger,
+.erp-notification-icon-button {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    color: var(--erp-text-secondary);
+    background: transparent;
+    border-radius: var(--erp-radius-md);
+    cursor: pointer;
+}
+
+.erp-notification-trigger {
+    position: relative;
+    width: var(--erp-button-height);
+    height: var(--erp-button-height);
+    border: 1px solid var(--erp-border);
+    background: var(--erp-surface);
+}
+
+.erp-notification-icon-button {
+    width: 32px;
+    height: 32px;
+    border: 0;
+}
+
+.erp-notification-trigger:hover,
+.erp-notification-icon-button:hover:not(:disabled) {
+    color: var(--erp-primary);
+    background: var(--erp-primary-light);
+}
+
+.erp-notification-center button:focus-visible {
+    outline: 2px solid var(--erp-border-focus);
+    outline-offset: 2px;
+}
+
+.erp-notification-center button:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+}
+
+/* 시각적 최대 개수는 99+이며 접근성 이름에는 전체 개수를 사용한다. */
+.erp-notification-count {
+    position: absolute;
+    top: -5px;
+    right: -7px;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 4px;
+    border: 2px solid var(--erp-surface);
+    border-radius: var(--erp-radius-full);
+    background: var(--erp-danger);
+    color: var(--erp-text-inverse);
+    font-size: 11px;
+    font-weight: var(--erp-font-weight-bold);
+    line-height: 16px;
+    text-align: center;
+}
+
+/* 업무 영역 위, 기존 모달 및 확인창 아래에 표시한다. */
+.erp-notification-panel {
+    position: absolute;
+    top: calc(100% + 12px);
+    right: 0;
+    z-index: 40;
+    display: flex;
+    flex-direction: column;
+    width: min(420px, calc(100vw - 24px));
+    max-height: min(620px, calc(100dvh - 100px));
+    overflow: hidden;
+    color: var(--erp-text);
+    background: var(--erp-surface);
+    border: 1px solid var(--erp-border);
+    border-radius: var(--erp-radius-xl);
+    box-shadow: var(--erp-shadow-modal);
+}
+
+.erp-notification-panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--erp-border-light);
+}
+
+.erp-notification-heading,
+.erp-notification-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.erp-notification-heading {
+    flex-wrap: wrap;
+}
+
+.erp-notification-heading h2 {
+    margin: 0;
+    color: var(--erp-text-heading);
+    font-size: var(--erp-font-size-lg);
+    font-weight: var(--erp-font-weight-bold);
+}
+
+.erp-notification-heading span {
+    color: var(--erp-primary);
+    font-size: var(--erp-font-size-sm);
+    white-space: nowrap;
+}
+
+.erp-notification-text-button {
+    color: var(--erp-primary);
+    border: 0;
+    background: transparent;
+    font-size: var(--erp-font-size-sm);
+    font-weight: var(--erp-font-weight-medium);
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.erp-notification-list {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.erp-notification-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--erp-border-light);
+}
+
+.erp-notification-row.is-unread {
+    background: var(--erp-primary-light);
+}
+
+.erp-notification-row:hover {
+    background: var(--erp-surface-hover);
+}
+
+.erp-notification-symbol {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 38px;
+    height: 38px;
+    color: var(--erp-primary);
+    background: var(--erp-surface-muted);
+    border-radius: var(--erp-radius-lg);
+}
+
+.erp-notification-row-body,
+.erp-notification-toast-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    color: var(--erp-text);
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+}
+
+.erp-notification-row-body strong,
+.erp-notification-toast-body strong {
+    font-size: var(--erp-font-size-base);
+    color: var(--erp-text-heading);
+    font-weight: var(--erp-font-weight-semibold);
+}
+
+.erp-notification-row-body span,
+.erp-notification-toast-body span {
+    color: var(--erp-text-secondary);
+    font-size: var(--erp-font-size-base);
+    white-space: pre-wrap;
+}
+
+.erp-notification-row-body time {
+    color: var(--erp-text-muted);
+    font-size: var(--erp-font-size-sm);
+}
+
+.erp-notification-empty {
+    padding: 40px 16px;
+    color: var(--erp-text-muted);
+    text-align: center;
+    font-size: var(--erp-font-size-base);
+}
+
+.erp-notification-error {
+    padding: 10px 16px;
+    color: var(--erp-danger);
+    background: var(--erp-danger-background);
+    font-size: var(--erp-font-size-sm);
+}
+
+.erp-notification-more {
+    padding: 12px;
+    border: 0;
+    background: var(--erp-surface);
+    color: var(--erp-primary);
+    font-size: var(--erp-font-size-base);
+    cursor: pointer;
+}
+
+/* 최신 알림을 위에 배치하고 팝업 외부 업무 클릭을 막지 않는다. */
+.erp-notification-toasts {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    z-index: 45;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: min(400px, calc(100vw - 48px));
+    pointer-events: none;
+}
+
+.erp-notification-toast {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 16px;
+    color: var(--erp-text);
+    background: var(--erp-surface);
+    border: 1px solid var(--erp-border);
+    border-left: 4px solid var(--erp-primary);
+    border-radius: var(--erp-radius-xl);
+    box-shadow: var(--erp-shadow-md);
+    pointer-events: auto;
+}
+
+.erp-notification-toast-body span {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+}
+
+@media (max-width: 720px) {
+    .erp-notification-panel {
+        position: fixed;
+        top: calc(var(--erp-header-height) + 8px);
+        right: 12px;
+    }
+
+    .erp-notification-toasts {
+        right: 12px;
+        bottom: 12px;
+        width: min(400px, calc(100vw - 24px));
+    }
+}

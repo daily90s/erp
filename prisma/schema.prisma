@@ -72,6 +72,10 @@ model employees {
   holidays_holidays_create_userToemployees                                             holidays[]                       @relation("holidays_create_userToemployees")
   holidays_holidays_update_userToemployees                                             holidays[]                       @relation("holidays_update_userToemployees")
   identity_verifications                                                               identity_verifications[]
+  notification_recipients_notification_recipients_create_userToemployees               notification_recipients[]        @relation("notification_recipients_create_userToemployees")
+  notification_recipients_notification_recipients_update_userToemployees               notification_recipients[]        @relation("notification_recipients_update_userToemployees")
+  notifications_notifications_create_userToemployees                                   notifications[]                  @relation("notifications_create_userToemployees")
+  notifications_notifications_update_userToemployees                                   notifications[]                  @relation("notifications_update_userToemployees")
   schedule_attendee_responses_schedule_attendee_responses_create_userToemployees       schedule_attendee_responses[]    @relation("schedule_attendee_responses_create_userToemployees")
   schedule_attendee_responses_schedule_attendee_responses_update_userToemployees       schedule_attendee_responses[]    @relation("schedule_attendee_responses_update_userToemployees")
   schedule_attendees_schedule_attendees_create_userToemployees                         schedule_attendees[]             @relation("schedule_attendees_create_userToemployees")
@@ -144,6 +148,7 @@ model users {
   update_user               Int?
   update_dt                 DateTime?                   @db.DateTime(0)
   employee_basic_info       employee_basic_info?
+  notification_recipients   notification_recipients[]
   user_consents             user_consents[]
   user_favorite_menus       user_favorite_menus[]
   user_permission_overrides user_permission_overrides[]
@@ -485,4 +490,46 @@ model user_favorite_menus {
   @@index([create_user], map: "idx_user_favorite_menus_create_user")
   @@index([menu_id], map: "idx_user_favorite_menus_menu")
   @@index([update_user], map: "idx_user_favorite_menus_update_user")
+}
+
+model notification_recipients {
+  notification_id                                          Int
+  user_id                                                  Int
+  read_dt                                                  DateTime?     @db.DateTime(0)
+  create_user                                              Int?
+  create_dt                                                DateTime      @default(now()) @db.DateTime(0)
+  update_user                                              Int?
+  update_dt                                                DateTime?     @db.DateTime(0)
+  employees_notification_recipients_create_userToemployees employees?    @relation("notification_recipients_create_userToemployees", fields: [create_user], references: [employee_id], onDelete: Restrict, onUpdate: Restrict, map: "fk_notification_recipients_create_user")
+  notifications                                            notifications @relation(fields: [notification_id], references: [notification_id], onUpdate: Restrict, map: "fk_notification_recipients_notification")
+  employees_notification_recipients_update_userToemployees employees?    @relation("notification_recipients_update_userToemployees", fields: [update_user], references: [employee_id], onDelete: Restrict, onUpdate: Restrict, map: "fk_notification_recipients_update_user")
+  users                                                    users         @relation(fields: [user_id], references: [user_id], onUpdate: Restrict, map: "fk_notification_recipients_user")
+
+  @@id([notification_id, user_id])
+  @@index([create_user], map: "idx_notification_recipients_create_user")
+  @@index([update_user], map: "idx_notification_recipients_update_user")
+  @@index([user_id, notification_id], map: "idx_notification_recipients_user_notification")
+  @@index([user_id, read_dt, notification_id], map: "idx_notification_recipients_user_read")
+}
+
+model notifications {
+  notification_id                                Int                       @id @default(autoincrement())
+  notification_type                              String                    @db.VarChar(50)
+  notification_title                             String                    @db.VarChar(200)
+  notification_message                           String                    @db.Text
+  source_type                                    String?                   @db.VarChar(50)
+  source_id                                      Int?
+  target_path                                    String?                   @db.VarChar(255)
+  create_user                                    Int?
+  create_dt                                      DateTime                  @default(now()) @db.DateTime(0)
+  update_user                                    Int?
+  update_dt                                      DateTime?                 @db.DateTime(0)
+  notification_recipients                        notification_recipients[]
+  employees_notifications_create_userToemployees employees?                @relation("notifications_create_userToemployees", fields: [create_user], references: [employee_id], onDelete: Restrict, onUpdate: Restrict, map: "fk_notifications_create_user")
+  employees_notifications_update_userToemployees employees?                @relation("notifications_update_userToemployees", fields: [update_user], references: [employee_id], onDelete: Restrict, onUpdate: Restrict, map: "fk_notifications_update_user")
+
+  @@index([create_dt], map: "idx_notifications_create_dt")
+  @@index([create_user], map: "idx_notifications_create_user")
+  @@index([source_type, source_id], map: "idx_notifications_source")
+  @@index([update_user], map: "idx_notifications_update_user")
 }

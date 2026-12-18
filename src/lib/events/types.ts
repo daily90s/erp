@@ -13,6 +13,7 @@ export const ERP_EVENT_TYPES = {
     PERMISSION_CHANGED: "permission-changed",
     AUTH_INVALIDATED: "auth-invalidated",
     SCHEDULE_CHANGED: "schedule-changed",
+    NOTIFICATION_CHANGED: "notification-changed",
 } as const;
 
 /**
@@ -55,6 +56,9 @@ export interface ErpEventDataMap {
 
     [ERP_EVENT_TYPES.SCHEDULE_CHANGED]:
         ScheduleChangedEventData;
+
+    [ERP_EVENT_TYPES.NOTIFICATION_CHANGED]:
+        NotificationChangedEventData;
 }
 
 /**
@@ -99,3 +103,14 @@ export type ErpEvent = {
 export interface ScheduleChangedEventData {
     changedAt: string;
 }
+
+/**
+ * 공통 알림 변경 이벤트
+ *
+ * 실제 본문과 수신자 정보는 전송하지 않는다.
+ * 신규 생성, 읽음 처리, Redis 복구를 구분하여
+ * 브라우저의 알림 목록 재조회 및 팝업 표시를 제어한다.
+ */
+export type NotificationChangedEventData =
+    | { action: "CREATED"; notificationId: number; changedAt: string }
+    | { action: "READ" | "RESYNC"; changedAt: string };

@@ -169,6 +169,27 @@ function isValidErpEvent(
                 )
             );
 
+        case ERP_EVENT_TYPES.NOTIFICATION_CHANGED:
+            // 일반 변경은 지정된 사용자에게만 전달한다.
+            // RESYNC는 실제 본문이 없는 재조회 신호이므로 전체 전달도 허용한다.
+            return (
+                typeof value.data.changedAt === "string" &&
+                Number.isFinite(Date.parse(value.data.changedAt)) &&
+                (
+                    (value.data.action === "RESYNC") ||
+                    (
+                        value.target.scope === "USERS" &&
+                        (
+                            value.data.action === "READ" ||
+                            (
+                                value.data.action === "CREATED" &&
+                                isValidUserId(value.data.notificationId)
+                            )
+                        )
+                    )
+                )
+            );
+
         /**
          * 인증 무효화 이벤트 검증
          *
@@ -478,6 +499,15 @@ function refreshUsersAfterSubscriptionRecovery(): void {
     broadcastSseEvent({
         type: ERP_EVENT_TYPES.SCHEDULE_CHANGED,
         data: {
+            changedAt: new Date().toISOString(),
+        },
+    });
+
+    // Redis 장애 중 누락된 알림은 MySQL에서 다시 조회한다.
+    broadcastSseEvent({
+        type: ERP_EVENT_TYPES.NOTIFICATION_CHANGED,
+        data: {
+            action: "RESYNC",
             changedAt: new Date().toISOString(),
         },
     });
@@ -990,5 +1020,33 @@ export async function publishAuthInvalidatedEvent(
             "[ERP Events] Redis 인증 무효화 이벤트 발행 실패:",
             error
         );
+    }
+}
+
+/**
+ * 공통 알림 이벤트 발행
+ *
+ * 알림/읽음 DB 작업이 커밋된 이후 호출한다.
+ * Redis 장애가 이미 완료된 DB 저장을 실패로 바꾸지 않는다.
+ * Redis 메시지는 500명 단위로 나누어 전송한다.
+ */
+export async function publishNotificationChangedEvent(
+    userIds: readonly number[],
+    data: import("@/lib/events/types").NotificationChangedEventData,
+): Promise<void> {
+    const ids = [...new Set(userIds)];
+    for (let offset = 0; offset < ids.length; offset += 500) {
+        try {
+            await publishErpEvent({
+                type: ERP_EVENT_TYPES.NOTIFICATION_CHANGED,
+                target: { scope: "USERS", userIds: ids.slice(offset, offset + 500) },
+                data,
+            });
+        } catch (error) {
+            console.error("[ERP Events] 알림 변경 이벤트 발행 실패:", error);
+            // 연결 장애 상태에서 나머지 배치까지 연속 대기하지 않는다.
+            // DB에 저장된 알림은 재연결 또는 주기적인 조회로 복구한다.
+            return;
+        }
     }
 }
