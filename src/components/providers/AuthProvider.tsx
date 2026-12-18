@@ -61,9 +61,13 @@ const PASSWORD_CHANGE_AUTH_CHECK_FAILED_MESSAGE =
  * GET /api/auth/current-user 응답 데이터
  */
 export interface CurrentUser {
+
+    // 사용자와 연결된 사원 정보
     userId: number;
     employeeId: number;
     employeeName: string;
+    employeeNumber: string;
+    departmentName: string;
 
     // 사용자의 유효 권한 코드 목록
     roles: string[];
@@ -285,6 +289,12 @@ function isCurrentUser(
 
         "employeeName" in value &&
         typeof value.employeeName === "string" &&
+
+        "employeeNumber" in value &&
+        typeof value.employeeNumber === "string" &&
+
+        "departmentName" in value &&
+        typeof value.departmentName === "string" &&
 
         "roles" in value &&
         isStringArray(value.roles) &&

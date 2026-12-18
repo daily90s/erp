@@ -1,69 +1,54 @@
-import Image from "next/image";
+"use client";
 
+import { useAuth } from "@/components/providers/AuthProvider";
+
+import DashboardGreeting
+    from "@/features/dashboard/components/DashboardGreeting";
+
+import FavoriteMenuPanel
+    from "@/features/favorite-menus/components/FavoriteMenuPanel";
+
+import TodaySchedulePanel
+    from "@/features/dashboard/components/TodaySchedulePanel";
+
+import SystemStatusPanel
+    from "@/features/dashboard/components/SystemStatusPanel";
+
+import "@/features/dashboard/dashboard.css";
+
+/**
+ * 홈 화면
+ */
 export default function Home() {
-  return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
+    // 로그인 사용자 정보 및 상세 기능 권한 조회
+    const { user, loading, hasPermission } = useAuth();
+
+    // 인증 확인 중이거나 로그인 사용자가 없으면 홈 콘텐츠를 표시하지 않는다.
+    if (loading || !user) {
+        return null;
+    }
+
+    return (
+        <div className="home-dashboard">
+            {/* 홈 상단 날짜 및 사용자 기본 정보 */}
+            <DashboardGreeting user={user} />
+
+            {/* 사용자별 빠른 메뉴 (로그인 사용자 변경 시 상태 초기화) */}
+            <FavoriteMenuPanel
+                key={"favorites-" + user.userId}
+                user={user}
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+
+            {/* 사용자 권한에 따른 오늘의 일정 */}
+            <TodaySchedulePanel
+                key={"today-" + user.userId}
+                user={user}
+            />
+
+            {/* 시스템 상태 조회 권한 보유자에게만 표시 (API에서도 동일한 권한 검증) */}
+            {hasPermission("DASHBOARD_SYSTEM_STATUS_READ") && (
+                <SystemStatusPanel key={"status-" + user.userId} />
+            )}
         </div>
-      </main>
-    </div>
-  );
+    );
 }

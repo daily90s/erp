@@ -84,6 +84,8 @@ model employees {
   schedules_schedules_create_userToemployees                                           schedules[]                      @relation("schedules_create_userToemployees")
   schedules_schedules_employee_idToemployees                                           schedules[]                      @relation("schedules_employee_idToemployees")
   schedules_schedules_update_userToemployees                                           schedules[]                      @relation("schedules_update_userToemployees")
+  user_favorite_menus_user_favorite_menus_create_userToemployees                       user_favorite_menus[]            @relation("user_favorite_menus_create_userToemployees")
+  user_favorite_menus_user_favorite_menus_update_userToemployees                       user_favorite_menus[]            @relation("user_favorite_menus_update_userToemployees")
   user_permission_overrides_user_permission_overrides_create_userToemployees           user_permission_overrides[]      @relation("user_permission_overrides_create_userToemployees")
   user_permission_overrides_user_permission_overrides_update_userToemployees           user_permission_overrides[]      @relation("user_permission_overrides_update_userToemployees")
   users                                                                                users?
@@ -143,6 +145,7 @@ model users {
   update_dt                 DateTime?                   @db.DateTime(0)
   employee_basic_info       employee_basic_info?
   user_consents             user_consents[]
+  user_favorite_menus       user_favorite_menus[]
   user_permission_overrides user_permission_overrides[]
   user_roles                user_roles[]
   employees                 employees                   @relation(fields: [employee_id], references: [employee_id], onUpdate: Restrict, map: "fk_users_employee")
@@ -217,22 +220,23 @@ model identity_verifications {
 }
 
 model menus {
-  menu_id        Int           @id @default(autoincrement())
-  parent_menu_id Int?
-  menu_code      String        @unique(map: "uq_menus_code") @db.VarChar(50)
-  menu_name      String        @db.VarChar(100)
-  menu_path      String?       @unique(map: "uq_menus_path") @db.VarChar(255)
-  menu_icon      String?       @db.VarChar(100)
-  sort_order     Int           @default(0)
-  use_yn         String        @default("Y") @db.Char(1)
-  create_user    Int?
-  create_dt      DateTime      @default(now()) @db.DateTime(0)
-  update_user    Int?
-  update_dt      DateTime?     @db.DateTime(0)
-  menus          menus?        @relation("menusTomenus", fields: [parent_menu_id], references: [menu_id], onDelete: Restrict, onUpdate: Restrict, map: "fk_menus_parent")
-  other_menus    menus[]       @relation("menusTomenus")
-  permissions    permissions[]
-  role_menus     role_menus[]
+  menu_id             Int                   @id @default(autoincrement())
+  parent_menu_id      Int?
+  menu_code           String                @unique(map: "uq_menus_code") @db.VarChar(50)
+  menu_name           String                @db.VarChar(100)
+  menu_path           String?               @unique(map: "uq_menus_path") @db.VarChar(255)
+  menu_icon           String?               @db.VarChar(100)
+  sort_order          Int                   @default(0)
+  use_yn              String                @default("Y") @db.Char(1)
+  create_user         Int?
+  create_dt           DateTime              @default(now()) @db.DateTime(0)
+  update_user         Int?
+  update_dt           DateTime?             @db.DateTime(0)
+  menus               menus?                @relation("menusTomenus", fields: [parent_menu_id], references: [menu_id], onDelete: Restrict, onUpdate: Restrict, map: "fk_menus_parent")
+  other_menus         menus[]               @relation("menusTomenus")
+  permissions         permissions[]
+  role_menus          role_menus[]
+  user_favorite_menus user_favorite_menus[]
 
   @@unique([parent_menu_id, menu_name], map: "uq_menus_parent_name")
   @@index([parent_menu_id], map: "idx_menus_parent")
@@ -460,4 +464,25 @@ model schedule_recurrences {
   @@index([create_user], map: "idx_recurrences_create_user")
   @@index([repeat_until], map: "idx_recurrences_until")
   @@index([update_user], map: "idx_recurrences_update_user")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model user_favorite_menus {
+  user_id                                              Int
+  menu_id                                              Int
+  sort_order                                           Int
+  create_user                                          Int?
+  create_dt                                            DateTime   @default(now()) @db.DateTime(0)
+  update_user                                          Int?
+  update_dt                                            DateTime?  @db.DateTime(0)
+  employees_user_favorite_menus_create_userToemployees employees? @relation("user_favorite_menus_create_userToemployees", fields: [create_user], references: [employee_id], onDelete: Restrict, onUpdate: Restrict, map: "fk_user_favorite_menus_create_user")
+  menus                                                menus      @relation(fields: [menu_id], references: [menu_id], onUpdate: Restrict, map: "fk_user_favorite_menus_menu")
+  employees_user_favorite_menus_update_userToemployees employees? @relation("user_favorite_menus_update_userToemployees", fields: [update_user], references: [employee_id], onDelete: Restrict, onUpdate: Restrict, map: "fk_user_favorite_menus_update_user")
+  users                                                users      @relation(fields: [user_id], references: [user_id], onUpdate: Restrict, map: "fk_user_favorite_menus_user")
+
+  @@id([user_id, menu_id])
+  @@unique([user_id, sort_order], map: "uq_user_favorite_menus_order")
+  @@index([create_user], map: "idx_user_favorite_menus_create_user")
+  @@index([menu_id], map: "idx_user_favorite_menus_menu")
+  @@index([update_user], map: "idx_user_favorite_menus_update_user")
 }

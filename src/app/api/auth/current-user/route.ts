@@ -52,8 +52,7 @@ export async function GET(request: NextRequest) {
         /**
          * 인증된 사용자와 연결된 사원 정보 조회
          *
-         * 사용자 ID 및 사원 ID는 공통 인증 결과를 사용하며,
-         * 화면에 표시할 사원명만 추가로 조회합니다.
+         * 홈 및 공통 화면에 필요한 사원명, 사번, 부서명을 조회합니다.
          */
         const employee = await prisma.employees.findUnique({
             where: {
@@ -61,6 +60,12 @@ export async function GET(request: NextRequest) {
             },
             select: {
                 employee_name: true,
+                employee_number: true,
+                departments: {
+                    select: {
+                        department_name: true,
+                    },
+                },
             },
         });
 
@@ -89,6 +94,8 @@ export async function GET(request: NextRequest) {
                 // 사용자와 연결된 사원 정보
                 employeeId: user.employeeId,
                 employeeName: employee.employee_name,
+                employeeNumber: employee.employee_number,
+                departmentName: employee.departments.department_name,
 
                 // 직접 부여 및 상속을 통해 획득한 유효 권한 코드 목록
                 roles: effectivePermissions.roles,

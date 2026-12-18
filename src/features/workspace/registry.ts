@@ -1,6 +1,7 @@
 import type { ComponentType } from "react";
 
 import HomePage from "@/app/(main)/page";
+import SchedulesPage from "@/app/(main)/schedules/page";
 import EmployeesPage from "@/app/(main)/employees/page";
 import DepartmentsPage from "@/app/(main)/departments/page";
 import UsersPage from "@/app/(main)/users/page";
@@ -12,7 +13,6 @@ import RolePermissionsPage from "@/app/(main)/role-permissions/page";
 import UserRolesPage from "@/app/(main)/user-roles/page";
 import UserPermissionsPage from "@/app/(main)/user-permissions/page";
 import ProfilePage from "@/app/(main)/profile/page";
-
 import { normalizeWorkspacePath } from "./policy";
 
 
@@ -28,6 +28,8 @@ const WORKSPACE_PAGE_REGISTRY:
     Readonly<Record<string, ComponentType>> = Object.freeze({
 
     "/": HomePage,
+
+    "/schedules": SchedulesPage,
 
     "/employees": EmployeesPage,
 
