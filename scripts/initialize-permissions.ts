@@ -48,11 +48,11 @@ interface MenuDefinition {
 const INITIAL_MENUS: MenuDefinition[] = [
 
     // ==================================================
-    // 대시보드
+    // 홈
     // ==================================================
     {
         menuCode: "DASHBOARD",
-        menuName: "대시보드",
+        menuName: "홈",
         menuPath: "/",
         parentMenuCode: null,
         menuIcon: "House",
@@ -61,16 +61,22 @@ const INITIAL_MENUS: MenuDefinition[] = [
             {
                 code: "DASHBOARD_READ",
                 name: "조회",
-                description: "대시보드 조회",
+                description: "홈 조회",
                 sortOrder: 10,
                 securityLevel: "GENERAL",
+            },
+            {
+                code: "DASHBOARD_SYSTEM_STATUS_READ",
+                name: "시스템 상태 조회",
+                description: "시스템 연결 상태 조회",
+                sortOrder: 20,
             },
         ],
     },
 
     // ==================================================
-// 일정 관리
-// ==================================================
+    // 일정 관리
+    // ==================================================
     {
         menuCode: "SCHEDULE",
         menuName: "일정 관리",

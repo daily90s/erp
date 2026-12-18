@@ -1,0 +1,72 @@
+/* 홈 전체 화면: 상단 사용자 정보, 주요 기능 2열, 하단 시스템 상태 */
+.home-dashboard {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    align-items: stretch;
+    gap: 20px;
+    padding: 24px;
+    min-width: 0;
+    width: 100%;
+}
+
+/* 사용자 정보 및 날짜를 표시하는 전체 너비의 흰색 카드 */
+.dashboard-greeting {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 20px;
+    min-width: 0;
+    padding: 22px 24px;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    background: #fff;
+}
+
+/* 사용자 정보 세로 정렬 */
+.dashboard-greeting-info {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    min-width: 0;
+}
+
+/* 카드 우측 날짜 및 캘린더 아이콘 */
+.dashboard-greeting-date {
+    margin: 0;
+    color: #475569;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 19px;
+    font-weight: 600;
+}
+
+/* 사용자 인사말 */
+.dashboard-greeting-title {
+    margin: 0;
+    color: #0f172a;
+    font-size: clamp(25px, 2.1vw, 34px);
+    font-weight: 700;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+
+/* 소속 부서와 사번 */
+.dashboard-greeting-detail {
+    margin: 0;
+    color: #475569;
+    font-size: 16px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+/* 사이드바를 제외한 화면 너비가 좁을 때는 주요 기능을 한 열로 표시한다. */
+@media (max-width: 1250px) {
+    .home-dashboard {
+        grid-template-columns: minmax(0, 1fr);
+        padding: 18px;
+        gap: 16px;
+    }
+}
