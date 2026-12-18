@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { LogOut, UserRound } from "lucide-react";
 import Button from "@/components/common/Button";
+import NotificationCenter from "@/features/notifications/components/NotificationCenter";
+import { clearNotificationSession } from "@/features/notifications/policy";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { useWorkspace } from "@/features/workspace/context";
 import { WORKSPACE_PROFILE_PATH } from "@/features/workspace/policy";
@@ -76,6 +78,11 @@ export default function Header() {
                 );
             }
 
+            // 다음 로그인에서는 최신 미읽음 알림을 다시 표시한다.
+            if (user) {
+                clearNotificationSession(user.userId);
+            }
+
             router.replace("/login");
             router.refresh();
 
@@ -98,6 +105,9 @@ export default function Header() {
 
             {/* 사용자 정보 및 계정 관련 작업 */}
             <div className="erp-header-actions">
+
+                {/* 사용자별 알림센터 및 실시간 Toast */}
+                {user && <NotificationCenter key={user.userId} user={user} />}
 
                 {/* 내 정보 탭을 여는 명확한 버튼 */}
                 <button

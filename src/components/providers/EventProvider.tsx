@@ -545,6 +545,45 @@ export function EventProvider({
         }
 
         /**
+         * 알림 변경 이벤트 수신
+         * 사용자별 알림 내용은 인증된 API에서 조회한다.
+         */
+        function handleNotificationChanged(event: MessageEvent<string>): void {
+            if (disposed || event.currentTarget !== eventSourceRef.current) {
+                return;
+            }
+
+            try {
+                const data: unknown = JSON.parse(event.data);
+                if (
+                    typeof data !== "object" || data === null ||
+                    !("changedAt" in data) || typeof data.changedAt !== "string" ||
+                    !Number.isFinite(Date.parse(data.changedAt)) ||
+                    !("action" in data)
+                ) {
+                    return;
+                }
+
+                if (data.action === "CREATED") {
+                    if (
+                        !("notificationId" in data) ||
+                        typeof data.notificationId !== "number" ||
+                        !Number.isSafeInteger(data.notificationId) ||
+                        data.notificationId <= 0
+                    ) {
+                        return;
+                    }
+                } else if (data.action !== "READ" && data.action !== "RESYNC") {
+                    return;
+                }
+
+                dispatchEvent(ERP_EVENT_TYPES.NOTIFICATION_CHANGED, data);
+            } catch (error) {
+                console.error("[EventProvider] 알림 변경 이벤트 파싱 오류:", error);
+            }
+        }
+
+        /**
          * 인증 무효화 이벤트 수신
          *
          * 비밀번호 변경, 비밀번호 초기화 및
@@ -667,6 +706,12 @@ export function EventProvider({
             eventSource.removeEventListener(
                 ERP_EVENT_TYPES.SCHEDULE_CHANGED,
                 handleScheduleChanged
+            );
+
+            // 알림 이벤트 리스너 제거
+            eventSource.removeEventListener(
+                ERP_EVENT_TYPES.NOTIFICATION_CHANGED,
+                handleNotificationChanged,
             );
 
             /**
@@ -1080,6 +1125,12 @@ export function EventProvider({
                 eventSource.addEventListener(
                     ERP_EVENT_TYPES.SCHEDULE_CHANGED,
                     handleScheduleChanged
+                );
+
+                // 기존 SSE 연결에 공통 알림 이벤트 등록
+                eventSource.addEventListener(
+                    ERP_EVENT_TYPES.NOTIFICATION_CHANGED,
+                    handleNotificationChanged,
                 );
 
             } catch (error) {
