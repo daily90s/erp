@@ -1,5 +1,8 @@
 "use client";
 
+import Button from "@/components/common/Button";
+import PageHeader from "@/components/common/PageHeader";
+
 import {
     useEffect,
     useMemo,
@@ -685,121 +688,77 @@ export default function RolePermissionsPage() {
         <div className="space-y-5">
 
             {/* 페이지 제목 및 작업 버튼 */}
-            <div
-                className="
-                    flex items-center
-                    justify-between
-                "
-            >
-
-                <div>
-
-                    <h1
+            <PageHeader
+                title="역할별 상세 권한 설정"
+                description="역할에 부여된 메뉴별 상세 기능 권한을 설정합니다."
+                actions={
+                    <div
                         className="
-                            text-2xl font-bold
-                            text-slate-800
+                            flex items-center gap-2
                         "
                     >
-                        역할별 상세 권한 설정
-                    </h1>
 
-                    <p
-                        className="
-                            mt-1 text-sm
-                            text-slate-500
-                        "
-                    >
-                        역할에 부여된 메뉴별 상세 기능 권한을 설정합니다.
-                    </p>
+                        {/* 변경사항 개수 */}
+                        {hasChanges && (
 
-                </div>
+                            <span
+                                className="
+                                    mr-2 text-sm
+                                    text-blue-600
+                                "
+                            >
+                                변경사항 {changedCount}건
+                            </span>
 
-                <div
-                    className="
-                        flex items-center gap-2
-                    "
-                >
+                        )}
 
-                    {/* 변경사항 개수 */}
-                    {hasChanges && (
-
-                        <span
-                            className="
-                                mr-2 text-sm
-                                text-blue-600
-                            "
+                        {/* 취소 버튼 */}
+                        <Button
+                            type="button"
+                            onClick={handleCancel}
+                            disabled={
+                                !hasChanges ||
+                                saving ||
+                                detailLoading
+                            }
+                            variant="secondary" className="gap-2"
                         >
-                            변경사항 {changedCount}건
-                        </span>
 
-                    )}
+                            <RotateCcw size={16} />
 
-                    {/* 취소 버튼 */}
-                    <button
-                        type="button"
-                        onClick={handleCancel}
-                        disabled={
-                            !hasChanges ||
-                            saving ||
-                            detailLoading
-                        }
-                        className="
-                            flex h-10 items-center
-                            gap-2 rounded-md
-                            border border-slate-300
-                            bg-white px-4
-                            text-sm font-medium
-                            text-slate-700
-                            hover:bg-slate-50
-                            disabled:cursor-not-allowed
-                            disabled:opacity-50
-                        "
-                    >
+                            취소
 
-                        <RotateCcw size={16} />
+                        </Button>
 
-                        취소
+                        {/* 저장 버튼 */}
+                        <Button
+                            type="button"
+                            onClick={() => {
+                                void handleSave();
+                            }}
+                            disabled={
+                                authLoading ||
+                                !canUpdate ||
+                                !hasChanges ||
+                                !configuration ||
+                                saving ||
+                                detailLoading
+                            }
+                            variant="primary" className="gap-2"
+                        >
 
-                    </button>
+                            <Save size={16} />
 
-                    {/* 저장 버튼 */}
-                    <button
-                        type="button"
-                        onClick={() => {
-                            void handleSave();
-                        }}
-                        disabled={
-                            authLoading ||
-                            !canUpdate ||
-                            !hasChanges ||
-                            !configuration ||
-                            saving ||
-                            detailLoading
-                        }
-                        className="
-                            flex h-10 items-center
-                            gap-2 rounded-md
-                            bg-blue-600 px-4
-                            text-sm font-medium
-                            text-white
-                            hover:bg-blue-700
-                            disabled:cursor-not-allowed
-                            disabled:opacity-50
-                        "
-                    >
+                            {saving
+                                ? "저장 중..."
+                                : "저장"
+                            }
 
-                        <Save size={16} />
+                        </Button>
 
-                        {saving
-                            ? "저장 중..."
-                            : "저장"
-                        }
-
-                    </button>
-
-                </div>
-
-            </div>
+                    </div>
+                }
+            />
 
             {/* 오류 메시지 */}
             {error && (
@@ -1357,7 +1316,6 @@ export default function RolePermissionsPage() {
                 loading={
                     detailLoading
                 }
-
             />
 
         </div>

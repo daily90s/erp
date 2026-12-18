@@ -1,5 +1,8 @@
 "use client";
 
+import Button from "@/components/common/Button";
+import PageHeader from "@/components/common/PageHeader";
+
 import {
     useEffect,
     useMemo,
@@ -837,36 +840,26 @@ export default function RoleMenusPage() {
         <div className="flex min-w-0 flex-col gap-4">
 
             {/* 페이지 제목 및 재조회 */}
-            <div className="flex items-center justify-between gap-3">
+            <PageHeader
+                title="메뉴 접근 권한 관리"
+                description="권한별로 접근할 수 있는 메뉴를 설정합니다."
+                actions={
+                    <Button
+                        type="button"
+                        onClick={handleReload}
+                        disabled={
+                            saving ||
+                            listLoading ||
+                            detailLoading
+                        }
+                        variant="secondary" className="inline-flex items-center gap-2 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                        <RotateCcw size={16} />
 
-                <div>
-
-                    <h1 className="text-2xl font-bold text-gray-900">
-                        메뉴 접근 권한 관리
-                    </h1>
-
-                    <p className="mt-1 text-sm text-gray-500">
-                        권한별로 접근할 수 있는 메뉴를 설정합니다.
-                    </p>
-
-                </div>
-
-                <button
-                    type="button"
-                    onClick={handleReload}
-                    disabled={
-                        saving ||
-                        listLoading ||
-                        detailLoading
-                    }
-                    className="btn-secondary inline-flex items-center gap-2 disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                    <RotateCcw size={16} />
-
-                    다시 조회
-                </button>
-
-            </div>
+                        다시 조회
+                    </Button>
+                }
+            />
 
             {/* 권한 목록 조회 오류 */}
             {listError && (
@@ -1180,7 +1173,6 @@ export default function RoleMenusPage() {
                         onSave={
                             handleSave
                         }
-
                     />
 
                 </div>

@@ -494,20 +494,10 @@ export default function RegisterForm({
     }
 
     return (
-        <div className="flex min-h-screen items-center justify-center bg-slate-100 px-4 py-8">
+        <div className="auth-screen auth-screen--register">
 
-            <div className="w-full max-w-2xl rounded-xl bg-white p-10 shadow-lg">
+            <div className="auth-card auth-card--wide">
 
-                {/* 화면 제목 */}
-                <div className="mb-8 text-center">
-                    <h1 className="text-3xl font-bold text-slate-900">
-                        ERP SYSTEM
-                    </h1>
-
-                    <p className="mt-2 text-sm text-slate-500">
-                        사내 통합관리 시스템
-                    </p>
-                </div>
 
                 {/* 회원가입 진행 단계 */}
                 <div className="mb-8 flex items-center justify-between">
@@ -548,9 +538,9 @@ export default function RegisterForm({
 
                 {/* 회원가입 안내 */}
                 <div className="mb-6 text-center">
-                    <h2 className="text-xl font-semibold text-slate-900">
+                    <h1 className="auth-section-title">
                         회원가입 정보 입력
-                    </h2>
+                    </h1>
 
                     <p className="mt-2 text-sm text-slate-500">
                         사원 정보를 확인하고 회원가입 정보를 입력해 주세요.
@@ -898,7 +888,7 @@ export default function RegisterForm({
                     <button
                         type="submit"
                         disabled={!canRegister}
-                        className="w-full rounded-lg bg-blue-600 py-3 font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                        className="auth-primary-button"
                     >
                         {isLoading
                             ? "회원가입 처리 중..."

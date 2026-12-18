@@ -1,5 +1,8 @@
 "use client";
 
+import EmptyState from "@/components/common/EmptyState";
+import StatusBadge from "@/components/common/StatusBadge";
+
 import type { Role } from "../types";
 
 /**
@@ -45,9 +48,9 @@ export default function RoleTable({
                     <tr>
                         <td
                             colSpan={4}
-                            className="table-empty"
+                            className="text-center"
                         >
-                            조회된 권한이 없습니다.
+                            <EmptyState message="조회된 권한이 없습니다." />
                         </td>
                     </tr>
                 ) : (
@@ -93,32 +96,20 @@ export default function RoleTable({
 
                                 {/* 권한 유형 */}
                                 <td className="text-center">
-                                        <span
-                                            className={
-                                                role.is_system
-                                                    ? "inline-flex whitespace-nowrap rounded px-2 py-1 text-xs font-medium bg-indigo-50 text-indigo-700"
-                                                    : "inline-flex whitespace-nowrap rounded px-2 py-1 text-xs font-medium bg-gray-100 text-gray-700"
-                                            }
-                                        >
+                                        <StatusBadge tone={role.is_system ? "info" : "neutral"}>
                                             {role.is_system
                                                 ? "시스템"
                                                 : "업무"}
-                                        </span>
+                                        </StatusBadge>
                                 </td>
 
                                 {/* 권한 사용 상태 */}
                                 <td className="text-center">
-                                        <span
-                                            className={
-                                                isActive
-                                                    ? "inline-flex whitespace-nowrap rounded px-2 py-1 text-xs font-medium bg-green-50 text-green-700"
-                                                    : "inline-flex whitespace-nowrap rounded px-2 py-1 text-xs font-medium bg-red-50 text-red-700"
-                                            }
-                                        >
+                                        <StatusBadge tone={isActive ? "success" : "danger"}>
                                             {isActive
                                                 ? "활성"
                                                 : "비활성"}
-                                        </span>
+                                        </StatusBadge>
                                 </td>
 
                             </tr>

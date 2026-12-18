@@ -177,22 +177,16 @@ export default function LoginForm() {
     }
 
     return (
-        <div className="flex min-h-screen items-center justify-center bg-slate-100 px-4">
-            <div className="w-full max-w-md rounded-xl bg-white p-10 shadow-lg">
-                <div className="mb-8 text-center">
-                    <h1 className="text-3xl font-bold text-slate-900">
-                        ERP SYSTEM
-                    </h1>
-                    <p className="mt-2 text-sm text-slate-500">
-                        사내 통합관리 시스템
-                    </p>
-                </div>
+        <div className="auth-screen auth-screen--login">
+            <div className="auth-card auth-card--standard">
+                {/* 로그인 화면 제목 */}
+                <h1 className="auth-title">로그인</h1>
 
                 <form onSubmit={handleLogin} className="space-y-5">
                     <div>
                         <label
                             htmlFor="loginId"
-                            className="mb-2 block text-sm font-medium text-slate-700"
+                            className="auth-label"
                         >
                             아이디
                         </label>
@@ -204,14 +198,14 @@ export default function LoginForm() {
                             onChange={(event) => setLoginId(event.target.value)}
                             placeholder="아이디를 입력하세요"
                             required
-                            className="w-full rounded-lg border border-slate-300 px-4 py-3 text-slate-900 outline-none focus:border-blue-500"
+                            className="auth-input"
                         />
                     </div>
 
                     <div>
                         <label
                             htmlFor="password"
-                            className="mb-2 block text-sm font-medium text-slate-700"
+                            className="auth-label"
                         >
                             비밀번호
                         </label>
@@ -223,7 +217,7 @@ export default function LoginForm() {
                             onChange={(event) => setPassword(event.target.value)}
                             placeholder="비밀번호를 입력하세요"
                             required
-                            className="w-full rounded-lg border border-slate-300 px-4 py-3 text-slate-900 outline-none focus:border-blue-500"
+                            className="auth-input"
                         />
                     </div>
 
@@ -237,18 +231,18 @@ export default function LoginForm() {
                     <button
                         type="submit"
                         disabled={isLoading}
-                        className="w-full rounded-lg bg-blue-600 py-3 font-semibold text-white transition hover:bg-blue-700 disabled:opacity-50"
+                        className="auth-primary-button"
                     >
                         {isLoading ? "로그인 중..." : "로그인"}
                     </button>
                 </form>
 
                 {/* 비밀번호 찾기 */}
-                <div className="mt-5 flex justify-end">
+                <div className="auth-link-row">
                     {!isLoading && (
                         <Link
                             href="/password-reset"
-                            className="text-sm text-slate-500 transition hover:text-blue-600"
+                            className="auth-text-link"
                         >
                             비밀번호 찾기
                         </Link>

@@ -1,67 +1,19 @@
 "use client";
 
-import { useState } from "react";
-import type { KeyboardEvent } from "react";
+import SearchBar from "@/components/common/SearchBar";
 
-/**
- * 사용자 검색 컴포넌트 Props
- */
+/** 검색 실행 결과를 기존 업무 화면에 전달한다. */
 interface UserSearchProps {
     onSearch: (keyword: string) => void;
 }
 
-/**
- * 사용자 검색 컴포넌트
- *
- * 로그인 ID 또는 사원명으로 사용자를 검색합니다.
- */
-export default function UserSearch({
-                                       onSearch,
-                                   }: UserSearchProps) {
-
-    // 검색어 상태
-    const [keyword, setKeyword] = useState("");
-
-    /**
-     * 검색 실행
-     */
-    function handleSearch() {
-        onSearch(keyword.trim());
-    }
-
-    /**
-     * Enter 키 검색 처리
-     */
-    function handleKeyDown(
-        e: KeyboardEvent<HTMLInputElement>
-    ) {
-        if (e.key === "Enter") {
-            handleSearch();
-        }
-    }
-
+/** 검색창과 Enter 키 제출은 공통 SearchBar에서 관리한다. */
+export default function UserSearch({ onSearch }: UserSearchProps) {
     return (
-        <div className="search-container">
-
-            {/* 검색어 입력 */}
-            <input
-                type="text"
-                value={keyword}
-                onChange={(e) => setKeyword(e.target.value)}
-                onKeyDown={handleKeyDown}
-                placeholder="로그인 ID 또는 사원명을 입력하세요."
-                className="search-input"
-            />
-
-            {/* 검색 버튼 */}
-            <button
-                type="button"
-                onClick={handleSearch}
-                className="btn-search"
-            >
-                검색
-            </button>
-
-        </div>
+        <SearchBar
+            onSearch={onSearch}
+            placeholder="로그인 ID 또는 사원명을 입력하세요."
+            searchLabel="검색"
+        />
     );
 }

@@ -24,7 +24,7 @@ import {
 } from "@/features/workspace/registry";
 
 import {
-    getMenuIcon,
+    MenuIcon,
 } from "@/lib/menus/icons";
 
 import type {
@@ -114,7 +114,7 @@ function getInitialExpandedMenuIds(
 /**
  * 메뉴별 CSS 클래스 반환
  *
- * 기존 사이드바 디자인을 유지합니다.
+ * 활성 메뉴와 기본 메뉴는 공통 레이아웃 CSS로 구분합니다.
  */
 function getMenuClassName(
     pathname: string,
@@ -124,11 +124,7 @@ function getMenuClassName(
     const active =
         isMenuActive(pathname, href);
 
-    return `flex items-center gap-3 rounded-lg px-4 py-3 text-sm font-medium transition-colors ${
-        active
-            ? "bg-blue-600 text-white"
-            : "text-slate-300 hover:bg-slate-700 hover:text-white"
-    }`;
+    return active ? "erp-sidebar-menu is-active" : "erp-sidebar-menu";
 }
 
 
@@ -189,11 +185,6 @@ function SidebarMenuList({
 
             {menus.map((menu) => {
 
-                /**
-                 * 공통 메뉴 아이콘 조회
-                 */
-                const MenuIcon =
-                    getMenuIcon(menu.menuIcon);
 
                 const menuPath =
                     menu.menuPath;
@@ -233,7 +224,7 @@ function SidebarMenuList({
                             className={`${getMenuClassName(
                                 pathname,
                                 menuPath,
-                            )} w-full text-left`}
+                            )}`}
                             tabIndex={visible ? 0 : -1}
                             aria-hidden={!visible}
                             aria-current={
@@ -246,9 +237,9 @@ function SidebarMenuList({
                             }
                         >
 
-                            <MenuIcon size={18} />
+                            <MenuIcon iconName={menu.menuIcon} size={18} aria-hidden="true" />
 
-                            <span>
+                            <span className="erp-sidebar-label">
                                 {menu.menuName}
                             </span>
 
@@ -266,7 +257,7 @@ function SidebarMenuList({
 
                         {/* 카테고리 버튼 영역 */}
 
-                        <div className="flex items-center">
+                        <div className="erp-sidebar-category-row">
 
                             {menuPath ? (
 
@@ -284,7 +275,7 @@ function SidebarMenuList({
                                         className={`${getMenuClassName(
                                             pathname,
                                             menuPath,
-                                        )} min-w-0 flex-1 text-left`}
+                                        )} erp-sidebar-parent-link`}
                                         tabIndex={
                                             visible ? 0 : -1
                                         }
@@ -298,9 +289,9 @@ function SidebarMenuList({
                                         }
                                     >
 
-                                        <MenuIcon size={18} />
+                                        <MenuIcon iconName={menu.menuIcon} size={18} aria-hidden="true" />
 
-                                        <span>
+                                        <span className="erp-sidebar-label">
                                             {menu.menuName}
                                         </span>
 
@@ -322,14 +313,15 @@ function SidebarMenuList({
                                         tabIndex={
                                             visible ? 0 : -1
                                         }
-                                        className="rounded-lg p-3 text-slate-300 transition-colors hover:bg-slate-700 hover:text-white"
+                                        className="erp-sidebar-toggle"
                                     >
 
                                         <ChevronDown
                                             size={16}
-                                            className={`transition-transform duration-300 ${
+                                            aria-hidden="true"
+                                            className={`erp-sidebar-chevron ${
                                                 isOpen
-                                                    ? "rotate-180"
+                                                    ? "is-open"
                                                     : ""
                                             }`}
                                         />
@@ -358,20 +350,21 @@ function SidebarMenuList({
                                     tabIndex={
                                         visible ? 0 : -1
                                     }
-                                    className="flex w-full items-center gap-3 rounded-lg px-4 py-3 text-left text-sm font-medium text-slate-300 transition-colors hover:bg-slate-700 hover:text-white"
+                                    className="erp-sidebar-menu"
                                 >
 
-                                    <MenuIcon size={18} />
+                                    <MenuIcon iconName={menu.menuIcon} size={18} aria-hidden="true" />
 
-                                    <span className="flex-1">
+                                    <span className="erp-sidebar-label">
                                         {menu.menuName}
                                     </span>
 
                                     <ChevronDown
                                         size={16}
-                                        className={`transition-transform duration-300 ${
+                                        aria-hidden="true"
+                                        className={`erp-sidebar-chevron ${
                                             isOpen
-                                                ? "rotate-180"
+                                                ? "is-open"
                                                 : ""
                                         }`}
                                     />
@@ -389,16 +382,16 @@ function SidebarMenuList({
                             id={`sidebar-${menu.menuId}`}
                             aria-hidden={!visible || !isOpen}
                             inert={!visible || !isOpen}
-                            className={`grid transition-[grid-template-rows] duration-300 ease-in-out ${
+                            className={`erp-sidebar-branch ${
                                 isOpen
-                                    ? "grid-rows-[1fr]"
-                                    : "grid-rows-[0fr]"
+                                    ? "is-open"
+                                    : ""
                             }`}
                         >
 
-                            <div className="min-h-0 overflow-hidden">
+                            <div className="erp-sidebar-branch-inner">
 
-                                <div className="flex flex-col gap-1 pb-2 pl-4">
+                                <div className="erp-sidebar-submenus">
 
                                     {/* 하위 메뉴 재귀 출력 */}
 
@@ -559,7 +552,7 @@ function SidebarNavigation({
  * - 공통 메뉴 아이콘 모듈 사용
  * - 카테고리별 독립적인 펼침 및 접힘
  * - 업무 탭 열기 및 활성화 연동
- * - 기존 메뉴 강조 및 슬라이드 디자인 유지
+ * - 공통 메뉴 스타일 및 슬라이드 동작 적용
  */
 export default function Sidebar() {
 
@@ -573,33 +566,29 @@ export default function Sidebar() {
 
     return (
 
-        <aside className="min-h-screen w-[230px] shrink-0 bg-slate-800 text-white">
+        <aside className="erp-sidebar">
 
             {/* ERP 로고 */}
 
-            <div className="flex h-16 items-center border-b border-slate-700 px-6">
+            <div className="erp-sidebar-brand">
 
-                <h1 className="text-2xl font-bold">
+                <div className="erp-sidebar-brand-title">
                     ERP
-                </h1>
+                </div>
 
             </div>
 
 
             {/* 사용자별 접근 가능 메뉴 */}
 
-            <nav className="flex flex-col gap-1 p-3">
+            <nav className="erp-sidebar-nav" aria-label="업무 메뉴">
 
                 {user && (
 
                     <div
                         hidden={loading}
                         inert={loading}
-                        className={
-                            loading
-                                ? "hidden"
-                                : "flex flex-col gap-1"
-                        }
+                        className="erp-sidebar-user-menus"
                     >
 
                         <SidebarNavigation

@@ -50,7 +50,8 @@ import "@fullcalendar/react/skeleton.css";
 import "@fullcalendar/react/themes/classic/theme.css";
 import "@fullcalendar/react/themes/classic/palette.css";
 
-import "../schedule-calendar.css";
+// FullCalendar 기본 테마 뒤에 ERP 일정 관리 통합 스타일을 적용한다.
+import "@/styles/schedules.css";
 
 /**
  * ERP 캘린더 보기 방식과 FullCalendar 보기 방식 매핑

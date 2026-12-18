@@ -1,5 +1,8 @@
 "use client";
 
+import Button from "@/components/common/Button";
+import Input from "@/components/common/Input";
+
 import {
     useEffect,
     useId,
@@ -615,7 +618,7 @@ function PasswordInput({
             {/* 비밀번호 입력 영역 */}
             <div className="relative">
 
-                <input
+                <Input
                     id={id}
                     name={name}
                     type={visible ? "text" : "password"}
@@ -633,7 +636,7 @@ function PasswordInput({
                             event.target.value
                         )
                     }
-                    className="form-input w-full pr-12 disabled:cursor-not-allowed disabled:opacity-60"
+                    className="w-full !pr-12 disabled:cursor-not-allowed disabled:opacity-60"
                 />
 
                 {/* 비밀번호 표시 및 숨기기 버튼 */}
@@ -1729,26 +1732,26 @@ function ChangePasswordModalContent({
                     {/* 하단 버튼 영역 */}
                     <div className="flex justify-end gap-2 border-t border-slate-200 pt-4">
 
-                        <button
+                        <Button
                             type="button"
                             disabled={interactionDisabled}
                             onClick={handleClose}
-                            className="btn-secondary disabled:cursor-not-allowed disabled:opacity-50"
+                            variant="secondary" className="disabled:cursor-not-allowed disabled:opacity-50"
                         >
                             {authenticationType === "PASSWORD_CHANGE_REQUIRED"
                                 ? "로그아웃"
                                 : "취소"}
-                        </button>
+                        </Button>
 
-                        <button
+                        <Button
                             type="submit"
                             disabled={interactionDisabled}
-                            className="btn-primary disabled:cursor-not-allowed disabled:opacity-50"
+                            variant="primary" className="disabled:cursor-not-allowed disabled:opacity-50"
                         >
                             {submitting
                                 ? "변경 중..."
                                 : "비밀번호 변경"}
-                        </button>
+                        </Button>
 
                     </div>
 

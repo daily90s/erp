@@ -1,5 +1,10 @@
 "use client";
 
+import Button from "@/components/common/Button";
+import LoadingState from "@/components/common/LoadingState";
+import EmptyState from "@/components/common/EmptyState";
+import StatusBadge from "@/components/common/StatusBadge";
+
 import {
     useEffect,
     useState,
@@ -38,7 +43,6 @@ import {
     getKoreanDateKey,
 } from "@/features/schedules/calendar-utils";
 
-import "../today-schedule.css";
 
 /** 로그인 사용자 정보 타입을 기존 인증 Context에서 재사용한다. */
 type DashboardAuthUser = NonNullable<
@@ -218,13 +222,13 @@ function SchedulePreviewList({
             <div className="today-schedule-error">
                 <p role="alert">{error}</p>
                 {onRetry && (
-                    <button
+                    <Button
                         type="button"
-                        className="today-schedule-retry"
+                        variant="secondary" size="sm" className="today-schedule-retry"
                         onClick={onRetry}
                     >
                         다시 시도
-                    </button>
+                    </Button>
                 )}
             </div>
         );
@@ -233,18 +237,14 @@ function SchedulePreviewList({
     // 아직 서버 응답을 받지 않은 상태
     if (!schedules) {
         return (
-            <p className="today-schedule-empty" role="status">
-                일정을 불러오는 중입니다.
-            </p>
+            <LoadingState message="일정을 불러오는 중입니다." />
         );
     }
 
     // 해당 기간에 표시할 일정이 없는 상태
     if (schedules.length === 0) {
         return (
-            <p className="today-schedule-empty">
-                {upcoming ? "다가오는 일정이 없습니다." : "오늘 등록된 일정이 없습니다."}
-            </p>
+            <EmptyState message={upcoming ? "다가오는 일정이 없습니다." : "오늘 등록된 일정이 없습니다."} />
         );
     }
 
@@ -279,12 +279,15 @@ function SchedulePreviewList({
                     <span className="today-schedule-title" title={schedule.schedule_title}>
                         {schedule.schedule_title}
                     </span>
-                    <span className={
-                        "today-schedule-type today-schedule-type-" +
-                        schedule.schedule_type.toLowerCase()
-                    }>
+                    <StatusBadge
+                        tone="neutral"
+                        className={
+                            "today-schedule-type today-schedule-type-" +
+                            schedule.schedule_type.toLowerCase()
+                        }
+                    >
                         {SCHEDULE_TYPE_LABELS[schedule.schedule_type]}
-                    </span>
+                    </StatusBadge>
                 </li>
             ))}
         </ul>
@@ -434,7 +437,7 @@ export default function TodaySchedulePanel({
     return (
         <div className="dashboard-schedule-stack">
             {/* 오늘의 일정: 기존 전체 일정 링크 및 최대 3개 일정 표시 */}
-            <section className="today-schedule-panel">
+            <section className="panel today-schedule-panel">
                 <header className="today-schedule-header">
                     <h2>오늘의 일정</h2>
 
@@ -457,7 +460,7 @@ export default function TodaySchedulePanel({
             </section>
 
             {/* 다가오는 일정: 내일부터 7일 안에 시작하는 일정 최대 3개 */}
-            <section className="today-schedule-panel">
+            <section className="panel today-schedule-panel">
                 <header className="today-schedule-header">
                     <h2>다가오는 일정</h2>
                     <span className="upcoming-schedule-range">

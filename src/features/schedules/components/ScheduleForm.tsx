@@ -1,5 +1,10 @@
 "use client";
 
+import Checkbox from "@/components/common/Checkbox";
+import Input from "@/components/common/Input";
+import Select from "@/components/common/Select";
+import Textarea from "@/components/common/Textarea";
+
 import { Check } from "lucide-react";
 
 import {
@@ -61,7 +66,7 @@ export default function ScheduleForm({
             <label className="schedule-form-field">
                 <span>일정 제목 *</span>
 
-                <input
+                <Input
                     type="text"
                     value={values.title}
                     maxLength={
@@ -81,7 +86,7 @@ export default function ScheduleForm({
             <label className="schedule-form-field">
                 <span>일정 구분 *</span>
 
-                <select
+                <Select
                     value={values.scopeKey}
                     disabled={scopeLocked}
                     required
@@ -122,13 +127,13 @@ export default function ScheduleForm({
                             {scope.label}
                         </option>
                     ))}
-                </select>
+                </Select>
             </label>
 
             {/* 종일 일정 */}
             <label className="schedule-all-day">
-                <input
-                    type="checkbox"
+                <Checkbox
+
                     checked={values.isAllDay}
                     onChange={(event) =>
                         onChange({
@@ -145,7 +150,7 @@ export default function ScheduleForm({
                 <label className="schedule-form-field">
                     <span>시작일 *</span>
 
-                    <input
+                    <Input
                         type="date"
                         value={values.startDate}
                         required
@@ -173,7 +178,7 @@ export default function ScheduleForm({
                 <label className="schedule-form-field">
                     <span>종료일 *</span>
 
-                    <input
+                    <Input
                         type="date"
                         value={values.endDate}
                         min={values.startDate}
@@ -191,7 +196,7 @@ export default function ScheduleForm({
                         <label className="schedule-form-field">
                             <span>시작 시간 *</span>
 
-                            <input
+                            <Input
                                 type="time"
                                 value={values.startTime}
                                 required
@@ -207,7 +212,7 @@ export default function ScheduleForm({
                         <label className="schedule-form-field">
                             <span>종료 시간 *</span>
 
-                            <input
+                            <Input
                                 type="time"
                                 value={values.endTime}
                                 required
@@ -293,7 +298,7 @@ export default function ScheduleForm({
             <label className="schedule-form-field">
                 <span>장소</span>
 
-                <input
+                <Input
                     type="text"
                     value={values.location}
                     maxLength={
@@ -312,7 +317,7 @@ export default function ScheduleForm({
             <label className="schedule-form-field">
                 <span>상세 내용</span>
 
-                <textarea
+                <Textarea
                     value={values.description}
                     rows={4}
                     maxLength={
@@ -397,14 +402,14 @@ function RecurrenceFields({
         <div className="schedule-recurrence-fields">
             <label className="schedule-form-field">
                 <span>반복 설정</span>
-                <select value={current} onChange={event => changeFrequency(event.target.value)}>
+                <Select value={current} onChange={event => changeFrequency(event.target.value)}>
                     <option value="NONE">반복 안 함</option>
                     <option value="DAILY">매일</option>
                     <option value="WEEKLY">매주</option>
                     <option value="BIWEEKLY">격주</option>
                     <option value="MONTHLY">매월</option>
                     <option value="YEARLY">매년</option>
-                </select>
+                </Select>
             </label>
 
             {rule && (
@@ -439,7 +444,7 @@ function RecurrenceFields({
 
                     <label className="schedule-form-field">
                         <span>반복 종료</span>
-                        <select value={rule.end_type} onChange={event => {
+                        <Select value={rule.end_type} onChange={event => {
                             const endType = Object.values(SCHEDULE_RECURRENCE_END_TYPES)
                                 .find(item => item === event.target.value);
                             if (!endType) return;
@@ -453,13 +458,13 @@ function RecurrenceFields({
                             <option value="NEVER">종료 없음</option>
                             <option value="UNTIL">종료일 지정</option>
                             <option value="COUNT">반복 횟수 지정</option>
-                        </select>
+                        </Select>
                     </label>
 
                     {rule.end_type === "UNTIL" && (
                         <label className="schedule-form-field">
                             <span>반복 종료일 *</span>
-                            <input type="date" required min={anchorDate}
+                            <Input type="date" required min={anchorDate}
                                 value={rule.repeat_until ?? ""}
                                 onChange={event => setRule({
                                     ...rule, repeat_until: event.target.value || null,
@@ -469,7 +474,7 @@ function RecurrenceFields({
                     {rule.end_type === "COUNT" && (
                         <label className="schedule-form-field">
                             <span>반복 횟수 *</span>
-                            <input type="number" min={1} max={2147483647} step={1} required
+                            <Input type="number" min={1} max={2147483647} step={1} required
                                 value={rule.repeat_count ?? ""}
                                 onChange={event => setRule({
                                     ...rule,

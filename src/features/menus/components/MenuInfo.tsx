@@ -1,5 +1,7 @@
 "use client";
 
+import Button from "@/components/common/Button";
+
 import {
     Pencil,
     ShieldCheck,
@@ -7,7 +9,7 @@ import {
 } from "lucide-react";
 
 import {
-    getMenuIcon,
+    MenuIcon,
 } from "@/lib/menus/icons";
 
 import type {
@@ -108,9 +110,6 @@ export default function MenuInfo({
         ? getMenuHierarchy(menu, menus)
         : [];
 
-    const MenuIcon = getMenuIcon(
-        menu?.menu_icon ?? null
-    );
 
     const parentMenu =
         hierarchy.length > 1
@@ -134,15 +133,15 @@ export default function MenuInfo({
                 </h2>
 
                 {menu && canEdit && (
-                    <button
+                    <Button
                         type="button"
                         disabled={disabled || loading}
                         onClick={onEdit}
-                        className="flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                        variant="secondary" className="gap-2"
                     >
                         <Pencil size={15} />
                         정보 수정
-                    </button>
+                    </Button>
                 )}
 
             </div>
@@ -172,7 +171,7 @@ export default function MenuInfo({
                     <div className="mb-5 flex items-center gap-4">
 
                         <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
-                            <MenuIcon size={28} />
+                            <MenuIcon iconName={menu?.menu_icon ?? null} size={28} />
                         </div>
 
                         <div className="min-w-0">
@@ -230,7 +229,7 @@ export default function MenuInfo({
 
                             <span className="flex items-center gap-2">
 
-                                <MenuIcon size={17} />
+                                <MenuIcon iconName={menu?.menu_icon ?? null} size={17} />
 
                                 {menu.menu_icon ?? "기본 아이콘"}
 

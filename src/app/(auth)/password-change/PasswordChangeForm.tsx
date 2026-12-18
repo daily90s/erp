@@ -302,12 +302,12 @@ export default function PasswordChangeForm() {
     }
 
     return (
-        <main className="flex min-h-screen items-center justify-center bg-slate-100 px-4 py-8">
+        <main className="auth-screen auth-screen--password-change">
 
             {/* 비밀번호 변경 결과 안내 화면 */}
             {!isModalOpen && (
 
-                <section className="w-full max-w-lg rounded-xl border border-slate-200 bg-white p-8 shadow-sm">
+                <section className="auth-card auth-card--medium">
 
                     <h1 className="text-xl font-semibold text-slate-900">
 

@@ -1,5 +1,11 @@
 "use client";
 
+import EmptyState from "@/components/common/EmptyState";
+import LoadingState from "@/components/common/LoadingState";
+import StatusBadge from "@/components/common/StatusBadge";
+
+import type { StatusTone } from "@/components/common/StatusBadge";
+
 import type {
     UserAccount,
     AccountLockStatus,
@@ -72,20 +78,20 @@ const ACCOUNT_LOCK_STATUS_DISPLAY: Record<
     AccountLockStatus,
     {
         label: string;
-        className: string;
+        tone: StatusTone;
     }
 > = {
     NORMAL: {
         label: "정상",
-        className: "bg-green-100 text-green-700",
+        tone: "success",
     },
     PERMANENT: {
         label: "영구 잠금",
-        className: "bg-red-100 text-red-700",
+        tone: "danger",
     },
     TEMPORARY: {
         label: "일시적 잠금",
-        className: "bg-orange-100 text-orange-700",
+        tone: "warning",
     },
 };
 
@@ -168,7 +174,7 @@ export default function AccountTable({
                             colSpan={11}
                             className="h-40 text-center text-slate-500"
                         >
-                            계정 목록을 불러오는 중입니다.
+                            <LoadingState message="계정 목록을 불러오는 중입니다." />
                         </td>
                     </tr>
 
@@ -180,7 +186,7 @@ export default function AccountTable({
                             colSpan={11}
                             className="h-40 text-center text-slate-500"
                         >
-                            조회된 계정이 없습니다.
+                            <EmptyState message="조회된 계정이 없습니다." />
                         </td>
                     </tr>
 
@@ -312,41 +318,21 @@ export default function AccountTable({
                                 {/* 계정 활성 상태 */}
                                 <td className="px-3">
 
-                                    <span
-                                        className={`
-                                            inline-flex items-center
-                                            justify-center rounded-full
-                                            px-3 py-1 text-xs font-medium
-
-                                            ${user.is_active
-                                            ? "bg-green-100 text-green-700"
-                                            : "bg-slate-100 text-slate-500"
-                                        }
-                                        `}
-                                    >
+                                    <StatusBadge tone={user.is_active ? "success" : "neutral"}>
                                         {user.is_active
                                             ? "활성"
                                             : "비활성"
                                         }
-                                    </span>
+                                    </StatusBadge>
 
                                 </td>
 
                                 {/* 현재 유효한 계정 잠금 상태 */}
                                 <td className="px-3">
 
-                                    <span
-                                        className={`
-                                            inline-flex items-center
-                                            justify-center rounded-full
-                                            whitespace-nowrap
-                                            px-3 py-1 text-xs font-medium
-
-                                            ${lockStatusDisplay.className}
-                                        `}
-                                    >
+                                    <StatusBadge tone={lockStatusDisplay.tone}>
                                         {lockStatusDisplay.label}
-                                    </span>
+                                    </StatusBadge>
 
                                 </td>
 

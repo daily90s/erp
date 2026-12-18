@@ -65,7 +65,7 @@ export default function DashboardGreeting({ user }: DashboardGreetingProps) {
     }, []);
 
     return (
-        <section className="dashboard-greeting">
+        <section className="panel dashboard-greeting">
             {/* 로그인 사용자 인사말 및 기본 사원 정보 */}
             <div className="dashboard-greeting-info">
                 <h1 className="dashboard-greeting-title">

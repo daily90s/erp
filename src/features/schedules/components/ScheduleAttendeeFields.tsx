@@ -1,5 +1,10 @@
 "use client";
 
+import Checkbox from "@/components/common/Checkbox";
+import EmptyState from "@/components/common/EmptyState";
+import Input from "@/components/common/Input";
+import LoadingState from "@/components/common/LoadingState";
+
 import { useEffect, useState } from "react";
 
 import type {
@@ -94,20 +99,20 @@ export default function ScheduleAttendeeFields({
 
             <label className="schedule-form-field">
                 <span>참석자 검색</span>
-                <input type="search" maxLength={100} value={search}
+                <Input type="search" maxLength={100} value={search}
                     placeholder="사번 또는 사원명"
                     onChange={event => setSearch(event.target.value)} />
             </label>
 
-            {loading && <div role="status">참석자를 조회하고 있습니다.</div>}
+            {loading && <LoadingState className="schedule-attendee-state" message="참석자를 조회하고 있습니다." />}
             {error && <div role="alert" className="schedule-modal-error">{error}</div>}
 
             {!loading && !error && (
                 <div className="schedule-attendee-options">
-                    {options.length === 0 && <span>검색 결과가 없습니다.</span>}
+                    {options.length === 0 && <EmptyState className="schedule-attendee-state" message="검색 결과가 없습니다." />}
                     {options.map(item => (
                         <label key={item.employee_id}>
-                            <input type="checkbox"
+                            <Checkbox
                                 checked={selectedIds.includes(item.employee_id)}
                                 disabled={!selectedIds.includes(item.employee_id) && selectedIds.length >= 100}
                                 onChange={() => toggle(item.employee_id)} />

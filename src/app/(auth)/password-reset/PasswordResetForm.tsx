@@ -874,19 +874,9 @@ export default function PasswordResetForm() {
         remainingSeconds <= 0;
 
     return (
-        <div className="flex min-h-screen items-center justify-center bg-slate-100 px-4 py-10">
-            <div className="w-full max-w-lg rounded-xl bg-white p-10 shadow-lg">
+        <div className="auth-screen auth-screen--reset">
+            <div className="auth-card auth-card--medium">
 
-                {/* ERP 시스템 제목 */}
-                <div className="mb-8 text-center">
-                    <h1 className="text-3xl font-bold text-slate-900">
-                        ERP SYSTEM
-                    </h1>
-
-                    <p className="mt-2 text-sm text-slate-500">
-                        사내 통합관리 시스템
-                    </p>
-                </div>
 
                 {/* 비밀번호 찾기 진행 단계 */}
                 <ol
@@ -942,13 +932,13 @@ export default function PasswordResetForm() {
                 {step === "LOGIN_ID" && (
                     <section>
                         <div className="mb-6">
-                            <h2
+                            <h1
                                 ref={headingRef}
                                 tabIndex={-1}
                                 className="text-xl font-bold text-slate-900 outline-none"
                             >
                                 비밀번호 찾기
-                            </h2>
+                            </h1>
 
                             <p className="mt-2 text-sm leading-relaxed text-slate-500">
                                 비밀번호를 재설정할 계정의
@@ -1020,13 +1010,13 @@ export default function PasswordResetForm() {
                 {step === "IDENTITY" && (
                     <section>
                         <div className="mb-6">
-                            <h2
+                            <h1
                                 ref={headingRef}
                                 tabIndex={-1}
                                 className="text-xl font-bold text-slate-900 outline-none"
                             >
                                 휴대전화 본인인증
-                            </h2>
+                            </h1>
 
                             <p className="mt-2 text-sm leading-relaxed text-slate-500">
                                 안전한 비밀번호 재설정을 위해
@@ -1068,7 +1058,7 @@ export default function PasswordResetForm() {
                                     handleIdentityVerification
                                 }
                                 disabled={isLoading}
-                                className="w-full rounded-lg bg-blue-600 py-3 font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                                className="auth-primary-button"
                             >
                                 {isLoading
                                     ? "본인인증 진행 중..."
@@ -1102,13 +1092,13 @@ export default function PasswordResetForm() {
                 {step === "PASSWORD" && (
                     <section>
                         <div className="mb-6">
-                            <h2
+                            <h1
                                 ref={headingRef}
                                 tabIndex={-1}
                                 className="text-xl font-bold text-slate-900 outline-none"
                             >
                                 비밀번호 재설정
-                            </h2>
+                            </h1>
 
                             <p className="mt-2 text-sm leading-relaxed text-slate-500">
                                 새로 사용할 비밀번호를
@@ -1262,7 +1252,7 @@ export default function PasswordResetForm() {
                                     isLoading ||
                                     isExpired
                                 }
-                                className="w-full rounded-lg bg-blue-600 py-3 font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                                className="auth-primary-button"
                             >
                                 {isLoading
                                     ? "비밀번호 재설정 중..."
@@ -1314,13 +1304,13 @@ export default function PasswordResetForm() {
                             </svg>
                         </div>
 
-                        <h2
+                        <h1
                             ref={headingRef}
                             tabIndex={-1}
                             className="text-xl font-bold text-slate-900 outline-none"
                         >
                             비밀번호 재설정 완료
-                        </h2>
+                        </h1>
 
                         <p className="mt-3 text-sm leading-relaxed text-slate-500">
                             비밀번호가 정상적으로 재설정되었습니다.
@@ -1364,13 +1354,13 @@ export default function PasswordResetForm() {
                             </svg>
                         </div>
 
-                        <h2
+                        <h1
                             ref={headingRef}
                             tabIndex={-1}
                             className="text-xl font-bold text-slate-900 outline-none"
                         >
                             비밀번호 재설정 결과 확인
-                        </h2>
+                        </h1>
 
                         <p className="mt-3 text-sm leading-relaxed text-slate-500">
                             비밀번호 재설정 결과를

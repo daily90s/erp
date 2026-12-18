@@ -1,5 +1,9 @@
 "use client";
 
+import Button from "@/components/common/Button";
+import PageHeader from "@/components/common/PageHeader";
+import Pagination from "@/components/common/Pagination";
+
 import { useWorkspaceTabStatus } from "@/features/workspace/hooks/useWorkspaceTabStatus";
 
 
@@ -397,21 +401,18 @@ export default function DepartmentsPage() {
         <div className="management-page w-full">
 
             {/* 화면 제목 및 등록 버튼 */}
-            <div className="page-header">
-                <h1 className="page-title">
-                    부서 관리
-                </h1>
-
-                {canCreate && (
-                    <button
+            <PageHeader
+                title="부서 관리"
+                actions={canCreate && (
+                    <Button
                         type="button"
                         onClick={() => setIsRegisterOpen(true)}
-                        className="btn-primary"
+                        variant="primary"
                     >
                         + 부서 등록
-                    </button>
+                    </Button>
                 )}
-            </div>
+            />
 
             {/* 부서 조건 조회 */}
             {canRead && (
@@ -439,57 +440,12 @@ export default function DepartmentsPage() {
 
             {/* 전체 건수 및 페이지 이동 */}
             {canRead && (
-                <div className="pagination">
-
-                    {/* 전체 부서 건수 */}
-                    <div className="pagination-info">
-                        전체 {departments.length}건
-                    </div>
-
-                    {/* 페이지 이동 */}
-                    <div className="pagination-controls">
-
-                        {/* 이전 페이지 */}
-                        <button
-                            type="button"
-                            onClick={() => setCurrentPage(currentPage - 1)}
-                            disabled={currentPage === 1}
-                            className="pagination-button"
-                        >
-                            이전
-                        </button>
-
-                        {/* 페이지 번호 */}
-                        {Array.from(
-                            { length: totalPages },
-                            (_, index) => index + 1
-                        ).map((page) => (
-                            <button
-                                key={page}
-                                type="button"
-                                onClick={() => setCurrentPage(page)}
-                                className={`pagination-button ${
-                                    currentPage === page
-                                        ? "pagination-button-active"
-                                        : ""
-                                }`}
-                            >
-                                {page}
-                            </button>
-                        ))}
-
-                        {/* 다음 페이지 */}
-                        <button
-                            type="button"
-                            onClick={() => setCurrentPage(currentPage + 1)}
-                            disabled={currentPage >= totalPages}
-                            className="pagination-button"
-                        >
-                            다음
-                        </button>
-
-                    </div>
-                </div>
+                <Pagination
+                    currentPage={currentPage}
+                    totalPages={totalPages}
+                    totalCount={departments.length}
+                    onPageChange={setCurrentPage}
+                />
             )}
 
             {/* 부서 등록 팝업 */}

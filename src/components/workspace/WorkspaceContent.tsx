@@ -1,5 +1,7 @@
 "use client";
 
+import LoadingState from "@/components/common/LoadingState";
+
 import {
     memo,
     useCallback,
@@ -243,14 +245,7 @@ const WorkspacePage = memo(
                     hidden={!isActive}
                     inert={!isActive || isClosing}
                     aria-hidden={!isActive}
-                    className="min-w-0"
-                    style={
-                        isActive
-                            ? undefined
-                            : {
-                                display: "none",
-                            }
-                    }
+                    className="erp-workspace-page"
                 >
 
                     <Page />
@@ -336,7 +331,7 @@ export default function WorkspaceContent({
 
     return (
 
-        <div className="min-w-0">
+        <div className="erp-workspace-content">
 
             {/* 기존 업무 탭 컴포넌트 유지 */}
             {tabs.map((tab) => (
@@ -362,30 +357,10 @@ export default function WorkspaceContent({
             {/* 업무 화면 준비 상태 */}
             {isPreparingWorkspace && (
 
-                <div
-                    role="status"
-                    className="
-                        flex min-h-40
-                        items-center justify-center
-                        gap-3 text-sm text-gray-500
-                    "
-                >
-
-                    <span
-                        aria-hidden="true"
-                        className="
-                            h-5 w-5 animate-spin
-                            rounded-full border-2
-                            border-gray-200
-                            border-t-blue-600
-                        "
-                    />
-
-                    <span>
-                        업무 화면을 준비하고 있습니다.
-                    </span>
-
-                </div>
+                <LoadingState
+                    className="erp-workspace-loading"
+                    message="업무 화면을 준비하고 있습니다."
+                />
 
             )}
 

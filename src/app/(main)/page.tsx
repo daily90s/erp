@@ -14,7 +14,8 @@ import TodaySchedulePanel
 import SystemStatusPanel
     from "@/features/dashboard/components/SystemStatusPanel";
 
-import "@/features/dashboard/dashboard.css";
+// 홈 관련 패널의 스타일을 한 번에 불러온다.
+import "@/styles/dashboard.css";
 
 /**
  * 홈 화면

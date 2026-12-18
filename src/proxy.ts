@@ -42,6 +42,10 @@ const PUBLIC_FILE_PATHS = new Set([
     "/next.svg",
     "/vercel.svg",
     "/window.svg",
+
+    // 인증 화면 공통 이미지
+    "/images/auth/auth-background.png",
+    "/images/auth/erp-logo.png",
 ]);
 
 /**

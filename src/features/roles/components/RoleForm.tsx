@@ -1,5 +1,13 @@
 "use client";
 
+import Button from "@/components/common/Button";
+import FormField from "@/components/common/FormField";
+import Input from "@/components/common/Input";
+import Modal from "@/components/common/Modal";
+import Select from "@/components/common/Select";
+import Textarea from "@/components/common/Textarea";
+
+import { useWorkspaceTabActive } from "@/features/workspace/hooks/useWorkspaceTabActive";
 import { useWorkspaceTabStatus } from "@/features/workspace/hooks/useWorkspaceTabStatus";
 
 
@@ -287,231 +295,177 @@ export default function RoleForm({
         }
     }
 
+    const isWorkspaceActive = useWorkspaceTabActive();
+
     return (
-        <div className="modal-overlay">
-            <div className="modal-container">
+        <Modal
+            open
+            title={isEdit ? "권한 수정" : "권한 등록"}
+            onClose={onClose}
+            active={isWorkspaceActive}
+            busy={saving}
+            closeOnEscape={false}
+        >
+            <form
+                onSubmit={handleSubmit}
+                className="form-stack"
+            >
 
-                {/* 팝업 제목 */}
-                <div className="modal-header">
-
-                    <h2 className="modal-title">
-                        {isEdit ? "권한 수정" : "권한 등록"}
-                    </h2>
-
-                    <button
-                        type="button"
-                        onClick={onClose}
+                {/* 권한 코드 */}
+                <FormField id="role-code" label="권한 코드" required>
+                    <Input
+                        id="role-code"
+                        type="text"
+                        value={roleCode}
+                        readOnly={!canEditRoleCode}
                         disabled={saving}
-                        className="modal-close"
-                        aria-label="닫기"
-                    >
-                        ×
-                    </button>
+                        onChange={(e) =>
+                            setRoleCode(e.target.value)
+                        }
+                        maxLength={50}
+                        required
+                        className={`${
+                            !canEditRoleCode
+                                ? "bg-slate-100"
+                                : ""
+                        }`}
+                    />
 
-                </div>
+                    {/* 수정 모드 권한 코드 안내 */}
+                    {isEdit && (
+                        <p className="mt-1 text-xs text-slate-500">
+                            등록된 권한 코드는 변경할 수 없습니다.
+                        </p>
+                    )}
 
-                <form
-                    onSubmit={handleSubmit}
-                    className="form-stack"
-                >
+                </FormField>
 
-                    {/* 권한 코드 */}
-                    <div className="form-field">
+                {/* 권한명 */}
+                <FormField id="role-name" label="권한명" required>
+                    <Input
+                        id="role-name"
+                        type="text"
+                        value={roleName}
+                        readOnly={!canEditInfo}
+                        disabled={saving}
+                        onChange={(e) =>
+                            setRoleName(e.target.value)
+                        }
+                        maxLength={100}
+                        required
+                    />
 
-                        <label
-                            htmlFor="role-code"
-                            className="form-label"
-                        >
-                            권한 코드
-                        </label>
+                </FormField>
 
-                        <input
-                            id="role-code"
+                {/* 권한 유형 및 사용 상태 */}
+                <div className="grid grid-cols-2 gap-4">
+
+                    {/* 권한 유형 */}
+                    <FormField id="role-type" label="권한 유형">
+                        <Input
+                            id="role-type"
                             type="text"
-                            value={roleCode}
-                            readOnly={!canEditRoleCode}
-                            disabled={saving}
-                            onChange={(e) =>
-                                setRoleCode(e.target.value)
+                            value={
+                                isSystemRole
+                                    ? "시스템 권한"
+                                    : "업무 권한"
                             }
-                            maxLength={50}
-                            required
-                            className={`form-input ${
-                                !canEditRoleCode
+                            readOnly
+                            className="bg-slate-100"
+                        />
+
+                    </FormField>
+
+                    {/* 사용 상태 */}
+                    <FormField id="role-status" label="사용 상태">
+                        <Select
+                            id="role-status"
+                            value={useYn}
+                            disabled={
+                                saving || !canEditStatus
+                            }
+                            onChange={(e) =>
+                                setUseYn(
+                                    e.target.value === "N"
+                                        ? "N"
+                                        : "Y"
+                                )
+                            }
+                            className={`${
+                                !canEditStatus
                                     ? "bg-slate-100"
                                     : ""
                             }`}
-                        />
-
-                        {/* 수정 모드 권한 코드 안내 */}
-                        {isEdit && (
-                            <p className="mt-1 text-xs text-slate-500">
-                                등록된 권한 코드는 변경할 수 없습니다.
-                            </p>
-                        )}
-
-                    </div>
-
-                    {/* 권한명 */}
-                    <div className="form-field">
-
-                        <label
-                            htmlFor="role-name"
-                            className="form-label"
                         >
-                            권한명
-                        </label>
+                            <option value="Y">
+                                활성
+                            </option>
 
-                        <input
-                            id="role-name"
-                            type="text"
-                            value={roleName}
-                            readOnly={!canEditInfo}
-                            disabled={saving}
-                            onChange={(e) =>
-                                setRoleName(e.target.value)
-                            }
-                            maxLength={100}
-                            required
-                            className="form-input"
-                        />
+                            <option value="N">
+                                비활성
+                            </option>
+                        </Select>
 
-                    </div>
+                    </FormField>
 
-                    {/* 권한 유형 및 사용 상태 */}
-                    <div className="grid grid-cols-2 gap-4">
+                </div>
 
-                        {/* 권한 유형 */}
-                        <div className="form-field">
+                {/* 권한 설명 */}
+                <FormField id="role-description" label="권한 설명">
+                    <Textarea
+                        id="role-description"
+                        value={roleDescription}
+                        readOnly={!canEditInfo}
+                        disabled={saving}
+                        onChange={(e) =>
+                            setRoleDescription(
+                                e.target.value
+                            )
+                        }
+                        rows={4}
+                        maxLength={500}
+                        placeholder="권한에 대한 설명을 입력해 주세요."
+                        className="resize-none"
+                    />
 
-                            <label
-                                htmlFor="role-type"
-                                className="form-label"
-                            >
-                                권한 유형
-                            </label>
+                    {/* 권한 설명 입력 글자 수 */}
+                    <p className="text-right text-xs text-slate-500">
+                        {roleDescription.length} / 500
+                    </p>
 
-                            <input
-                                id="role-type"
-                                type="text"
-                                value={
-                                    isSystemRole
-                                        ? "시스템 권한"
-                                        : "업무 권한"
-                                }
-                                readOnly
-                                className="form-input bg-slate-100"
-                            />
+                </FormField>
 
-                        </div>
+                {/* 하단 버튼 */}
+                <div className="form-actions">
 
-                        {/* 사용 상태 */}
-                        <div className="form-field">
+                    <Button
+                        type="button"
+                        onClick={onClose}
+                        disabled={saving}
+                        variant="secondary"
+                    >
+                        취소
+                    </Button>
 
-                            <label
-                                htmlFor="role-status"
-                                className="form-label"
-                            >
-                                사용 상태
-                            </label>
-
-                            <select
-                                id="role-status"
-                                value={useYn}
-                                disabled={
-                                    saving || !canEditStatus
-                                }
-                                onChange={(e) =>
-                                    setUseYn(
-                                        e.target.value === "N"
-                                            ? "N"
-                                            : "Y"
-                                    )
-                                }
-                                className={`form-input ${
-                                    !canEditStatus
-                                        ? "bg-slate-100"
-                                        : ""
-                                }`}
-                            >
-                                <option value="Y">
-                                    활성
-                                </option>
-
-                                <option value="N">
-                                    비활성
-                                </option>
-                            </select>
-
-                        </div>
-
-                    </div>
-
-                    {/* 권한 설명 */}
-                    <div className="form-field">
-
-                        <label
-                            htmlFor="role-description"
-                            className="form-label"
+                    {/* 등록, 정보 수정 또는 상태 변경 권한 보유 시 표시 */}
+                    {(
+                        isEdit
+                            ? canEditInfo || canEditStatus
+                            : canCreate
+                    ) && (
+                        <Button
+                            type="submit"
+                            disabled={saving || !canSave}
+                            variant="primary" className="disabled:cursor-not-allowed disabled:opacity-50"
                         >
-                            권한 설명
-                        </label>
+                            {saving ? "저장 중..." : "저장"}
+                        </Button>
+                    )}
 
-                        <textarea
-                            id="role-description"
-                            value={roleDescription}
-                            readOnly={!canEditInfo}
-                            disabled={saving}
-                            onChange={(e) =>
-                                setRoleDescription(
-                                    e.target.value
-                                )
-                            }
-                            rows={4}
-                            maxLength={500}
-                            placeholder="권한에 대한 설명을 입력해 주세요."
-                            className="form-input resize-none"
-                        />
+                </div>
 
-                        {/* 권한 설명 입력 글자 수 */}
-                        <p className="text-right text-xs text-slate-500">
-                            {roleDescription.length} / 500
-                        </p>
+            </form>
 
-                    </div>
-
-                    {/* 하단 버튼 */}
-                    <div className="form-actions">
-
-                        <button
-                            type="button"
-                            onClick={onClose}
-                            disabled={saving}
-                            className="btn-secondary"
-                        >
-                            취소
-                        </button>
-
-                        {/* 등록, 정보 수정 또는 상태 변경 권한 보유 시 표시 */}
-                        {(
-                            isEdit
-                                ? canEditInfo || canEditStatus
-                                : canCreate
-                        ) && (
-                            <button
-                                type="submit"
-                                disabled={saving || !canSave}
-                                className="btn-primary disabled:cursor-not-allowed disabled:opacity-50"
-                            >
-                                {saving ? "저장 중..." : "저장"}
-                            </button>
-                        )}
-
-                    </div>
-
-                </form>
-
-            </div>
-        </div>
+        </Modal>
     );
 }

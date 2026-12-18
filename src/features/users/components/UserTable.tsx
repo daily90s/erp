@@ -1,5 +1,10 @@
 "use client";
 
+import Button from "@/components/common/Button";
+import EmptyState from "@/components/common/EmptyState";
+import LoadingState from "@/components/common/LoadingState";
+import StatusBadge from "@/components/common/StatusBadge";
+
 import type { User } from "../types";
 
 /**
@@ -210,18 +215,18 @@ export default function UserTable({
                     <tr>
                         <td
                             colSpan={columnCount}
-                            className="table-empty"
+                            className="text-center"
                         >
-                            사용자 목록을 불러오는 중입니다.
+                            <LoadingState message="사용자 목록을 불러오는 중입니다." />
                         </td>
                     </tr>
                 ) : users.length === 0 ? (
                     <tr>
                         <td
                             colSpan={columnCount}
-                            className="table-empty"
+                            className="text-center"
                         >
-                            조회된 사용자가 없습니다.
+                            <EmptyState message="조회된 사용자가 없습니다." />
                         </td>
                     </tr>
                 ) : (
@@ -254,13 +259,9 @@ export default function UserTable({
                             {/* 계정 상태 */}
                             <td className="text-center">
                                 {user.is_active ? (
-                                    <span className="rounded-full bg-green-100 px-3 py-1 text-xs font-medium text-green-700">
-                                        활성
-                                    </span>
+                                    <StatusBadge tone="success">활성</StatusBadge>
                                 ) : (
-                                    <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-500">
-                                        비활성
-                                    </span>
+                                    <StatusBadge tone="neutral">비활성</StatusBadge>
                                 )}
                             </td>
 
@@ -271,37 +272,37 @@ export default function UserTable({
 
                                         {/* 수정 가능한 계정만 수정 버튼 표시 */}
                                         {canEditUser(user) && (
-                                            <button
+                                            <Button
                                                 type="button"
                                                 onClick={() => onEdit(user)}
-                                                className="btn-edit"
+                                                variant="edit"
                                             >
                                                 수정
-                                            </button>
+                                            </Button>
                                         )}
 
                                         {/* 사용자 권한 관리 버튼 */}
                                         {canManageRoles && (
-                                            <button
+                                            <Button
                                                 type="button"
                                                 onClick={() => onManageRoles(user)}
-                                                className="btn-edit"
+                                                variant="edit"
                                             >
                                                 권한 관리
-                                            </button>
+                                            </Button>
                                         )}
 
                                         {/* 비활성화 가능한 계정만 버튼 표시 */}
                                         {canDeactivateUser(user) && (
-                                            <button
+                                            <Button
                                                 type="button"
                                                 onClick={() =>
                                                     onDeactivate(user)
                                                 }
-                                                className="btn-danger"
+                                                variant="danger"
                                             >
                                                 비활성화
-                                            </button>
+                                            </Button>
                                         )}
 
                                     </div>

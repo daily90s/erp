@@ -1,9 +1,17 @@
 "use client";
 
+import Button from "@/components/common/Button";
+import Checkbox from "@/components/common/Checkbox";
+import FormField from "@/components/common/FormField";
+import Input from "@/components/common/Input";
+import Modal from "@/components/common/Modal";
+import Select from "@/components/common/Select";
+import { useWorkspaceTabActive } from "@/features/workspace/hooks/useWorkspaceTabActive";
+
 import { useWorkspaceTabStatus } from "@/features/workspace/hooks/useWorkspaceTabStatus";
 
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import type { User } from "../types";
 import type { EmployeeReference } from "@/features/employees/types";
 import { getUnregisteredEmployeeReferencesApi } from "@/features/employees/api";
@@ -58,6 +66,9 @@ export default function UserForm({
                                      onCreate,
                                      onUpdate,
                                  }: UserFormProps) {
+
+    const formId = useId();
+    const isWorkspaceActive = useWorkspaceTabActive();
 
     // 사용자 등록 모드 여부
     const isCreate = !user;
@@ -258,202 +269,183 @@ export default function UserForm({
     }
 
     return (
-        <div className="modal-overlay">
-            <div className="modal-container">
+        <Modal
+            open
+            title={user ? "사용자 수정" : "사용자 등록"}
+            onClose={onClose}
+            active={isWorkspaceActive}
+            busy={saving}
+            closeOnEscape={false}
+        >
 
-                {/* 팝업 제목 */}
-                <div className="modal-header">
-                    <h2 className="modal-title">
-                        {user ? "사용자 수정" : "사용자 등록"}
-                    </h2>
+            <form onSubmit={handleSubmit} className="form-stack">
 
-                    <button
-                        type="button"
-                        onClick={onClose}
-                            disabled={saving}
-                        className="modal-close"
+                {/* 사원 선택 */}
+                <FormField id={`${formId}-field-1`} label="소속 사원" required>
+                    <Select
+                        id={`${formId}-field-1`}
+                        required
+                        value={employeeId}
+                        disabled={
+                            !!user ||
+                            loading ||
+                            saving ||
+                            !canCreate
+                        }
+                        onChange={(e) =>
+                            setEmployeeId(e.target.value)
+                        }
+                        className="disabled:bg-slate-100"
                     >
-                        ×
-                    </button>
-                </div>
+                        <option value="">
+                            {loading
+                                ? "사원 목록 조회 중..."
+                                : "사원을 선택해주세요"}
+                        </option>
 
-                <form onSubmit={handleSubmit} className="form-stack">
-
-                    {/* 사원 선택 */}
-                    <div className="form-field">
-                        <label className="form-label">
-                            소속 사원 *
-                        </label>
-
-                        <select
-                            required
-                            value={employeeId}
-                            disabled={
-                                !!user ||
-                                loading ||
-                                saving ||
-                                !canCreate
-                            }
-                            onChange={(e) =>
-                                setEmployeeId(e.target.value)
-                            }
-                            className="form-input disabled:bg-slate-100"
-                        >
-                            <option value="">
-                                {loading
-                                    ? "사원 목록 조회 중..."
-                                    : "사원을 선택해주세요"}
+                        {employees.map((employee) => (
+                            <option
+                                key={employee.employee_id}
+                                value={employee.employee_id}
+                            >
+                                {employee.employee_number} - {employee.employee_name}
                             </option>
+                        ))}
 
-                            {employees.map((employee) => (
-                                <option
-                                    key={employee.employee_id}
-                                    value={employee.employee_id}
-                                >
-                                    {employee.employee_number} - {employee.employee_name}
-                                </option>
-                            ))}
-
-                            {user && (
-                                <option value={user.employee_id}>
-                                    {user.employees.employee_number} - {user.employees.employee_name}
-                                </option>
-                            )}
-                        </select>
-                    </div>
-
-                    {/* 로그인 ID */}
-                    <div className="form-field">
-                        <label className="form-label">
-                            로그인 ID{!user && " *"}
-                        </label>
-
-                        {user ? (
-                            <>
-                                {/* 수정 시 로그인 ID 변경 불가 */}
-                                <input
-                                    type="text"
-                                    value={user.login_id}
-                                    readOnly
-                                    className="form-input bg-slate-100"
-                                />
-
-                                <p className="mt-1 text-xs text-slate-500">
-                                    등록된 로그인 ID는 변경할 수 없습니다.
-                                </p>
-                            </>
-                        ) : (
-                            <>
-                                {/* 등록 시 로그인 ID 입력 */}
-                                <input
-                                    type="text"
-                                    required
-                                    minLength={LOGIN_ID_MIN_LENGTH}
-                                    maxLength={LOGIN_ID_MAX_LENGTH}
-                                    autoCapitalize="none"
-                                    spellCheck={false}
-                                    value={loginId}
-                                    readOnly={saving || !canCreate}
-                                    onChange={(e) =>
-                                        handleLoginIdChange(e.target.value)
-                                    }
-                                    className="form-input"
-                                />
-
-                                <p className="mt-1 text-xs text-slate-500">
-                                    {LOGIN_ID_VALIDATION_MESSAGE}
-                                </p>
-                            </>
+                        {user && (
+                            <option value={user.employee_id}>
+                                {user.employees.employee_number} - {user.employees.employee_name}
+                            </option>
                         )}
-                    </div>
+                    </Select>
+                </FormField>
 
-                    {/* 비밀번호: 등록 시에만 표시 */}
-                    {!user && (
-                        <div className="form-field">
-                            <label className="form-label">
-                                초기 비밀번호 *
-                            </label>
+                {/* 로그인 ID */}
+                <div className="form-field">
+                    <label className="form-label" htmlFor={`${formId}-login-id`}>
+                        로그인 ID{!user && " *"}
+                    </label>
 
-                            <input
-                                type="password"
-                                required
-                                minLength={PASSWORD_MIN_LENGTH}
-                                maxLength={PASSWORD_MAX_LENGTH}
-                                value={password}
-                                readOnly={saving || !canCreate}
-                                onChange={(e) =>
-                                    setPassword(e.target.value)
-                                }
-                                className="form-input"
+                    {user ? (
+                        <>
+                            {/* 수정 시 로그인 ID 변경 불가 */}
+                            <Input
+                            id={`${formId}-login-id`}
+                                type="text"
+                                value={user.login_id}
+                                readOnly
+                                className="bg-slate-100"
                             />
 
                             <p className="mt-1 text-xs text-slate-500">
-                                {PASSWORD_VALIDATION_MESSAGE}
+                                등록된 로그인 ID는 변경할 수 없습니다.
                             </p>
-                        </div>
+                        </>
+                    ) : (
+                        <>
+                            {/* 등록 시 로그인 ID 입력 */}
+                            <Input
+                            id={`${formId}-login-id`}
+                                type="text"
+                                required
+                                minLength={LOGIN_ID_MIN_LENGTH}
+                                maxLength={LOGIN_ID_MAX_LENGTH}
+                                autoCapitalize="none"
+                                spellCheck={false}
+                                value={loginId}
+                                readOnly={saving || !canCreate}
+                                onChange={(e) =>
+                                    handleLoginIdChange(e.target.value)
+                                }
+                            />
+
+                            <p className="mt-1 text-xs text-slate-500">
+                                {LOGIN_ID_VALIDATION_MESSAGE}
+                            </p>
+                        </>
                     )}
+                </div>
 
-                    {/* 계정 활성화 여부: 수정 시에만 표시 */}
-                    {user && (
-                        <div className="form-field">
-                            <label className="form-label">
-                                계정 상태
-                            </label>
+                {/* 비밀번호: 등록 시에만 표시 */}
+                {!user && (
+                    <FormField id={`${formId}-field-2`} label="초기 비밀번호" required>
+                        <Input
+                            id={`${formId}-field-2`}
+                            type="password"
+                            required
+                            minLength={PASSWORD_MIN_LENGTH}
+                            maxLength={PASSWORD_MAX_LENGTH}
+                            value={password}
+                            readOnly={saving || !canCreate}
+                            onChange={(e) =>
+                                setPassword(e.target.value)
+                            }
+                        />
 
-                            <label className="flex items-center gap-2">
-                                <input
-                                    type="checkbox"
-                                    checked={
-                                        canChangeActive
-                                            ? isActive
-                                            : user.is_active
-                                    }
-                                    disabled={saving || !canChangeActive}
-                                    onChange={(e) =>
-                                        setIsActive(e.target.checked)
-                                    }
-                                    className="h-4 w-4"
-                                />
+                        <p className="mt-1 text-xs text-slate-500">
+                            {PASSWORD_VALIDATION_MESSAGE}
+                        </p>
+                    </FormField>
+                )}
 
-                                <span className="text-sm text-slate-700">
-                                    계정 활성화
-                                </span>
-                            </label>
-                        </div>
-                    )}
+                {/* 계정 활성화 여부: 수정 시에만 표시 */}
+                {user && (
+                    <div className="form-field">
+                        <label className="form-label">
+                            계정 상태
+                        </label>
 
-                    {/* 하단 버튼 */}
-                    <div className="form-actions">
+                        <label className="flex items-center gap-2">
+                            <Checkbox
+                                checked={
+                                    canChangeActive
+                                        ? isActive
+                                        : user.is_active
+                                }
+                                disabled={saving || !canChangeActive}
+                                onChange={(e) =>
+                                    setIsActive(e.target.checked)
+                                }
+                            />
 
-                        <button
-                            type="button"
-                            onClick={onClose}
-                            disabled={saving}
-                            className="btn-secondary"
-                        >
-                            취소
-                        </button>
-
-                        {/* 저장 권한 및 수정 가능 여부 확인 */}
-                        {canSave &&
-                            (isCreate || canChangeActive) && (
-                                <button
-                                    type="submit"
-                                    disabled={saving || loading}
-                                    className="btn-primary disabled:opacity-50"
-                                >
-                                    {saving
-                                        ? "처리 중..."
-                                        : user
-                                            ? "수정"
-                                            : "등록"}
-                                </button>
-                            )}
-
+                            <span className="text-sm text-slate-700">
+                                계정 활성화
+                            </span>
+                        </label>
                     </div>
+                )}
 
-                </form>
-            </div>
-        </div>
+                {/* 하단 버튼 */}
+                <div className="form-actions">
+
+                    <Button
+                        type="button"
+                        onClick={onClose}
+                        disabled={saving}
+                        variant="secondary"
+                    >
+                        취소
+                    </Button>
+
+                    {/* 저장 권한 및 수정 가능 여부 확인 */}
+                    {canSave &&
+                        (isCreate || canChangeActive) && (
+                            <Button
+                                type="submit"
+                                disabled={saving || loading}
+                                variant="primary" className="disabled:opacity-50"
+                            >
+                                {saving
+                                    ? "처리 중..."
+                                    : user
+                                        ? "수정"
+                                        : "등록"}
+                            </Button>
+                        )}
+
+                </div>
+
+            </form>
+        </Modal>
     );
 }

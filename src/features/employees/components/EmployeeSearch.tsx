@@ -1,59 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import SearchBar from "@/components/common/SearchBar";
 
-/**
- * 사원 검색 컴포넌트 Props
- */
+/** 검색 실행 결과를 기존 업무 화면에 전달한다. */
 interface EmployeeSearchProps {
     onSearch: (keyword: string) => void;
 }
 
-/**
- * 사원 검색 컴포넌트
- *
- * 사번 또는 사원명으로 사원을 검색합니다.
- */
-export default function EmployeeSearch({
-                                           onSearch,
-                                       }: EmployeeSearchProps) {
-
-    // 검색어 입력 상태
-    const [keyword, setKeyword] = useState("");
-
-    /**
-     * 검색 실행
-     */
-    function handleSearch() {
-        onSearch(keyword.trim());
-    }
-
+/** 검색창과 Enter 키 제출은 공통 SearchBar에서 관리한다. */
+export default function EmployeeSearch({ onSearch }: EmployeeSearchProps) {
     return (
-        <div className="search-container">
-
-            {/* 검색어 입력 */}
-            <input
-                type="text"
-                value={keyword}
-                onChange={(e) => setKeyword(e.target.value)}
-                onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                        handleSearch();
-                    }
-                }}
-                placeholder="사번 또는 사원명 검색"
-                className="search-input"
-            />
-
-            {/* 조회 버튼 */}
-            <button
-                type="button"
-                onClick={handleSearch}
-                className="btn-search"
-            >
-                조회
-            </button>
-
-        </div>
+        <SearchBar
+            onSearch={onSearch}
+            placeholder="사번 또는 사원명 검색"
+            searchLabel="조회"
+        />
     );
 }
