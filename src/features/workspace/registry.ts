@@ -1,4 +1,4 @@
-import type { ComponentType } from "react";
+import { createElement, type ComponentType, type ReactElement } from "react";
 
 import HomePage from "@/app/(main)/page";
 import SchedulesPage from "@/app/(main)/schedules/page";
@@ -90,4 +90,16 @@ export function getWorkspacePage(
     }
 
     return WORKSPACE_PAGE_REGISTRY[normalizedPath];
+}
+
+/**
+ * 등록된 업무 화면을 React 요소로 생성한다.
+ *
+ * 경로에 연결된 모듈 수준 컴포넌트의 동일성을 유지하며,
+ * 탭 렌더링 안에서 새로운 컴포넌트를 선언하지 않는다.
+ * 권한 검사 및 탭의 생명주기 관리는 호출자가 담당한다.
+ */
+export function renderWorkspacePage(pathname: string): ReactElement | null {
+    const Page = getWorkspacePage(pathname);
+    return Page ? createElement(Page) : null;
 }

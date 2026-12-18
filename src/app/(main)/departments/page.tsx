@@ -7,7 +7,7 @@ import Pagination from "@/components/common/Pagination";
 import { useWorkspaceTabStatus } from "@/features/workspace/hooks/useWorkspaceTabStatus";
 
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/providers/AuthProvider";
 import type { Department } from "@/features/departments/types";
 import DepartmentTable from "@/features/departments/components/DepartmentTable";
@@ -20,6 +20,16 @@ import {
     updateDepartmentApi,
     deleteDepartmentApi,
 } from "@/features/departments/api";
+
+/** 오류 객체에 포함된 메시지 또는 기본 안내 문구를 반환한다. */
+function getErrorMessage(
+    error: unknown,
+    fallbackMessage: string
+): string {
+    return error instanceof Error
+        ? error.message
+        : fallbackMessage;
+}
 
 /**
  * 부서 관리 화면
@@ -69,13 +79,13 @@ export default function DepartmentsPage() {
      * @param message - 표시할 메시지
      * @param title - 팝업 제목
      */
-    function showAlert(message: string, title: string = "알림") {
+    const showAlert = useCallback((message: string, title: string = "알림") => {
         setAlertState({
             open: true,
             title,
             message,
         });
-    }
+    }, []);
 
     /**
      * 공통 알림 팝업 닫기
@@ -93,14 +103,6 @@ export default function DepartmentsPage() {
      * @param error - 발생한 오류
      * @param fallbackMessage - 기본 오류 메시지
      */
-    function getErrorMessage(
-        error: unknown,
-        fallbackMessage: string
-    ): string {
-        return error instanceof Error
-            ? error.message
-            : fallbackMessage;
-    }
 
     // 신규 등록할 부서 정보
     const [newDepartment, setNewDepartment] = useState<Department>({
@@ -112,10 +114,9 @@ export default function DepartmentsPage() {
 
     // 현재 페이지 번호
     const [currentPage, setCurrentPage] = useState(1);
-    const originalDepartmentRef = useRef<Department | null>(null);
+    const [original, setOriginalDepartment] = useState<Department | null>(null);
     const [mutating, setMutating] = useState(false);
     const mutatingRef = useRef(false);
-    const original = originalDepartmentRef.current;
     const isCreateDirty = canCreate && isRegisterOpen && (
         newDepartment.department_code !== "" || newDepartment.department_name !== "" || newDepartment.use_yn !== "Y"
     );
@@ -139,11 +140,9 @@ export default function DepartmentsPage() {
      * 전체 페이지 수가 줄어들었을 때
      * 현재 페이지를 유효한 범위로 보정
      */
-    useEffect(() => {
-        if (currentPage > totalPages) {
-            setCurrentPage(Math.max(1, totalPages));
-        }
-    }, [currentPage, totalPages]);
+    if (currentPage > Math.max(1, totalPages)) {
+        setCurrentPage(Math.max(1, totalPages));
+    }
 
     // 현재 페이지에 표시할 부서 목록
     const paginatedDepartments = departments.slice(
@@ -155,18 +154,27 @@ export default function DepartmentsPage() {
      * 상세 기능 권한 변경 시
      * 접근 권한이 없는 팝업 닫기
      */
-    useEffect(() => {
-        if (!canCreate) {
-            setIsRegisterOpen(false);
-        }
-
-        if (!canEdit) {
-            setEditingDepartment(null);
-        }
-    }, [canCreate, canEdit]);
+    if (!canCreate && isRegisterOpen) {
+        setIsRegisterOpen(false);
+    }
+    if (!canEdit && editingDepartment !== null) {
+        setEditingDepartment(null);
+        setOriginalDepartment(null);
+    }
 
     // ADMIN 권한 변경 시 이전 설정값을 가진 수정 팝업을 닫습니다.
-    useEffect(() => { setEditingDepartment(null); }, [isAdmin]);
+    // 입력 조건 변경 시 다음 화면을 렌더링하기 전에 관련 상태를 동기화한다.
+    const adminScopeInputs = [isAdmin] as const;
+    const [previousAdminScope, setPreviousAdminScope] =
+        useState<typeof adminScopeInputs | null>(null);
+    if (
+        previousAdminScope === null ||
+        previousAdminScope[0] !== isAdmin
+    ) {
+        setPreviousAdminScope(adminScopeInputs);
+        setEditingDepartment(null);
+        setOriginalDepartment(null);
+    }
 
     /**
      * 부서 목록 조회 및 화면 상태 갱신
@@ -174,52 +182,62 @@ export default function DepartmentsPage() {
      * @param keyword - 부서 검색 조건
      * @returns Promise<void>
      */
-    async function fetchDepartments(
-        keyword: string = ""
-    ): Promise<void> {
+    const requestIdRef = useRef(0);
 
-        // 조회 권한이 없는 경우 API 호출 차단
-        if (!canRead) {
-            setDepartments([]);
-            setLoading(false);
-            return;
-        }
+    /** 초기 조회와 재조회에서 공통으로 사용하는 서버 요청 */
+    const requestDepartments = useCallback(async (keyword: string = "") => {
+        if (!canRead) return;
+        const requestId = ++requestIdRef.current;
+        // 서버 응답이 완료된 후에만 화면 상태를 갱신합니다.
+        await getDepartmentsApi(keyword)
+            .then((data) => {
+                if (requestId === requestIdRef.current) {
+                    setDepartments(data);
+                }
+            })
+            .catch((error: unknown) => {
+                if (requestId !== requestIdRef.current) return;
+                console.error("부서 조회 오류:", error);
+                showAlert(
+                    getErrorMessage(error, "부서 조회 중 오류가 발생했습니다."),
+                    "조회 오류"
+                );
+            })
+            .finally(() => {
+                if (requestId === requestIdRef.current) {
+                    setLoading(false);
+                }
+            });
+    }, [canRead, showAlert]);
 
-        try {
-            setLoading(true);
-
-            // 부서 목록 조회 API 호출
-            const data = await getDepartmentsApi(keyword);
-
-            // 조회 결과를 화면 상태에 저장
-            setDepartments(data);
-
-        } catch (error) {
-            console.error("부서 조회 오류:", error);
-
-            showAlert(
-                getErrorMessage(error, "부서 조회 중 오류가 발생했습니다."),
-                "조회 오류"
-            );
-
-        } finally {
-            setLoading(false);
-        }
+    async function fetchDepartments(keyword: string = "") {
+        if (!canRead) return;
+        setLoading(true);
+        await requestDepartments(keyword);
     }
 
-    /**
-     * 최초 화면 진입 및 조회 권한 변경 시
-     * 부서 목록 조회
-     */
-    useEffect(() => {
-        if (!canRead) {
-            setDepartments([]);
-            setLoading(false);
-            return;
-        }
+    // 입력 조건 변경 시 다음 화면을 렌더링하기 전에 관련 상태를 동기화한다.
+    const departmentLookupInputs = [canRead, isAdmin] as const;
+    const [previousDepartmentLookup, setPreviousDepartmentLookup] =
+        useState<typeof departmentLookupInputs | null>(null);
+    if (
+        previousDepartmentLookup === null ||
+        previousDepartmentLookup[0] !== canRead ||
+        previousDepartmentLookup[1] !== isAdmin
+    ) {
+        setPreviousDepartmentLookup(departmentLookupInputs);
+        setDepartments([]);
+        setLoading(canRead);
+    }
 
-        void fetchDepartments();
-    }, [canRead, isAdmin]);
+    const invalidateDepartments = useCallback(() => {
+        requestIdRef.current++;
+    }, []);
+
+    useEffect(() => {
+        if (canRead) void requestDepartments();
+        return invalidateDepartments;
+    }, [canRead, isAdmin, requestDepartments, invalidateDepartments]);
 
     /**
      * 부서 등록 처리
@@ -433,7 +451,7 @@ export default function DepartmentsPage() {
                 canEdit={canEdit}
                 onEdit={(department) => {
                     if (!canEdit) return;
-                    originalDepartmentRef.current = { ...department };
+                    setOriginalDepartment({ ...department });
                     setEditingDepartment({ ...department });
                 }}
             />
@@ -484,7 +502,7 @@ export default function DepartmentsPage() {
                     canUpdate={canUpdate}
                     canDelete={canDelete}
                     onChange={setEditingDepartment}
-                    onClose={() => { if (!mutatingRef.current) { originalDepartmentRef.current = null; setEditingDepartment(null); } }}
+                    onClose={() => { if (!mutatingRef.current) { setOriginalDepartment(null); setEditingDepartment(null); } }}
                     onSave={handleUpdateDepartment}
                     onDelete={handleDeleteDepartment}
                 />

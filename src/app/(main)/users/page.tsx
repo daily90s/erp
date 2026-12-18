@@ -33,7 +33,7 @@ import { useWorkspace } from "@/features/workspace/context";
  * 사용자 관리 페이지
  *
  * - 사용자 목록 조회
- * - 로그인 ID 및 사원명 검색
+ * - 사번, 사원명, 로그인 아이디, 소속부서 검색
  * - 사용자 등록 및 수정
  * - 사용자 활성화 및 비활성화
  * - 페이징 처리
@@ -106,13 +106,22 @@ export default function UsersPage() {
      * 전체 사용자 목록과 검색 결과를 분리하여
      * 사용자 등록 시 기존 계정 연결 여부를 확인합니다.
      */
-    const filteredUsers = searchKeyword
+    const normalizedKeyword = searchKeyword.trim().toLowerCase();
+
+    const filteredUsers = normalizedKeyword
         ? visibleUsers.filter((item) =>
+            item.employees.employee_number
+                .toLowerCase()
+                .includes(normalizedKeyword) ||
+            item.employees.employee_name
+                .toLowerCase()
+                .includes(normalizedKeyword) ||
             item.login_id
                 .toLowerCase()
-                .includes(searchKeyword.toLowerCase()) ||
-            item.employees.employee_name
-                .includes(searchKeyword)
+                .includes(normalizedKeyword) ||
+            (item.employees.departments?.department_name ?? "")
+                .toLowerCase()
+                .includes(normalizedKeyword)
         )
         : visibleUsers;
 
@@ -176,131 +185,104 @@ export default function UsersPage() {
      * 전체 사용자 목록을 조회하고
      * 검색 조건은 화면에서 별도로 적용합니다.
      */
-    const loadUsers = useCallback(async () => {
+    const fetchUsers = useCallback(async () => {
 
         // 새로운 조회 요청 번호 생성
         const requestId = ++requestIdRef.current;
 
         // 조회 권한이 없는 경우 API 호출 차단
         if (!canRead) {
-            setUsers([]);
-            setLoading(false);
             return;
         }
 
-        try {
-            setLoading(true);
+        // 전체 사용자 목록 API 호출
+        // 서버 응답이 완료된 후에만 화면 상태를 갱신합니다.
+        await getUsersApi()
+            .then((data) => {
+                // 이전 조회 요청의 응답은 반영하지 않음
+                if (requestId !== requestIdRef.current) {
+                    return;
+                }
 
-            // 전체 사용자 목록 API 호출
-            const data = await getUsersApi();
+                setUsers(data);
+            })
+            .catch((error: unknown) => {
+                if (requestId !== requestIdRef.current) {
+                    return;
+                }
 
-            // 이전 조회 요청의 응답은 반영하지 않음
-            if (requestId !== requestIdRef.current) {
-                return;
-            }
+                setUsers([]);
 
-            setUsers(data);
+                console.error("사용자 목록 조회 오류:", error);
 
-        } catch (error) {
-
-            if (requestId !== requestIdRef.current) {
-                return;
-            }
-
-            setUsers([]);
-
-            console.error("사용자 목록 조회 오류:", error);
-
-            alert(
-                error instanceof Error
-                    ? error.message
-                    : "사용자 목록 조회 중 오류가 발생했습니다."
-            );
-
-        } finally {
-
-            if (requestId === requestIdRef.current) {
-                setLoading(false);
-            }
-        }
+                alert(
+                    error instanceof Error
+                        ? error.message
+                        : "사용자 목록 조회 중 오류가 발생했습니다."
+                );
+            })
+            .finally(() => {
+                if (requestId === requestIdRef.current) {
+                    setLoading(false);
+                }
+            });
 
     }, [canRead]);
+
+    async function loadUsers() {
+        if (!canRead) return;
+        setLoading(true);
+        await fetchUsers();
+    }
 
     /**
      * 페이지 최초 진입 및 조회 권한 변경 처리
      */
-    useEffect(() => {
-
-        // 이전 조회 요청 무효화
-        requestIdRef.current += 1;
-
-        // 기존 사용자 목록 초기화
+    // 입력 조건 변경 시 다음 화면을 렌더링하기 전에 관련 상태를 동기화한다.
+    const userLookupInputs = [canRead] as const;
+    const [previousUserLookup, setPreviousUserLookup] =
+        useState<typeof userLookupInputs | null>(null);
+    if (
+        previousUserLookup === null ||
+        previousUserLookup[0] !== canRead
+    ) {
+        setPreviousUserLookup(userLookupInputs);
         setUsers([]);
         setCurrentPage(1);
+        setLoading(canRead);
+    }
+    /** 이전 목록 조회 응답이 반영되지 않도록 요청 번호를 갱신합니다. */
+    const invalidateListRequest = useCallback(() => {
+        requestIdRef.current++;
+    }, []);
 
-        if (!canRead) {
-            setLoading(false);
-            return;
-        }
-
-        void loadUsers();
-
-        return () => {
-            // 컴포넌트 종료 또는 권한 변경 시
-            // 이전 조회 요청의 응답 반영 방지
-            requestIdRef.current += 1;
-        };
-
-    }, [canRead, loadUsers]);
+    useEffect(() => {
+        invalidateListRequest();
+        if (canRead) void fetchUsers();
+        return invalidateListRequest;
+    }, [canRead, fetchUsers, invalidateListRequest]);
 
     /**
      * 등록 및 수정 권한 변경 시 팝업 접근 제어
      */
-    useEffect(() => {
-
-        if (!isFormOpen) {
-            return;
-        }
-
-        // 수정 팝업 접근 권한 확인
-        if (editingUser) {
-
-            if (!canEditUser(editingUser)) {
-                setIsFormOpen(false);
-                setEditingUser(null);
-            }
-
-            return;
-        }
-
-        // 등록 팝업 접근 권한 확인
-        if (!canCreate) {
-            setIsFormOpen(false);
-        }
-
-    }, [
-        isFormOpen,
-        editingUser,
-        canCreate,
-        canEditUser,
-    ]);
+    if (isFormOpen && ((editingUser && !canEditUser(editingUser)) ||
+        (!editingUser && !canCreate))) {
+        setIsFormOpen(false);
+        setEditingUser(null);
+    }
 
     /**
      * 데이터 변경으로 현재 페이지가 범위를 벗어난 경우 보정
      */
-    useEffect(() => {
-
-        if (currentPage > totalPages) {
-            setCurrentPage(Math.max(1, totalPages));
-        }
-
-    }, [currentPage, totalPages]);
+    if (currentPage > Math.max(1, totalPages)) {
+        setCurrentPage(Math.max(1, totalPages));
+    }
 
     /**
      * 사용자 등록 처리
      *
      * @param employeeId - 소속 사원 ID
-     * @param loginId - 로그인 ID
+     * @param loginId - 로그인 아이디
      * @param password - 초기 비밀번호
      */
     async function handleCreateUser(
@@ -383,7 +365,7 @@ export default function UsersPage() {
     /**
      * 사용자 정보 수정
      *
-     * - 로그인 ID 변경 불가
+     * - 로그인 아이디 변경 불가
      * - 계정 활성화 여부만 수정
      *
      * @param isActive - 계정 활성화 여부

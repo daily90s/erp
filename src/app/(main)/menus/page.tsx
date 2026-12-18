@@ -143,7 +143,7 @@ export default function MenusPage() {
     /**
      * 전체 메뉴 목록 조회
      */
-    const loadMenus = useCallback(
+    const fetchMenus = useCallback(
         async (
             preferredMenuId?: number,
             signal?: AbortSignal
@@ -156,86 +156,109 @@ export default function MenusPage() {
             const requestId =
                 ++requestIdRef.current;
 
-            setLoading(true);
-            setError("");
 
-            try {
-
-                const data =
-                    await getMenusApi(signal);
-
-                /**
-                 * 이전 요청 응답 무시
-                 */
-                if (
-                    signal?.aborted ||
-                    requestId !== requestIdRef.current
-                ) {
-                    return false;
-                }
-
-                setMenus(data);
-
-                /**
-                 * 기존 선택 메뉴 유지
-                 *
-                 * 신규 등록 후에는 등록된 메뉴를 선택합니다.
-                 */
-                setSelectedMenuId((previous) => {
-
-                    const targetId =
-                        preferredMenuId ?? previous;
-
+            // 서버 응답이 완료된 후에만 화면 상태를 갱신합니다.
+            return await getMenusApi(signal)
+                .then((data) => {
+                    /**
+                     * 이전 요청 응답 무시
+                     */
                     if (
-                        targetId !== null &&
-                        data.some(
-                            (menu) =>
-                                menu.menu_id === targetId
-                        )
+                        signal?.aborted ||
+                        requestId !== requestIdRef.current
                     ) {
-                        return targetId;
+                        return false;
                     }
 
-                    return data[0]?.menu_id ?? null;
-                });
+                    setMenus(data);
 
-                return true;
+                    /**
+                     * 기존 선택 메뉴 유지
+                     *
+                     * 신규 등록 후에는 등록된 메뉴를 선택합니다.
+                     */
+                    setSelectedMenuId((previous) => {
 
-            } catch (error) {
+                        const targetId =
+                            preferredMenuId ?? previous;
 
-                if (
-                    signal?.aborted ||
-                    requestId !== requestIdRef.current
-                ) {
+                        if (
+                            targetId !== null &&
+                            data.some(
+                                (menu) =>
+                                    menu.menu_id === targetId
+                            )
+                        ) {
+                            return targetId;
+                        }
+
+                        return data[0]?.menu_id ?? null;
+                    });
+
+                    return true;
+                })
+                .catch((error: unknown) => {
+                    if (
+                        signal?.aborted ||
+                        requestId !== requestIdRef.current
+                    ) {
+                        return false;
+                    }
+
+                    setError(
+                        error instanceof Error
+                            ? error.message
+                            : "메뉴 목록 조회에 실패했습니다."
+                    );
+
                     return false;
-                }
-
-                setError(
-                    error instanceof Error
-                        ? error.message
-                        : "메뉴 목록 조회에 실패했습니다."
-                );
-
-                return false;
-
-            } finally {
-
-                if (
-                    !signal?.aborted &&
-                    requestId === requestIdRef.current
-                ) {
-                    setLoading(false);
-                }
-            }
+                })
+                .finally(() => {
+                    if (
+                        !signal?.aborted &&
+                        requestId === requestIdRef.current
+                    ) {
+                        setLoading(false);
+                    }
+                });
         },
         [canRead]
     );
+
+    async function loadMenus(preferredMenuId?: number, signal?: AbortSignal) {
+        if (!canRead) return false;
+        setLoading(true);
+        setError("");
+        return fetchMenus(preferredMenuId, signal);
+    }
 
     /**
      * 초기 메뉴 목록 조회
      *
      * 조회 권한 변경 시 다시 검사합니다.
      */
+    // 입력 조건 변경 시 다음 화면을 렌더링하기 전에 관련 상태를 동기화한다.
+    const menuLookupInputs = [authLoading, canRead] as const;
+    const [previousMenuLookup, setPreviousMenuLookup] =
+        useState<typeof menuLookupInputs | null>(null);
+    if (
+        previousMenuLookup === null ||
+        previousMenuLookup[0] !== authLoading ||
+        previousMenuLookup[1] !== canRead
+    ) {
+        setPreviousMenuLookup(menuLookupInputs);
+        if (!authLoading) {
+            setLoading(canRead);
+            if (!canRead) {
+                setMenus([]);
+                setSelectedMenuId(null);
+                setFormState(null);
+            } else {
+                setError("");
+            }
+        }
+    }
+
     useEffect(() => {
 
         if (authLoading) {
@@ -243,21 +266,14 @@ export default function MenusPage() {
         }
 
         if (!canRead) {
-
-            requestIdRef.current += 1;
-
-            setMenus([]);
-            setSelectedMenuId(null);
-            setFormState(null);
-            setLoading(false);
-
+            requestIdRef.current++;
             return;
         }
 
         const controller =
             new AbortController();
 
-        void loadMenus(
+        void fetchMenus(
             undefined,
             controller.signal
         );
@@ -272,7 +288,7 @@ export default function MenusPage() {
     }, [
         authLoading,
         canRead,
-        loadMenus,
+        fetchMenus,
     ]);
 
     /**

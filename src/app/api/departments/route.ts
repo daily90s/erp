@@ -1,9 +1,9 @@
-
 // ADMIN 이외의 응답에서는 시스템 관리 설정값을 제외합니다.
 function visibleDepartment<T extends { is_system_mgr: boolean }>(department: T, isAdmin: boolean) {
     if (isAdmin) return department;
-    const { is_system_mgr: _systemFlag, ...visible } = department;
-    return visible;
+    const visible: Partial<T> = { ...department };
+    delete visible.is_system_mgr;
+    return visible as Omit<T, "is_system_mgr">;
 }
 
 import { NextResponse } from "next/server";

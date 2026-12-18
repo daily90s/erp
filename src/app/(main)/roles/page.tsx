@@ -452,61 +452,59 @@ export default function RolesPage() {
     /**
      * 권한 목록 새로고침
      */
-    const loadRoles = useCallback(async () => {
+    const fetchRoles = useCallback(async () => {
 
         // 새로운 조회 요청 번호 생성
         const requestId = ++requestIdRef.current;
 
         // 조회 권한이 없는 경우 API 호출 차단
         if (!canRead) {
-            setRoles([]);
-            setError("");
-            setLoading(false);
             return;
         }
 
-        try {
+        // 권한 목록 API 호출
+        // 서버 응답이 완료된 후에만 화면 상태를 갱신합니다.
+        await getRolesApi()
+            .then((data) => {
+                // 이전 조회 요청의 응답은 반영하지 않음
+                if (requestId !== requestIdRef.current) {
+                    return;
+                }
 
-            setLoading(true);
-            setError("");
+                setRoles(data);
+            })
+            .catch((err: unknown) => {
+                if (requestId !== requestIdRef.current) {
+                    return;
+                }
 
-            // 권한 목록 API 호출
-            const data = await getRolesApi();
+                setRoles([]);
 
-            // 이전 조회 요청의 응답은 반영하지 않음
-            if (requestId !== requestIdRef.current) {
-                return;
-            }
-
-            setRoles(data);
-
-        } catch (err) {
-
-            if (requestId !== requestIdRef.current) {
-                return;
-            }
-
-            setRoles([]);
-
-            setError(
-                err instanceof Error
-                    ? err.message
-                    : "권한 목록을 불러오지 못했습니다."
-            );
-
-        } finally {
-
-            if (requestId === requestIdRef.current) {
-                setLoading(false);
-            }
-        }
+                setError(
+                    err instanceof Error
+                        ? err.message
+                        : "권한 목록을 불러오지 못했습니다."
+                );
+            })
+            .finally(() => {
+                if (requestId === requestIdRef.current) {
+                    setLoading(false);
+                }
+            });
 
     }, [canRead]);
+
+    async function loadRoles() {
+        if (!canRead) return;
+        setLoading(true);
+        setError("");
+        await fetchRoles();
+    }
 
     /**
      * 선택 권한 상세 정보 조회
      */
-    const loadRoleDetail = useCallback(
+    const fetchRoleDetail = useCallback(
         async (roleId: number) => {
 
             // 새로운 상세 조회 요청 번호 생성
@@ -515,59 +513,48 @@ export default function RolesPage() {
 
             // 조회 권한 확인
             if (!canRead) {
-                setRoleDetail(null);
-                setDetailError("");
-                setDetailLoading(false);
                 return;
             }
 
-            try {
+            // 권한 상세 조회 API 호출
+            // 서버 응답이 완료된 후에만 화면 상태를 갱신합니다.
+            await getRoleByIdApi(roleId)
+                .then((data) => {
+                    // 이전 요청 응답 반영 방지
+                    if (
+                        requestId !==
+                        detailRequestIdRef.current
+                    ) {
+                        return;
+                    }
 
-                setRoleDetail(null);
-                setDetailError("");
-                setDetailLoading(true);
+                    setRoleDetail(data);
+                })
+                .catch((error: unknown) => {
+                    // 이전 요청 오류 반영 방지
+                    if (
+                        requestId !==
+                        detailRequestIdRef.current
+                    ) {
+                        return;
+                    }
 
-                // 권한 상세 조회 API 호출
-                const data =
-                    await getRoleByIdApi(roleId);
+                    setRoleDetail(null);
 
-                // 이전 요청 응답 반영 방지
-                if (
-                    requestId !==
-                    detailRequestIdRef.current
-                ) {
-                    return;
-                }
-
-                setRoleDetail(data);
-
-            } catch (error) {
-
-                // 이전 요청 오류 반영 방지
-                if (
-                    requestId !==
-                    detailRequestIdRef.current
-                ) {
-                    return;
-                }
-
-                setRoleDetail(null);
-
-                setDetailError(
-                    error instanceof Error
-                        ? error.message
-                        : "권한 상세 정보를 불러오지 못했습니다."
-                );
-
-            } finally {
-
-                if (
-                    requestId ===
-                    detailRequestIdRef.current
-                ) {
-                    setDetailLoading(false);
-                }
-            }
+                    setDetailError(
+                        error instanceof Error
+                            ? error.message
+                            : "권한 상세 정보를 불러오지 못했습니다."
+                    );
+                })
+                .finally(() => {
+                    if (
+                        requestId ===
+                        detailRequestIdRef.current
+                    ) {
+                        setDetailLoading(false);
+                    }
+                });
 
         },
         [canRead]
@@ -580,7 +567,7 @@ export default function RolesPage() {
      * - 현재 상속받는 권한 조회
      * - 기존 상속 관계를 변경사항 비교 기준으로 저장
      */
-    const loadRoleInheritances = useCallback(
+    const fetchRoleInheritances = useCallback(
         async (roleId: number) => {
 
             // 새로운 상속 정보 조회 요청 번호 생성
@@ -592,70 +579,63 @@ export default function RolesPage() {
                 return;
             }
 
-            setInheritanceLoading(true);
-            setInheritanceError("");
-            setLoadedInheritanceRoleId(null);
 
-            try {
+            // 권한 상속 정보 API 호출
+            // 서버 응답이 완료된 후에만 화면 상태를 갱신합니다.
+            await getRoleInheritancesApi(roleId)
+                .then((data) => {
+                    // 이전 요청 응답 반영 방지
+                    if (
+                        requestId !==
+                        inheritanceRequestIdRef.current
+                    ) {
+                        return;
+                    }
 
-                // 권한 상속 정보 API 호출
-                const data =
-                    await getRoleInheritancesApi(roleId);
+                    // 상속 가능 권한 설정
+                    setAvailableRoles(
+                        data.available_roles
+                    );
 
-                // 이전 요청 응답 반영 방지
-                if (
-                    requestId !==
-                    inheritanceRequestIdRef.current
-                ) {
-                    return;
-                }
+                    // 기존 상속 권한 설정
+                    setOriginalInheritedRoles(
+                        data.inherited_roles
+                    );
 
-                // 상속 가능 권한 설정
-                setAvailableRoles(
-                    data.available_roles
-                );
+                    // 현재 상속 권한 설정
+                    setInheritedRoles(
+                        data.inherited_roles
+                    );
 
-                // 기존 상속 권한 설정
-                setOriginalInheritedRoles(
-                    data.inherited_roles
-                );
+                    // 상속 정보 조회 완료 대상 설정
+                    setLoadedInheritanceRoleId(roleId);
+                })
+                .catch((error: unknown) => {
+                    if (
+                        requestId !==
+                        inheritanceRequestIdRef.current
+                    ) {
+                        return;
+                    }
 
-                // 현재 상속 권한 설정
-                setInheritedRoles(
-                    data.inherited_roles
-                );
+                    setAvailableRoles([]);
+                    setOriginalInheritedRoles([]);
+                    setInheritedRoles([]);
 
-                // 상속 정보 조회 완료 대상 설정
-                setLoadedInheritanceRoleId(roleId);
-
-            } catch (error) {
-
-                if (
-                    requestId !==
-                    inheritanceRequestIdRef.current
-                ) {
-                    return;
-                }
-
-                setAvailableRoles([]);
-                setOriginalInheritedRoles([]);
-                setInheritedRoles([]);
-
-                setInheritanceError(
-                    error instanceof Error
-                        ? error.message
-                        : "권한 상속 정보를 불러오지 못했습니다."
-                );
-
-            } finally {
-
-                if (
-                    requestId ===
-                    inheritanceRequestIdRef.current
-                ) {
-                    setInheritanceLoading(false);
-                }
-            }
+                    setInheritanceError(
+                        error instanceof Error
+                            ? error.message
+                            : "권한 상속 정보를 불러오지 못했습니다."
+                    );
+                })
+                .finally(() => {
+                    if (
+                        requestId ===
+                        inheritanceRequestIdRef.current
+                    ) {
+                        setInheritanceLoading(false);
+                    }
+                });
 
         },
         [canRead]
@@ -664,46 +644,63 @@ export default function RolesPage() {
     /**
      * 페이지 최초 진입 및 조회 권한 변경 처리
      */
-    useEffect(() => {
-
-        // 이전 조회 요청 무효화
-        requestIdRef.current += 1;
-
-        // 기존 조회 상태 초기화
+    // 입력 조건 변경 시 다음 화면을 렌더링하기 전에 관련 상태를 동기화한다.
+    const roleListInputs = [canRead] as const;
+    const [previousRoleList, setPreviousRoleList] =
+        useState<typeof roleListInputs | null>(null);
+    if (
+        previousRoleList === null ||
+        previousRoleList[0] !== canRead
+    ) {
+        setPreviousRoleList(roleListInputs);
         setRoles([]);
         setError("");
         setPage(1);
         setSelectedRoleId(null);
+        setLoading(canRead);
+    }
+    /** 이전 목록 조회 응답이 반영되지 않도록 요청 번호를 갱신합니다. */
+    const invalidateListRequest = useCallback(() => {
+        requestIdRef.current++;
+    }, []);
 
-        if (!canRead) {
-            setLoading(false);
-            return;
-        }
-
-        void loadRoles();
-
-        return () => {
-
-            // 컴포넌트 종료 또는 권한 변경 시
-            // 이전 조회 요청의 응답 반영 방지
-            requestIdRef.current += 1;
-        };
-
-    }, [canRead, loadRoles]);
+    useEffect(() => {
+        invalidateListRequest();
+        if (canRead) void fetchRoles();
+        return invalidateListRequest;
+    }, [canRead, fetchRoles, invalidateListRequest]);
 
     /**
      * 선택 권한 변경 및 목록 갱신 시
      * 권한 상세 정보 조회
      */
+    // 입력 조건 변경 시 다음 화면을 렌더링하기 전에 관련 상태를 동기화한다.
+    const roleDetailInputs = [canRead, selectedRoleId, roles, loading, error] as const;
+    const [previousRoleDetail, setPreviousRoleDetail] =
+        useState<typeof roleDetailInputs | null>(null);
+    if (
+        previousRoleDetail === null ||
+        previousRoleDetail[0] !== canRead ||
+        previousRoleDetail[1] !== selectedRoleId ||
+        previousRoleDetail[2] !== roles ||
+        previousRoleDetail[3] !== loading ||
+        previousRoleDetail[4] !== error
+    ) {
+        setPreviousRoleDetail(roleDetailInputs);
+        setRoleDetail(null);
+        setDetailError("");
+        const shouldLoad = canRead && selectedRoleId !== null && !loading && !error;
+        const exists = shouldLoad && roles.some(role => role.role_id === selectedRoleId);
+        setDetailLoading(exists);
+        if (shouldLoad && !exists) {
+            setSelectedRoleId(null);
+        }
+    }
+
     useEffect(() => {
 
         // 이전 상세 조회 요청 무효화
         detailRequestIdRef.current += 1;
-
-        // 기존 상세 조회 상태 초기화
-        setRoleDetail(null);
-        setDetailError("");
-        setDetailLoading(false);
 
         // 조회 권한 및 선택 권한 확인
         if (!canRead || selectedRoleId === null) {
@@ -728,12 +725,11 @@ export default function RolesPage() {
 
         // 삭제 등으로 선택 권한이 존재하지 않는 경우
         if (!exists) {
-            setSelectedRoleId(null);
             return;
         }
 
         // 선택 권한 상세 정보 조회
-        void loadRoleDetail(selectedRoleId);
+        void fetchRoleDetail(selectedRoleId);
 
         return () => {
 
@@ -747,35 +743,47 @@ export default function RolesPage() {
         roles,
         loading,
         error,
-        loadRoleDetail,
+        fetchRoleDetail,
     ]);
 
     /**
      * 선택 권한 변경 및 목록 갱신 시
      * 권한 상속 정보 조회
      */
+    // 입력 조건 변경 시 다음 화면을 렌더링하기 전에 관련 상태를 동기화한다.
+    const inheritanceLookupInputs = [canRead, selectedRoleId, roles, loading, error, isSystemRole] as const;
+    const [previousInheritanceLookup, setPreviousInheritanceLookup] =
+        useState<typeof inheritanceLookupInputs | null>(null);
+    if (
+        previousInheritanceLookup === null ||
+        previousInheritanceLookup[0] !== canRead ||
+        previousInheritanceLookup[1] !== selectedRoleId ||
+        previousInheritanceLookup[2] !== roles ||
+        previousInheritanceLookup[3] !== loading ||
+        previousInheritanceLookup[4] !== error ||
+        previousInheritanceLookup[5] !== isSystemRole
+    ) {
+        setPreviousInheritanceLookup(inheritanceLookupInputs);
+        setAvailableRoles([]);
+        setOriginalInheritedRoles([]);
+        setInheritedRoles([]);
+        setSelectedAvailableRoleIds([]);
+        setSelectedInheritedRoleIds([]);
+        setInheritanceKeyword("");
+        setInheritanceError("");
+        setLoadedInheritanceRoleId(null);
+        setPendingRoleId(null);
+        const target = roles.find(role => role.role_id === selectedRoleId);
+        setInheritanceLoading(
+            canRead && selectedRoleId !== null && !loading && !error &&
+            !!target && !isSystemRole(target)
+        );
+    }
+
     useEffect(() => {
 
         // 이전 상속 정보 조회 요청 무효화
         inheritanceRequestIdRef.current += 1;
-
-        // 기존 상속 권한 상태 초기화
-        setAvailableRoles([]);
-        setOriginalInheritedRoles([]);
-        setInheritedRoles([]);
-
-        // 기존 체크박스 선택 상태 초기화
-        setSelectedAvailableRoleIds([]);
-        setSelectedInheritedRoleIds([]);
-
-        // 기존 상속 검색 및 조회 상태 초기화
-        setInheritanceKeyword("");
-        setInheritanceError("");
-        setInheritanceLoading(false);
-        setLoadedInheritanceRoleId(null);
-
-        // 미저장 변경사항 확인 대상 초기화
-        setPendingRoleId(null);
 
         // 조회 권한 및 선택 권한 확인
         if (
@@ -802,7 +810,7 @@ export default function RolesPage() {
         }
 
         // 선택 권한의 상속 정보 조회
-        void loadRoleInheritances(
+        void fetchRoleInheritances(
             selectedRoleId
         );
 
@@ -819,7 +827,7 @@ export default function RolesPage() {
         loading,
         error,
         isSystemRole,
-        loadRoleInheritances,
+        fetchRoleInheritances,
     ]);
 
     /**
@@ -828,65 +836,33 @@ export default function RolesPage() {
      * 상속 설정 권한을 상실한 경우
      * 저장하지 않은 변경사항 폐기
      */
-    useEffect(() => {
-
-        if (
-            canRead &&
-            canUpdateInheritance
-        ) {
-            return;
+    // 입력 조건 변경 시 다음 화면을 렌더링하기 전에 관련 상태를 동기화한다.
+    const inheritancePermissionInputs = [canRead, canUpdateInheritance, originalInheritedRoles] as const;
+    const [previousInheritancePermission, setPreviousInheritancePermission] =
+        useState<typeof inheritancePermissionInputs | null>(null);
+    if (
+        previousInheritancePermission === null ||
+        previousInheritancePermission[0] !== canRead ||
+        previousInheritancePermission[1] !== canUpdateInheritance ||
+        previousInheritancePermission[2] !== originalInheritedRoles
+    ) {
+        setPreviousInheritancePermission(inheritancePermissionInputs);
+        if (!canRead || !canUpdateInheritance) {
+            setInheritedRoles(originalInheritedRoles);
+            setSelectedAvailableRoleIds([]);
+            setSelectedInheritedRoleIds([]);
+            setPendingRoleId(null);
         }
-
-        // 마지막 저장 상태로 복원
-        setInheritedRoles(
-            originalInheritedRoles
-        );
-
-        // 체크박스 선택 상태 초기화
-        setSelectedAvailableRoleIds([]);
-        setSelectedInheritedRoleIds([]);
-
-        // 변경사항 확인 모달 닫기
-        setPendingRoleId(null);
-
-    }, [
-        canRead,
-        canUpdateInheritance,
-        originalInheritedRoles,
-    ]);
+    }
 
     /**
      * 등록 및 수정 권한 변경 시 팝업 접근 제어
      */
-    useEffect(() => {
-
-        if (!formOpen) {
-            return;
-        }
-
-        // 수정 팝업 접근 권한 확인
-        if (selectedRole) {
-
-            if (!canEditRole(selectedRole)) {
-                setFormOpen(false);
-                setSelectedRole(null);
-            }
-
-            return;
-        }
-
-        // 등록 팝업 접근 권한 확인
-        if (!canRead || !canCreate) {
-            setFormOpen(false);
-        }
-
-    }, [
-        formOpen,
-        selectedRole,
-        canRead,
-        canCreate,
-        canEditRole,
-    ]);
+    if (formOpen && ((selectedRole && !canEditRole(selectedRole)) ||
+        (!selectedRole && (!canRead || !canCreate)))) {
+        setFormOpen(false);
+        if (selectedRole) setSelectedRole(null);
+    }
 
     /**
      * 권한 목록 검색 결과

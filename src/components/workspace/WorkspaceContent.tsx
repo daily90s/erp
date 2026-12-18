@@ -17,7 +17,7 @@ import {
 } from "@/features/workspace/context";
 
 import {
-    getWorkspacePage,
+    renderWorkspacePage,
 } from "@/features/workspace/registry";
 
 import type {
@@ -62,9 +62,9 @@ const WorkspacePage = memo(
                            }: WorkspacePageProps) {
 
         /**
-         * 업무 화면 컴포넌트 조회
+         * 등록된 업무 화면의 React 요소 조회
          */
-        const Page = getWorkspacePage(
+        const page = renderWorkspacePage(
             tab.pathname,
         );
 
@@ -230,7 +230,7 @@ const WorkspacePage = memo(
         /**
          * 등록되지 않은 업무 화면
          */
-        if (!Page) {
+        if (!page) {
             return null;
         }
 
@@ -248,7 +248,7 @@ const WorkspacePage = memo(
                     className="erp-workspace-page"
                 >
 
-                    <Page />
+                    {page}
 
                 </div>
 

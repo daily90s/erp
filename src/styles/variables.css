@@ -11,17 +11,17 @@
        1. 주요 색상
        ===================================================== */
 
-    --erp-primary: #2563eb;
-    --erp-primary-hover: #1d4ed8;
-    --erp-primary-light: #eff6ff;
+    --erp-primary: #075bdb;
+    --erp-primary-hover: #084bb4;
+    --erp-primary-light: #eaf2ff;
 
     /* =====================================================
        2. 텍스트 색상
        ===================================================== */
 
-    --erp-text: #1e293b;
-    --erp-text-heading: #0f172a;
-    --erp-text-secondary: #475569;
+    --erp-text: #253752;
+    --erp-text-heading: #142441;
+    --erp-text-secondary: #42536e;
     --erp-text-muted: #64748b;
     --erp-text-placeholder: #94a3b8;
     --erp-text-inverse: #ffffff;
@@ -30,19 +30,19 @@
        3. 배경 색상
        ===================================================== */
 
-    --erp-background: #f8fafc;
+    --erp-background: #f3f6fc;
     --erp-surface: #ffffff;
-    --erp-surface-muted: #f1f5f9;
-    --erp-surface-hover: #f8fafc;
-    --erp-surface-disabled: #f1f5f9;
+    --erp-surface-muted: #edf2fa;
+    --erp-surface-hover: #f4f7fd;
+    --erp-surface-disabled: #edf2fa;
 
     /* =====================================================
        4. 테두리 색상
        ===================================================== */
 
-    --erp-border: #cbd5e1;
-    --erp-border-light: #e2e8f0;
-    --erp-border-focus: #2563eb;
+    --erp-border: #cbd7e8;
+    --erp-border-light: #dce5f1;
+    --erp-border-focus: #075bdb;
 
     /* =====================================================
        5. 상태별 색상
@@ -58,18 +58,20 @@
     --erp-danger-hover: #b91c1c;
     --erp-danger-background: #fef2f2;
 
-    --erp-info: #2563eb;
-    --erp-info-background: #eff6ff;
+    --erp-info: #075bdb;
+    --erp-info-background: #eaf2ff;
 
     /* =====================================================
        6. 사이드바 색상
        ===================================================== */
 
-    --erp-sidebar-background: #1e293b;
-    --erp-sidebar-hover: #334155;
-    --erp-sidebar-text: #cbd5e1;
+    --erp-sidebar-background: #132542;
+    --erp-sidebar-background-top: #1b3459;
+    --erp-sidebar-text-muted: #b2c5de;
+    --erp-sidebar-hover: #243c60;
+    --erp-sidebar-text: #dce8fa;
     --erp-sidebar-text-active: #ffffff;
-    --erp-sidebar-border: #334155;
+    --erp-sidebar-border: #314564;
 
     /* =====================================================
        7. 기본 글꼴

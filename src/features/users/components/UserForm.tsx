@@ -50,9 +50,9 @@ interface UserFormProps {
  * 사용자 등록 및 수정 팝업
  *
  * - 기존 사원 선택
- * - 사용자 등록 시 로그인 ID 및 비밀번호 입력
- * - 로그인 ID 및 비밀번호 공통 유효성 검사
- * - 등록된 로그인 ID 변경 불가
+ * - 사용자 등록 시 로그인 아이디 및 비밀번호 입력
+ * - 로그인 아이디 및 비밀번호 공통 유효성 검사
+ * - 등록된 로그인 아이디 변경 불가
  * - 계정 활성화 여부 관리
  * - 상세 기능 권한에 따른 등록 및 수정 제어
  * - 자신의 계정 비활성화 방지
@@ -120,12 +120,24 @@ export default function UserForm({
      * - 사용자 수정 시에는 사원 목록을 조회하지 않음
      * - 팝업 종료 및 권한 변경 시 이전 응답 반영 방지
      */
+    // 입력 조건 변경 시 다음 화면을 렌더링하기 전에 관련 상태를 동기화한다.
+    const employeeLookupInputs = [user, canCreate] as const;
+    const [previousEmployeeLookup, setPreviousEmployeeLookup] =
+        useState<typeof employeeLookupInputs | null>(null);
+    if (
+        previousEmployeeLookup === null ||
+        previousEmployeeLookup[0] !== user ||
+        previousEmployeeLookup[1] !== canCreate
+    ) {
+        setPreviousEmployeeLookup(employeeLookupInputs);
+        setEmployees([]);
+        setLoading(!user && canCreate);
+    }
+
     useEffect(() => {
 
         // 사용자 수정 모드 또는 등록 권한이 없는 경우
         if (user || !canCreate) {
-            setEmployees([]);
-            setLoading(false);
             return;
         }
 
@@ -133,8 +145,6 @@ export default function UserForm({
 
         async function loadEmployees() {
 
-            setLoading(true);
-            setEmployees([]);
 
             try {
 
@@ -183,14 +193,23 @@ export default function UserForm({
      * 계정 상태 변경 권한이 없는 경우
      * 기존 계정 상태로 복원
      */
-    useEffect(() => {
+    // 입력 조건 변경 시 다음 화면을 렌더링하기 전에 관련 상태를 동기화한다.
+    const activePermissionInputs = [user, canChangeActive] as const;
+    const [previousActivePermission, setPreviousActivePermission] =
+        useState<typeof activePermissionInputs | null>(null);
+    if (
+        previousActivePermission === null ||
+        previousActivePermission[0] !== user ||
+        previousActivePermission[1] !== canChangeActive
+    ) {
+        setPreviousActivePermission(activePermissionInputs);
         if (user && !canChangeActive) {
             setIsActive(user.is_active);
         }
-    }, [user, canChangeActive]);
+    }
 
     /**
-     * 로그인 ID 입력값 처리
+     * 로그인 아이디 입력값 처리
      *
      * - 영문 대문자를 소문자로 변환
      * - 영문 소문자 및 숫자 이외의 문자 제거
@@ -320,15 +339,15 @@ export default function UserForm({
                     </Select>
                 </FormField>
 
-                {/* 로그인 ID */}
+                {/* 로그인 아이디 */}
                 <div className="form-field">
                     <label className="form-label" htmlFor={`${formId}-login-id`}>
-                        로그인 ID{!user && " *"}
+                        로그인 아이디{!user && " *"}
                     </label>
 
                     {user ? (
                         <>
-                            {/* 수정 시 로그인 ID 변경 불가 */}
+                            {/* 수정 시 로그인 아이디 변경 불가 */}
                             <Input
                             id={`${formId}-login-id`}
                                 type="text"
@@ -338,12 +357,12 @@ export default function UserForm({
                             />
 
                             <p className="mt-1 text-xs text-slate-500">
-                                등록된 로그인 ID는 변경할 수 없습니다.
+                                등록된 로그인 아이디는 변경할 수 없습니다.
                             </p>
                         </>
                     ) : (
                         <>
-                            {/* 등록 시 로그인 ID 입력 */}
+                            {/* 등록 시 로그인 아이디 입력 */}
                             <Input
                             id={`${formId}-login-id`}
                                 type="text"

@@ -148,7 +148,7 @@ export default function UserTable({
         canUpdate || canManageRoles;
 
     // 관리 컬럼 표시 여부에 따라 테이블 컬럼 수 결정
-    const columnCount = showManagementColumn ? 7 : 6;
+    const columnCount = showManagementColumn ? 8 : 7;
 
     /**
      * 대상 사용자 계정의 수정 가능 여부 확인
@@ -198,7 +198,8 @@ export default function UserTable({
                     <th>번호</th>
                     <th>사번</th>
                     <th>사원명</th>
-                    <th>로그인 ID</th>
+                    <th>로그인 아이디</th>
+                    <th>소속부서</th>
                     <th>권한</th>
                     <th className="text-center">계정 상태</th>
 
@@ -246,9 +247,14 @@ export default function UserTable({
                                 {user.employees.employee_name}
                             </td>
 
-                            {/* 로그인 ID */}
+                            {/* 로그인 아이디 */}
                             <td className="font-medium">
                                 {user.login_id}
+                            </td>
+
+                            {/* 소속부서 */}
+                            <td>
+                                {user.employees.departments?.department_name ?? "-"}
                             </td>
 
                             {/* 사용자 권한 */}
