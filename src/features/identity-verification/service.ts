@@ -1,3 +1,6 @@
+import {
+    EMPLOYMENT_STATUS,
+} from "@/features/common-codes/constants";
 import { randomBytes, createHash } from "node:crypto";
 import { prisma } from "@/lib/database/prisma";
 import {
@@ -204,8 +207,8 @@ async function validateRegistrationEmployee(
         throw new Error("사원 정보를 확인할 수 없습니다.");
     }
 
-    // 재직 상태 확인
-    if (employee.employment_status !== "재직") {
+    // 재직 상태 확인 (화면 표시 명칭이 아닌 영문 코드 기준)
+    if (employee.employment_status !== EMPLOYMENT_STATUS.EMPLOYED) {
         throw new Error(
             "회원가입이 가능한 재직 상태가 아닙니다."
         );
@@ -695,7 +698,8 @@ export async function getVerifiedIdentitySession(
     // 사원의 재직 상태 및 회원가입 여부 확인
     if (
         !employee ||
-        employee.employment_status !== "재직" ||
+        // 재직 여부는 고정 영문 코드로 판단
+        employee.employment_status !== EMPLOYMENT_STATUS.EMPLOYED ||
         employee.registered_yn !== "N" ||
         employee.users !== null
     ) {
@@ -808,7 +812,8 @@ async function getPasswordResetUser(
         !user ||
         !user.is_active ||
         user.auth_version !== authVersion ||
-        user.employees.employment_status !== "재직" ||
+        // 재직 여부는 고정 영문 코드로 판단
+        user.employees.employment_status !== EMPLOYMENT_STATUS.EMPLOYED ||
         user.employees.registered_yn !== "Y" ||
         !user.employees.birth_date ||
         !user.employees.mobile_phone
@@ -875,7 +880,8 @@ export async function createPasswordResetIdentityVerification(
     const eligibleUser =
         user &&
         user.is_active &&
-        user.employees.employment_status === "재직" &&
+        // 재직 여부는 고정 영문 코드로 판단
+        user.employees.employment_status === EMPLOYMENT_STATUS.EMPLOYED &&
         user.employees.registered_yn === "Y" &&
         user.employees.birth_date !== null &&
         user.employees.mobile_phone !== null &&

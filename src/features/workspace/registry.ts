@@ -1,3 +1,4 @@
+import CommonCodesPage from "@/app/(main)/common-codes/page";
 import { createElement, type ComponentType, type ReactElement } from "react";
 
 import HomePage from "@/app/(main)/page";
@@ -40,6 +41,8 @@ const WORKSPACE_PAGE_REGISTRY:
     "/account-management": AccountManagementPage,
 
     "/menus": MenusPage,
+    // 업무 탭 내부에서 공통코드 관리 화면 제공
+    "/common-codes": CommonCodesPage,
 
     "/role-menus": RoleMenusPage,
 

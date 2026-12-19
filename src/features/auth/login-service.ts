@@ -1,3 +1,6 @@
+import {
+    EMPLOYMENT_STATUS,
+} from "@/features/common-codes/constants";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/database/prisma";
 import { lockAdminRole } from "@/lib/database/db-lock";
@@ -260,8 +263,8 @@ export async function authenticateInitialEmployee(
         return null;
     }
 
-    // 재직 상태 확인
-    if (employee.employment_status !== "재직") {
+    // 재직 상태 확인 (화면 표시 명칭이 아닌 영문 코드 기준)
+    if (employee.employment_status !== EMPLOYMENT_STATUS.EMPLOYED) {
         return null;
     }
 

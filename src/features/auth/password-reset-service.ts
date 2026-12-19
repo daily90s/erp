@@ -1,3 +1,6 @@
+import {
+    EMPLOYMENT_STATUS,
+} from "@/features/common-codes/constants";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/database/prisma";
 import {
@@ -267,7 +270,8 @@ export async function resetPassword(
          */
         if (
             !employee ||
-            employee.employment_status !== "재직" ||
+            // 재직 여부는 고정 영문 코드로 판단
+            employee.employment_status !== EMPLOYMENT_STATUS.EMPLOYED ||
             employee.registered_yn !== "Y" ||
             !employee.birth_date ||
             !employee.mobile_phone

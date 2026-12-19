@@ -1,5 +1,9 @@
 "use client";
 
+import {
+    useCommonCodes,
+} from "@/features/common-codes/CommonCodeProvider";
+
 import Button from "@/components/common/Button";
 import Select from "@/components/common/Select";
 
@@ -93,6 +97,8 @@ export default function ScheduleModal({
                                           onRespond,
                                           recurrenceEnabled = true
                                       }: ScheduleModalProps) {
+    // 공통코드에 등록된 화면 표시 명칭 조회
+    const { label } = useCommonCodes();
     const titleId = useId();
 
     const dialogRef =
@@ -683,9 +689,7 @@ export default function ScheduleModal({
                                     <div key={item.employee_id}>
                                         <span>{item.employee_name}{item.is_self ? " (나)" : ""}</span>
                                         {item.response_status !== null && (
-                                            <span>{item.response_status === "ACCEPTED"
-                                                ? "참석" : item.response_status === "DECLINED"
-                                                    ? "불참" : "미응답"}</span>
+                                            <span>{label("SCHEDULE_ATTENDEE_STATUS", item.response_status)}</span>
                                         )}
                                     </div>
                                 ))}

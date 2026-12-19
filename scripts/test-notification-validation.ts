@@ -19,6 +19,11 @@ assert.throws(() => normalizeNotificationInput({ ...base, sourceId: 1 }));
 assert.throws(() => normalizeNotificationInput({ ...base, targetPath: "//external.example" }));
 assert.throws(() => normalizeNotificationInput({ ...base, targetPath: "/%2fexternal.example" }));
 assert.throws(() => normalizeNotificationInput({ ...base, notificationType: "system" }));
+// 업무에 정의되지 않은 알림 유형은 등록할 수 없어야 한다.
+assert.throws(() => normalizeNotificationInput({
+    ...base,
+    notificationType: "UNKNOWN",
+}));
 assert.equal(isNotificationTargetPath("/schedules"), true);
 assert.equal(isNotificationTargetPath("/../login"), false);
 assert.equal(isNotificationTargetPath("https://example.com"), false);

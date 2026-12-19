@@ -1,3 +1,6 @@
+import {
+    EMPLOYMENT_STATUS,
+} from "@/features/common-codes/constants";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { verifyInitialLoginToken } from "@/lib/auth/jwt";
@@ -78,7 +81,8 @@ export default async function RegisterPage() {
     if (
         !employee ||
         employee.employee_number !== initialLoginPayload.employeeNumber ||
-        employee.employment_status !== "재직" ||
+        // 재직 여부는 고정 영문 코드로 판단
+        employee.employment_status !== EMPLOYMENT_STATUS.EMPLOYED ||
         employee.registered_yn !== "N" ||
         employee.users !== null
     ) {

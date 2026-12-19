@@ -1,3 +1,6 @@
+import {
+    areActiveBuiltinCodes,
+} from "@/features/common-codes/service";
 import { prisma } from "@/lib/database/prisma";
 import { lockAdminRole } from "@/lib/database/db-lock";
 import { getSystemManagementAccess, isSystemManagementDepartment } from "@/lib/permissions/system-management-policy";
@@ -141,6 +144,15 @@ export async function createEmployee(
         const access = await getSystemManagementAccess(currentUserId, tx);
         const permissions = await getEffectivePermissions(currentUserId, tx);
         if (!permissions.permissions.includes("HR_EMPLOYEE_CREATE")) throw new EmployeeServiceError(403, "사원 등록 권한이 없습니다.");
+        // 등록 가능한 공통코드인지 동일 트랜잭션에서 검증한다.
+        if (
+            !await areActiveBuiltinCodes(tx, [["EMPLOYMENT_STATUS", employmentStatus]])
+        ) {
+            throw new EmployeeServiceError(
+                400,
+                "유효한 재직 상태를 선택해 주세요."
+            );
+        }
         const department = await tx.departments.findUniqueOrThrow({ where: { department_id: departmentId } });
         if (department.is_system_mgr && !access.isAdmin) throw new EmployeeServiceError(403, "ADMIN만 시스템 관리 부서에 사원을 등록할 수 있습니다.");
         return tx.employees.create({
@@ -201,6 +213,15 @@ export async function updateEmployee(
     const access = await getSystemManagementAccess(currentUserId, tx);
     const permissions = await getEffectivePermissions(currentUserId, tx);
     if (!permissions.permissions.some(code => code === "HR_EMPLOYEE_UPDATE_BASIC" || code === "HR_EMPLOYEE_UPDATE_ALL")) throw new EmployeeServiceError(403, "사원 수정 권한이 없습니다.");
+    // 수정 대상 재직 상태가 활성 공통코드인지 동일 트랜잭션에서 검증
+    if (
+        !await areActiveBuiltinCodes(tx, [["EMPLOYMENT_STATUS", employmentStatus]])
+    ) {
+        throw new EmployeeServiceError(
+            400,
+            "유효한 재직 상태를 선택해 주세요."
+        );
+    }
     canUpdatePersonal = canUpdatePersonal && permissions.permissions.includes("HR_EMPLOYEE_UPDATE_ALL");
     const current = await getEmployeeTarget(tx, employeeId);
     const next = await tx.departments.findUniqueOrThrow({ where: { department_id: departmentId } });

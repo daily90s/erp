@@ -1,3 +1,6 @@
+import {
+    isBuiltinCode,
+} from "../common-codes/policy";
 import { NOTIFICATION_SETTINGS as SETTINGS, isNotificationId, isNotificationTargetPath } from "./policy";
 import type { CreateNotificationInput, NotificationReadInput } from "./types";
 
@@ -21,6 +24,15 @@ function normalizeCode(value: unknown): string {
 
 /** 서버 내부 알림 등록 데이터 검증 */
 export function normalizeNotificationInput(input: CreateNotificationInput) {
+    // 업무 로직에 정의되지 않은 유형은 DB 조회 전 거절한다.
+    if (
+        !isBuiltinCode("NOTIFICATION_TYPE", input.notificationType)
+    ) {
+        throw new NotificationError(
+            400,
+            "정의되지 않은 알림 유형입니다."
+        );
+    }
     const title = typeof input.title === "string" ? input.title.trim() : "";
     const message = typeof input.message === "string" ? input.message.trim() : "";
 

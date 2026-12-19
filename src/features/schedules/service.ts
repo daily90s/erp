@@ -1,3 +1,6 @@
+import {
+    areActiveBuiltinCodes,
+} from "@/features/common-codes/service";
 import { prisma } from "@/lib/database/prisma";
 import { Prisma } from "@/generated/prisma/client";
 
@@ -915,6 +918,46 @@ export async function getScheduleDetail(
 
 
 /**
+ * 일정 저장 공통코드 검증
+ *
+ * - 일정 구분, 색상 및 반복 규칙 코드 일괄 검증
+ * - 반복 안 함, 격주 등 화면 전용 선택값은 저장 규칙으로 변환된 후 검증
+ * - 동일 저장 트랜잭션 내에서 활성 공통코드 확인
+ */
+async function validateScheduleCatalog(
+    tx: Prisma.TransactionClient,
+    input: ScheduleInput
+): Promise<void> {
+
+    // 일정 기본 정보에 포함된 공통코드
+    const pairs: [string, string][] = [
+        ["SCHEDULE_TYPE", input.schedule_type],
+        ["SCHEDULE_COLOR", input.color_code],
+    ];
+    // 반복 규칙이 존재하는 경우 반복 주기, 종료 방식 및 요일 검증에 포함
+    const recurrence = input.recurrence;
+    if (recurrence) {
+        pairs.push(
+            ["SCHEDULE_RECURRENCE_FREQUENCY", recurrence.frequency],
+            ["SCHEDULE_RECURRENCE_END_TYPE", recurrence.end_type]
+        );
+
+        for (const day of recurrence.repeat_weekdays ?? []) {
+            pairs.push(["SCHEDULE_RECURRENCE_WEEKDAY", day]);
+        }
+    }
+    if (
+        !await areActiveBuiltinCodes(tx, pairs)
+    ) {
+        throw new ScheduleServiceError(
+            "SCHEDULE_INVALID_CODE",
+            400,
+            "등록된 일정 공통코드를 확인해 주세요."
+        );
+    }
+}
+
+/**
  * 일정 등록
  *
  * 일정 등록자와 감사 컬럼은 인증된 사원 ID 사용
@@ -934,6 +977,8 @@ export async function createSchedule(
         );
 
         validateCreateScope(actor, input);
+        // 저장할 일정의 공통코드 유효성 검증
+        await validateScheduleCatalog(tx, input);
 
         const schedule = await tx.schedules.create({
             data: {
@@ -1055,6 +1100,8 @@ export async function updateSchedule(
             );
         }
 
+        // 저장할 일정의 공통코드 유효성 검증
+        await validateScheduleCatalog(tx, input);
         const currentRecurrence = await getScheduleRecurrence(
             tx, scheduleId, current.start_dt,
         );
@@ -1067,6 +1114,16 @@ export async function updateSchedule(
             }
             await getOccurrenceFields(tx, schedule, currentRecurrence, originalStartDt);
             const originalDate = new Date(originalStartDt);
+            // 특정 반복 회차 수정에 사용하는 예외 코드 검증
+            if (
+                !await areActiveBuiltinCodes(tx, [["SCHEDULE_EXCEPTION_TYPE", "MODIFIED"]])
+            ) {
+                throw new ScheduleServiceError(
+                    "SCHEDULE_INVALID_CODE",
+                    400,
+                    "회차 예외 공통코드를 확인해 주세요."
+                );
+            }
             const fields = {
                 exception_type: SCHEDULE_RECURRENCE_EXCEPTION_TYPES.MODIFIED,
                 override_title: input.schedule_title,
@@ -1102,6 +1159,13 @@ export async function updateSchedule(
                 recurrenceValidation.message);
         }
 
+        // 반복 설정 미전달 시 유지되는 기존 반복 규칙까지 검증
+        if (input.recurrence === undefined && nextRecurrence) {
+            await validateScheduleCatalog(tx, {
+                ...input,
+                recurrence: nextRecurrence,
+            });
+        }
         const ruleChanged = JSON.stringify(currentRecurrence) !== JSON.stringify(nextRecurrence);
         const timeChanged = schedule.start_dt !== input.start_dt ||
             schedule.end_dt !== input.end_dt || schedule.is_all_day !== input.is_all_day;
@@ -1254,6 +1318,16 @@ export async function deleteSchedule(
             const recurrence = await getScheduleRecurrence(tx, scheduleId, current.start_dt);
             await getOccurrenceFields(tx, schedule, recurrence, originalStartDt);
             const originalDate = new Date(originalStartDt);
+            // 특정 반복 회차 삭제에 사용하는 취소 코드 검증
+            if (
+                !await areActiveBuiltinCodes(tx, [["SCHEDULE_EXCEPTION_TYPE", "CANCELLED"]])
+            ) {
+                throw new ScheduleServiceError(
+                    "SCHEDULE_INVALID_CODE",
+                    400,
+                    "회차 예외 공통코드를 확인해 주세요."
+                );
+            }
             const fields = {
                 exception_type: SCHEDULE_RECURRENCE_EXCEPTION_TYPES.CANCELLED,
                 override_title: null,
@@ -1541,6 +1615,16 @@ async function replaceScheduleAttendees(
     }
 
     if (added.length) {
+        // 신규 참석자 등록에 사용하는 미응답 코드 검증
+        if (
+            !await areActiveBuiltinCodes(tx, [["SCHEDULE_ATTENDEE_STATUS", "PENDING"]])
+        ) {
+            throw new ScheduleServiceError(
+                "SCHEDULE_INVALID_CODE",
+                400,
+                "참석 상태 공통코드를 확인해 주세요."
+            );
+        }
         await tx.schedule_attendees.createMany({
             data: added.map(employeeId => ({
                 schedule_id: schedule.schedule_id,
@@ -1638,6 +1722,16 @@ export async function respondToSchedule(
             throw new ScheduleServiceError("SCHEDULE_ATTENDEE_FORBIDDEN", 403, "참석자로 지정된 사용자만 응답할 수 있습니다.");
         }
 
+        // 사용자가 선택한 참석 응답 코드 검증
+        if (
+            !await areActiveBuiltinCodes(tx, [["SCHEDULE_ATTENDEE_STATUS", responseStatus]])
+        ) {
+            throw new ScheduleServiceError(
+                "SCHEDULE_INVALID_CODE",
+                400,
+                "참석 응답 공통코드를 확인해 주세요."
+            );
+        }
         const recurrence = await getScheduleRecurrence(tx, scheduleId, row.start_dt);
         const now = new Date();
         if (recurrence) {

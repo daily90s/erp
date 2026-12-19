@@ -1,3 +1,6 @@
+import {
+    areActiveBuiltinCodes,
+} from "@/features/common-codes/service";
 import { prisma } from "@/lib/database/prisma";
 import { publishNotificationChangedEvent } from "@/lib/events/event-bus";
 import type { Prisma } from "@/generated/prisma/client";
@@ -47,6 +50,15 @@ export async function createNotification(input: CreateNotificationInput): Promis
     const values = normalizeNotificationInput(input);
 
     const id = await prisma.$transaction(async (tx) => {
+        // 업무상 정의되고 DB에 등록된 활성 알림 유형만 저장할 수 있다.
+        if (
+            !await areActiveBuiltinCodes(tx, [["NOTIFICATION_TYPE", values.notificationType]])
+        ) {
+            throw new NotificationError(
+                400,
+                "등록된 알림 유형이 아닙니다."
+            );
+        }
         const recipients = await tx.users.findMany({
             where: { user_id: { in: values.userIds }, is_active: true },
             select: { user_id: true },

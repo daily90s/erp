@@ -1,13 +1,21 @@
 "use client";
 
+import {
+    useCommonCodes,
+} from "@/features/common-codes/CommonCodeProvider";
+
 import Checkbox from "@/components/common/Checkbox";
 import Input from "@/components/common/Input";
 import Select from "@/components/common/Select";
 import Textarea from "@/components/common/Textarea";
 
 import { Check } from "lucide-react";
+import {
+    Fragment,
+} from "react";
 
 import {
+    SCHEDULE_TYPE_LABELS,
     SCHEDULE_COLORS,
     SCHEDULE_RECURRENCE_FREQUENCIES,
     SCHEDULE_RECURRENCE_END_TYPES,
@@ -18,8 +26,7 @@ import {
 import {
     SCHEDULE_LIMITS,
     getDefaultScheduleColor,
-    getScheduleColorStyle,
-    SCHEDULE_RECURRENCE_WEEKDAY_LABELS
+    getScheduleColorStyle
 } from "@/features/schedules/schedule-policy";
 
 import {
@@ -57,6 +64,16 @@ export default function ScheduleForm({
                                          recurrenceStartDate,
                                          onChange
                                      }: ScheduleFormProps) {
+    // 공통코드에서 일정 표시 명칭과 색상 정렬 순서 조회
+    const { label, groups } = useCommonCodes();
+
+    const colors =
+        groups.find(group => group.group_code === "SCHEDULE_COLOR")
+            ?.codes.map(item => item.code) ?? COLOR_OPTIONS;
+
+    const orderedColors = [...COLOR_OPTIONS].sort(
+        (a, b) => colors.indexOf(a) - colors.indexOf(b)
+    );
     return (
         <fieldset
             className="schedule-form-fields"
@@ -124,7 +141,11 @@ export default function ScheduleForm({
                             key={getScheduleScopeKey(scope)}
                             value={getScheduleScopeKey(scope)}
                         >
-                            {scope.label}
+                            {label("SCHEDULE_TYPE", scope.schedule_type) + (
+                                scope.label.startsWith(SCHEDULE_TYPE_LABELS[scope.schedule_type])
+                                    ? scope.label.slice(SCHEDULE_TYPE_LABELS[scope.schedule_type].length)
+                                    : ""
+                            )}
                         </option>
                     ))}
                 </Select>
@@ -248,7 +269,7 @@ export default function ScheduleForm({
                     role="group"
                     aria-label="일정 색상"
                 >
-                    {COLOR_OPTIONS.map((color) => {
+                    {orderedColors.map((color) => {
                         const style =
                             getScheduleColorStyle(color);
 
@@ -276,9 +297,9 @@ export default function ScheduleForm({
                                     color:
                                     style.textColor
                                 }}
-                                aria-label={style.label}
+                                aria-label={label("SCHEDULE_COLOR", color)}
                                 aria-pressed={selected}
-                                title={style.label}
+                                title={label("SCHEDULE_COLOR", color)}
                                 onClick={() =>
                                     onChange({
                                         colorCode: color
@@ -367,6 +388,26 @@ function RecurrenceFields({
 }: Pick<ScheduleFormProps, "values" | "onChange"> & {
     anchorDate: string;
 }) {
+    // 반복 일정 공통코드의 표시 명칭 및 정렬 정보
+    const { label, groups } = useCommonCodes();
+
+    /**
+     * 업무에 정의된 선택값의 표시 순서 정렬
+     *
+     * 공통코드의 정렬 순서를 사용하며 미조회 시 기본 순서를 유지합니다.
+     */
+    const ordered = (
+        group: string,
+        defaults: readonly string[]
+    ) => {
+        const order =
+            groups.find(item => item.group_code === group)
+                ?.codes.map(item => item.code) ?? defaults;
+
+        return [...defaults].sort(
+            (a, b) => order.indexOf(a) - order.indexOf(b)
+        );
+    };
     const rule = values.recurrence;
     const current = rule?.frequency === "WEEKLY" && rule.repeat_interval === 2
         ? "BIWEEKLY" : rule?.frequency ?? "NONE";
@@ -404,11 +445,18 @@ function RecurrenceFields({
                 <span>반복 설정</span>
                 <Select value={current} onChange={event => changeFrequency(event.target.value)}>
                     <option value="NONE">반복 안 함</option>
-                    <option value="DAILY">매일</option>
-                    <option value="WEEKLY">매주</option>
-                    <option value="BIWEEKLY">격주</option>
-                    <option value="MONTHLY">매월</option>
-                    <option value="YEARLY">매년</option>
+                    {/* 격주는 저장 코드가 아닌 매주 반복의 화면 선택값 */}
+                    {ordered(
+                        "SCHEDULE_RECURRENCE_FREQUENCY",
+                        Object.values(SCHEDULE_RECURRENCE_FREQUENCIES)
+                    ).map(frequency => (
+                        <Fragment key={frequency}>
+                            <option value={frequency}>
+                                {label("SCHEDULE_RECURRENCE_FREQUENCY", frequency)}
+                            </option>
+                            {frequency === "WEEKLY" && <option value="BIWEEKLY">격주</option>}
+                        </Fragment>
+                    ))}
                 </Select>
             </label>
 
@@ -434,7 +482,7 @@ function RecurrenceFields({
                                                     : [...(rule.repeat_weekdays ?? []), day],
                                             })}
                                         >
-                                            {SCHEDULE_RECURRENCE_WEEKDAY_LABELS[day]}
+                                            {label("SCHEDULE_RECURRENCE_WEEKDAY", day)}
                                         </button>
                                     );
                                 })}
@@ -455,9 +503,17 @@ function RecurrenceFields({
                                 repeat_count: endType === "COUNT" ? 1 : null,
                             });
                         }}>
-                            <option value="NEVER">종료 없음</option>
-                            <option value="UNTIL">종료일 지정</option>
-                            <option value="COUNT">반복 횟수 지정</option>
+                            {ordered(
+                                "SCHEDULE_RECURRENCE_END_TYPE",
+                                Object.values(SCHEDULE_RECURRENCE_END_TYPES)
+                            ).map(end => (
+                                <option
+                                    key={end}
+                                    value={end}
+                                >
+                                    {label("SCHEDULE_RECURRENCE_END_TYPE", end)}
+                                </option>
+                            ))}
                         </Select>
                     </label>
 
