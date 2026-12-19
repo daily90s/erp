@@ -885,6 +885,25 @@ async function main() {
 
     try {
 
+        /**
+         * 현재 메뉴 체계 보호
+         *
+         * 기존 SYS 메뉴 체계에서는 구 SYSTEM/USER/ROLE 정의로
+         * 초기화하여 메뉴 및 권한 체계가 혼재하지 않도록 차단합니다.
+         */
+        if (
+            await prisma.menus.findFirst({
+                where: {
+                    menu_code: {
+                        in: ["SYS", "SYS_USER", "SYS_MENU", "HR_EMPLOYEE"],
+                    },
+                },
+            })
+        ) {
+            throw new Error(
+                "현재 SYS 메뉴 체계에서는 구 권한 초기화 스크립트를 실행할 수 없습니다. 공통코드는 db:init-common-codes를 사용해 주세요."
+            );
+        }
         await initializePermissions();
 
     } catch (error) {

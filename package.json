@@ -9,7 +9,11 @@
     "lint": "eslint",
     "postinstall": "prisma skills sync || exit 0",
     "db:init-permissions": "tsx --env-file=.env scripts/initialize-permissions.ts",
-    "db:sync-holidays": "tsx --env-file=.env scripts/sync-holidays.ts"
+    "db:sync-holidays": "tsx --env-file=.env scripts/sync-holidays.ts",
+    "db:init-common-codes": "tsx --env-file=.env scripts/initialize-common-codes.ts",
+    "db:migrate-employment-status": "tsx --env-file=.env scripts/migrate-employment-status.ts",
+    "test:common-codes": "tsx scripts/test-common-codes.ts",
+    "test:common-codes-db": "tsx --env-file=.env scripts/test-common-codes-db.ts"
   },
   "dependencies": {
     "@fullcalendar/react": "7.1.5",

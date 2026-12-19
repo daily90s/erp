@@ -1,3 +1,6 @@
+import {
+    useCommonCodes,
+} from "@/features/common-codes/CommonCodeProvider";
 import Button from "@/components/common/Button";
 import EmptyState from "@/components/common/EmptyState";
 import LoadingState from "@/components/common/LoadingState";
@@ -34,6 +37,9 @@ export default function EmployeeTable({
                                           onEdit,
                                           onDelete,
                                       }: EmployeeTableProps) {
+
+    // 공통코드에 등록된 화면 표시 명칭 조회
+    const { label } = useCommonCodes();
 
     // 수정 또는 삭제 권한 보유 시 관리 컬럼 표시
     const canManage = canUpdate || canDelete;
@@ -149,7 +155,7 @@ export default function EmployeeTable({
                             </td>
 
                             {/* 재직 상태 */}
-                            <td>{employee.employment_status}</td>
+                            <td>{label("EMPLOYMENT_STATUS", employee.employment_status)}</td>
 
                             {/* 관리 버튼 */}
                             {canManage && (

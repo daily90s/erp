@@ -1,5 +1,9 @@
 "use client";
 
+import {
+    useCommonCodes,
+} from "@/features/common-codes/CommonCodeProvider";
+
 import LoadingState from "@/components/common/LoadingState";
 import PageHeader from "@/components/common/PageHeader";
 
@@ -117,6 +121,8 @@ export default function ScheduleManagement({
                                                onRespond,
                                                recurrenceEnabled = true
                                            }: ScheduleManagementProps) {
+    // 공통코드에 등록된 화면 표시 명칭 조회
+    const { label } = useCommonCodes();
     const [filter, setFilter] =
         useState<ScheduleFilter>("ALL");
 
@@ -403,7 +409,7 @@ export default function ScheduleManagement({
                                     handleFilterChange(item.value)
                                 }
                             >
-                                {item.label}
+                                {item.value === "ALL" ? item.label : label("SCHEDULE_TYPE", item.value)}
                             </button>
                         ))}
                     </div>

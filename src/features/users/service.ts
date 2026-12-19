@@ -1,3 +1,6 @@
+import {
+    EMPLOYMENT_STATUS,
+} from "@/features/common-codes/constants";
 import { prisma } from "@/lib/database/prisma";
 import bcrypt from "bcryptjs";
 import { createHash } from "node:crypto";
@@ -497,7 +500,8 @@ export async function registerUser(
                     employee_name: employee.employee_name,
                     birth_date: employee.birth_date,
                     mobile_phone: employee.mobile_phone,
-                    employment_status: "재직",
+                    // 재직 여부는 고정 영문 코드로 판단
+                    employment_status: EMPLOYMENT_STATUS.EMPLOYED,
                     registered_yn: "N",
                     users: {
                         is: null,

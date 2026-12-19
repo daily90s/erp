@@ -1,5 +1,9 @@
 "use client";
 
+import {
+    useCommonCodes,
+} from "@/features/common-codes/CommonCodeProvider";
+
 import Button from "@/components/common/Button";
 import EmptyState from "@/components/common/EmptyState";
 import FormField from "@/components/common/FormField";
@@ -218,6 +222,8 @@ export default function ProfilePage() {
  * 로그인 화면 이동은 AuthProvider에서 담당합니다.
  */
 function ProfileContent() {
+    // 공통코드에 등록된 화면 표시 명칭 조회
+    const { label } = useCommonCodes();
 
     /**
      * 공통 인증 Context
@@ -980,7 +986,7 @@ function ProfileContent() {
 
                     {/* 재직 상태 */}
                     <StatusBadge tone="neutral" className="shrink-0">
-                        {profile.employmentStatus}
+                        {label("EMPLOYMENT_STATUS", profile.employmentStatus)}
                     </StatusBadge>
 
                 </div>

@@ -93,6 +93,8 @@ const IMPLEMENTED_PAGE_CODES =
         ["/user-roles", "SYS_PERMISSION_USER"],
         ["/roles", "SYS_PERMISSION_BUSINESS"],
         ["/menus", "SYS_MENU"],
+        // 공통코드 관리 화면의 고정 메뉴 경로
+        ["/common-codes", "SYS_COMMON_CODE"],
         ["/role-menus", "SYS_MENU_ACCESS"],
         ["/role-permissions", "SYS_PERMISSION_DETAIL"],
         ["/user-permissions", "SYS_PERMISSION_OVERRIDE"],

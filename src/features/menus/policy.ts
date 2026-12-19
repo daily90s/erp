@@ -44,6 +44,8 @@ export const PROTECTED_MENU_CODES: ReadonlySet<string> =
         "SYS_MENU_GROUP",
         "SYS_MENU",
         "SYS_MENU_ACCESS",
+        // 공통코드 업무 연동을 위한 보호 메뉴
+        "SYS_COMMON_CODE",
         "SYS_PERMISSION",
         "SYS_PERMISSION_BUSINESS",
         "SYS_PERMISSION_DETAIL",

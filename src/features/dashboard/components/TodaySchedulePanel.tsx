@@ -1,5 +1,9 @@
 "use client";
 
+import {
+    useCommonCodes,
+} from "@/features/common-codes/CommonCodeProvider";
+
 import Button from "@/components/common/Button";
 import LoadingState from "@/components/common/LoadingState";
 import EmptyState from "@/components/common/EmptyState";
@@ -29,7 +33,6 @@ import {
 } from "@/features/schedules/api";
 
 import {
-    SCHEDULE_TYPE_LABELS,
     type ScheduleListItem,
 } from "@/features/schedules/types";
 
@@ -217,6 +220,8 @@ function SchedulePreviewList({
     error,
     onRetry,
 }: SchedulePreviewListProps) {
+    // 공통코드에 등록된 화면 표시 명칭 조회
+    const { label } = useCommonCodes();
     if (error) {
         return (
             <div className="today-schedule-error">
@@ -286,7 +291,7 @@ function SchedulePreviewList({
                             schedule.schedule_type.toLowerCase()
                         }
                     >
-                        {SCHEDULE_TYPE_LABELS[schedule.schedule_type]}
+                        {label("SCHEDULE_TYPE", schedule.schedule_type)}
                     </StatusBadge>
                 </li>
             ))}

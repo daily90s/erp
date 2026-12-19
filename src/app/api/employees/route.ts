@@ -1,3 +1,6 @@
+import {
+    isBuiltinCode,
+} from "@/features/common-codes/policy";
 import { NextResponse } from "next/server";
 
 import {
@@ -232,7 +235,11 @@ export async function POST(request: Request) {
                 .slice(0, 10) !== hireDate ||
             typeof employmentStatus !== "string" ||
             !employmentStatus.trim() ||
-            employmentStatus.trim().length > 20
+            // 업무에서 지원하는 영문 재직 상태 코드만 허용
+            !isBuiltinCode(
+                "EMPLOYMENT_STATUS",
+                employmentStatus
+            )
         ) {
             return NextResponse.json(
                 {

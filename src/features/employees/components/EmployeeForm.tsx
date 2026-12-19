@@ -1,5 +1,13 @@
 "use client";
 
+import {
+    EMPLOYMENT_STATUS,
+} from "@/features/common-codes/constants";
+
+import {
+    useCommonCodes,
+} from "@/features/common-codes/CommonCodeProvider";
+
 import Button from "@/components/common/Button";
 import FormField from "@/components/common/FormField";
 import Input from "@/components/common/Input";
@@ -53,6 +61,12 @@ export default function EmployeeForm({
                                          onSave,
                                      }: EmployeeFormProps) {
 
+    // 공통코드의 재직 상태 목록 및 표시 명칭 조회
+    const { groups, label } = useCommonCodes();
+
+    const employmentOptions = groups.find(
+        group => group.group_code === "EMPLOYMENT_STATUS"
+    );
     const formId = useId();
     const isWorkspaceActive = useWorkspaceTabActive();
 
@@ -111,7 +125,7 @@ export default function EmployeeForm({
     );
 
     const [employmentStatus, setEmploymentStatus] = useState(
-        employee?.employment_status ?? "재직"
+        employee?.employment_status ?? EMPLOYMENT_STATUS.EMPLOYED
     );
 
     // 중복 저장 방지
@@ -122,7 +136,7 @@ export default function EmployeeForm({
         employeeName !== (employee?.employee_name ?? "") ||
         departmentId !== (employee?.department_id?.toString() ?? "") ||
         hireDate !== (employee?.hire_date?.slice(0, 10) ?? "") ||
-        employmentStatus !== (employee?.employment_status ?? "재직")
+        employmentStatus !== (employee?.employment_status ?? EMPLOYMENT_STATUS.EMPLOYED)
     );
     const isPersonalDirty = canEditPersonal && (
         (emailChanged && email !== (canReadPersonal ? employee?.email ?? "" : "")) ||
@@ -421,9 +435,21 @@ export default function EmployeeForm({
                         disabled={saving || !canSave}
                         onChange={(e) => setEmploymentStatus(e.target.value)}
                     >
-                        <option value="재직">재직</option>
-                        <option value="휴직">휴직</option>
-                        <option value="퇴사">퇴사</option>
+                        {/* 활성 코드 목록을 우선 표시하고 미조회 시 기본 코드 사용 */}
+                        {(
+                            employmentOptions?.use_yn === "Y"
+                                ? employmentOptions.codes
+                                    .filter(code => code.use_yn === "Y")
+                                    .map(code => code.code)
+                                : Object.values(EMPLOYMENT_STATUS)
+                        ).map(code => (
+                            <option
+                                key={code}
+                                value={code}
+                            >
+                                {label("EMPLOYMENT_STATUS", code)}
+                            </option>
+                        ))}
                     </Select>
                 </FormField>
 
