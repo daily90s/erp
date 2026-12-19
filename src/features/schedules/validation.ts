@@ -17,6 +17,11 @@ import {
     SCHEDULE_LIMITS,
 } from "@/features/schedules/schedule-policy";
 
+import {
+    isScheduleReminderMinutes,
+} from "@/features/schedules/reminder-policy";
+
+
 /**
  * 일정 입력값 검증 결과
  */
@@ -92,6 +97,9 @@ export const SCHEDULE_VALIDATION_MESSAGES = {
 
     QUERY_RANGE_TOO_LONG:
         `일정 조회 기간은 최대 ${SCHEDULE_LIMITS.MAX_QUERY_RANGE_DAYS}일까지 가능합니다.`,
+
+    INVALID_REMINDER:
+        "올바른 일정 알림 시간을 선택해 주세요.",
 
     INVALID_RECURRENCE:
         "올바르지 않은 반복 일정 설정입니다.",
@@ -695,6 +703,7 @@ export function validateScheduleInput(
         color_code,
         recurrence,
         attendee_ids,
+        reminder_minutes,
     } = input;
 
 
@@ -861,6 +870,22 @@ export function validateScheduleInput(
         normalizedAttendeeIds = attendee_ids;
     }
 
+    /**
+     * 알림 설정 검증
+     *
+     * 미전달은 기존 설정 유지, NULL은 알림 해제,
+     * 숫자 0은 일정 시작 시점에 알림을 발송하는 설정입니다.
+     */
+    if (
+        reminder_minutes !== undefined &&
+        reminder_minutes !== null &&
+        !isScheduleReminderMinutes(reminder_minutes)
+    ) {
+        return validationFailure(
+            SCHEDULE_VALIDATION_MESSAGES.INVALID_REMINDER
+        );
+    }
+
     const recurrenceResult = validateScheduleRecurrence(
         recurrence,
         startDate,
@@ -893,6 +918,9 @@ export function validateScheduleInput(
                 : {}),
             ...(normalizedAttendeeIds !== undefined
                 ? { attendee_ids: normalizedAttendeeIds }
+                : {}),
+            ...(reminder_minutes !== undefined
+                ? { reminder_minutes }
                 : {}),
         },
     };

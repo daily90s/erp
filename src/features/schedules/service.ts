@@ -72,6 +72,33 @@ import {
     toScheduleRecurrenceData,
 } from "@/features/schedules/recurrence-service";
 
+import {
+    lockScheduleForReminder,
+    getScheduleReminderMinutes,
+    saveScheduleReminderInTransaction,
+    syncScheduleReminderJobsInTransaction,
+    cancelScheduleReminderJobsInTransaction,
+    replaceScheduleOccurrenceReminderInTransaction,
+} from "@/features/schedules/reminder-service";
+
+import {
+    getScheduleAttendeeChanges,
+    hasScheduleNotificationChanges,
+} from "@/features/schedules/notification-utils";
+
+import {
+    hasScheduleNotificationAccess,
+    resolveScheduleNotificationRecipients,
+    getScheduleNotificationUserIds,
+    getScheduleNotificationAttendeeIds,
+    createScheduleNotificationInTransaction,
+    publishScheduleNotifications,
+} from "@/features/schedules/notification-service";
+
+import type {
+    CreatedNotificationResult,
+} from "@/features/notifications/types";
+
 /**
  * 일정 관리 서비스 오류
  */
@@ -625,6 +652,11 @@ async function toScheduleDetailItem(
         row.start_dt,
     );
 
+    const reminderMinutes = await getScheduleReminderMinutes(
+        tx,
+        row.schedule_id
+    );
+
     const occurrence = originalStartDt
         ? await getOccurrenceFields(tx, schedule, recurrence, originalStartDt)
         : undefined;
@@ -637,6 +669,7 @@ async function toScheduleDetailItem(
         ...schedule,
         ...occurrence,
         recurrence,
+        reminder_minutes: reminderMinutes,
         attendee_ids: attendees.map((item) => item.employee_id),
         attendees,
         can_respond: Boolean(self && (!recurrence || originalStartDt)),
@@ -653,6 +686,7 @@ async function toScheduleDetailItem(
                 description: schedule.description,
                 color_code: schedule.color_code,
                 recurrence,
+                reminder_minutes: reminderMinutes,
                 attendee_ids: attendees.map((item) => item.employee_id),
             },
         } : {}),
@@ -1017,9 +1051,52 @@ export async function createSchedule(
             );
         }
 
-        if (input.attendee_ids !== undefined) {
-            await replaceScheduleAttendees(
-                tx, actor, toSchedule(schedule), input.attendee_ids,
+        const attendeeChanges = input.attendee_ids === undefined
+            ? null
+            : await replaceScheduleAttendees(
+                tx,
+                actor,
+                toSchedule(schedule),
+                input.attendee_ids
+            );
+
+        /**
+         * 신규 참석자에게 즉시 참석 요청 알림 저장
+         *
+         * 일정 등록과 동일 트랜잭션에 저장하며
+         * 부서 또는 전사 사용자 전체에게 발송하지 않습니다.
+         */
+        const invitation = await createScheduleNotificationInTransaction(
+            tx,
+            "INVITATION",
+            toSchedule(schedule),
+            input.recurrence ? "SERIES" : "SINGLE",
+            attendeeChanges
+                ? [...attendeeChanges.addedRecipients.values()]
+                : [],
+            actor.employeeId
+        );
+
+        /**
+         * 알림 설정 및 최초 예약 작업 등록
+         *
+         * 일정, 반복 규칙, 참석자 및 예약 작업을 동일 트랜잭션에 저장합니다.
+         * 알림 미설정 일정에는 설정 행과 예약 작업을 생성하지 않습니다.
+         */
+        if (input.reminder_minutes != null) {
+            await saveScheduleReminderInTransaction(
+                tx,
+                schedule.schedule_id,
+                input.reminder_minutes,
+                actor.employeeId
+            );
+
+            await syncScheduleReminderJobsInTransaction(
+                tx,
+                toSchedule(schedule),
+                input.recurrence ?? null,
+                input.reminder_minutes,
+                actor.employeeId
             );
         }
 
@@ -1038,15 +1115,17 @@ export async function createSchedule(
         return {
             schedule: detail,
             target,
+            notifications: [invitation],
         };
     }, { timeout: 30000 });
 
     /**
      * DB 트랜잭션 커밋 이후 일정 변경 이벤트 발행
      */
-    await publishScheduleChangedEvent(
-        result.target,
-    );
+    await Promise.all([
+        publishScheduleChangedEvent(result.target),
+        publishScheduleNotifications(result.notifications),
+    ]);
 
     return result.schedule;
 }
@@ -1072,6 +1151,12 @@ export async function updateSchedule(
         const actor = await getScheduleActor(
             tx,
             authenticatedUser,
+        );
+
+        // 예약 작업 실행기와 동일한 순서로 원본 일정 행을 먼저 잠급니다.
+        await lockScheduleForReminder(
+            tx,
+            scheduleId
         );
 
         const current = await findVisibleSchedule(
@@ -1106,13 +1191,24 @@ export async function updateSchedule(
             tx, scheduleId, current.start_dt,
         );
 
-        // 개별 회차 수정은 원본, 반복 규칙 및 참석자를 변경하지 않는다.
+        const currentReminderMinutes = await getScheduleReminderMinutes(
+            tx,
+            scheduleId
+        );
+
+        // 개별 회차 수정은 원본, 반복 규칙, 참석자 및 알림 설정을 변경하지 않는다.
         if (originalStartDt !== undefined) {
-            if (input.recurrence != null || input.attendee_ids !== undefined) {
+            if (
+                input.recurrence != null ||
+                input.attendee_ids !== undefined ||
+                input.reminder_minutes !== undefined
+            ) {
                 throw new ScheduleServiceError("SCHEDULE_OCCURRENCE_SCOPE", 400,
-                    "개별 회차에서는 반복 설정과 참석자 목록을 변경할 수 없습니다.");
+                    "개별 회차에서는 반복 설정, 참석자 목록 및 알림 시간을 변경할 수 없습니다.");
             }
-            await getOccurrenceFields(tx, schedule, currentRecurrence, originalStartDt);
+            const currentOccurrence = await getOccurrenceFields(
+                tx, schedule, currentRecurrence, originalStartDt,
+            );
             const originalDate = new Date(originalStartDt);
             // 특정 반복 회차 수정에 사용하는 예외 코드 검증
             if (
@@ -1144,9 +1240,75 @@ export async function updateSchedule(
                 },
                 update: { ...fields, update_user: actor.employeeId, update_dt: new Date() },
             });
+            // 이동된 회차의 예약 시간만 변경하고 다른 회차는 유지합니다.
+            if (
+                currentReminderMinutes !== null &&
+                currentOccurrence.start_dt !== input.start_dt
+            ) {
+                await replaceScheduleOccurrenceReminderInTransaction(
+                    tx,
+                    schedule,
+                    originalStartDt,
+                    input.start_dt,
+                    currentReminderMinutes,
+                    actor.employeeId
+                );
+            }
+
+            /**
+             * 개별 회차 변경 알림
+             *
+             * 수정 전 실제 회차 정보와 비교하여 변경된 경우에만
+             * 현재 등록된 참석자에게 해당 회차의 변경 알림을 저장합니다.
+             */
+            const previousOccurrence = {
+                ...schedule,
+                ...currentOccurrence,
+            };
+
+            const nextOccurrence = {
+                ...schedule,
+                ...input,
+            };
+
+            let notification: CreatedNotificationResult | null = null;
+
+            if (
+                hasScheduleNotificationChanges(
+                    previousOccurrence,
+                    nextOccurrence
+                )
+            ) {
+                const employeeIds = await getScheduleNotificationAttendeeIds(
+                    tx,
+                    scheduleId
+                );
+
+                const recipients = await resolveScheduleNotificationRecipients(
+                    tx,
+                    schedule,
+                    employeeIds,
+                    actor.employeeId
+                );
+
+                notification = await createScheduleNotificationInTransaction(
+                    tx,
+                    "UPDATED",
+                    nextOccurrence,
+                    "OCCURRENCE",
+                    getScheduleNotificationUserIds(recipients, employeeIds),
+                    actor.employeeId
+                );
+            }
+
             const detail = await toScheduleDetailItem(tx, current, actor, originalStartDt);
             const target = await getScheduleChangeTarget(tx, authenticatedUser.userId, schedule);
-            return { schedule: detail, target };
+
+            return {
+                schedule: detail,
+                target,
+                notifications: [notification],
+            };
         }
 
         const nextRecurrence = input.recurrence === undefined
@@ -1218,9 +1380,14 @@ export async function updateSchedule(
             }
         }
 
-        if (input.attendee_ids !== undefined) {
-            await replaceScheduleAttendees(tx, actor, schedule, input.attendee_ids);
-        }
+        const attendeeChanges = input.attendee_ids === undefined
+            ? null
+            : await replaceScheduleAttendees(
+                tx,
+                actor,
+                schedule,
+                input.attendee_ids
+            );
 
         const updated = await tx.schedules.update({
             where: {
@@ -1241,6 +1408,105 @@ export async function updateSchedule(
             },
         });
 
+        /**
+         * 일정 전체 알림 설정 및 예약 작업 갱신
+         *
+         * 미전달은 기존 설정 유지, NULL은 알림 안 함입니다.
+         * 시간 또는 반복 설정이 달라진 경우만 예약 작업을 다시 계산하며,
+         * 제목이나 참석자 변경만으로 선점 및 기존 실패 횟수를 초기화하지 않습니다.
+         */
+        const nextReminderMinutes =
+            input.reminder_minutes === undefined
+                ? currentReminderMinutes
+                : input.reminder_minutes;
+
+        const reminderChanged =
+            nextReminderMinutes !== currentReminderMinutes;
+
+        if (reminderChanged) {
+            await saveScheduleReminderInTransaction(
+                tx,
+                scheduleId,
+                nextReminderMinutes,
+                actor.employeeId
+            );
+        }
+
+        if (
+            reminderChanged ||
+            (
+                nextReminderMinutes !== null &&
+                (ruleChanged || timeChanged)
+            )
+        ) {
+            await syncScheduleReminderJobsInTransaction(
+                tx,
+                toSchedule(updated),
+                nextRecurrence,
+                nextReminderMinutes,
+                actor.employeeId,
+                true
+            );
+        }
+
+        /**
+         * 일정 전체 변경 알림
+         *
+         * 신규 참석자는 참석 요청, 유지된 참석자는 실제 내용 변경 시 변경 알림,
+         * 제외된 참석자는 참석 취소 알림을 받습니다.
+         * 각 대상은 겹치지 않으며 현재 조회 권한을 재확인합니다.
+         */
+        const updatedSchedule = toSchedule(updated);
+
+        const contentChanged = hasScheduleNotificationChanges(
+            schedule,
+            updatedSchedule,
+            ruleChanged
+        );
+
+        const retainedIds = contentChanged
+            ? attendeeChanges?.retained ??
+                await getScheduleNotificationAttendeeIds(tx, scheduleId)
+            : [];
+
+        const removedIds = attendeeChanges?.removed ?? [];
+
+        const recipients = await resolveScheduleNotificationRecipients(
+            tx,
+            schedule,
+            [...retainedIds, ...removedIds],
+            actor.employeeId
+        );
+
+        const notifications = [
+            await createScheduleNotificationInTransaction(
+                tx,
+                "INVITATION",
+                updatedSchedule,
+                nextRecurrence ? "SERIES" : "SINGLE",
+                attendeeChanges
+                    ? [...attendeeChanges.addedRecipients.values()]
+                    : [],
+                actor.employeeId
+            ),
+            await createScheduleNotificationInTransaction(
+                tx,
+                "UPDATED",
+                updatedSchedule,
+                currentRecurrence || nextRecurrence ? "SERIES" : "SINGLE",
+                getScheduleNotificationUserIds(recipients, retainedIds),
+                actor.employeeId
+            ),
+            await createScheduleNotificationInTransaction(
+                tx,
+                "REMOVED",
+                schedule,
+                currentRecurrence ? "SERIES" : "SINGLE",
+                getScheduleNotificationUserIds(recipients, removedIds),
+                actor.employeeId
+            ),
+        ];
+
         const detail = await toScheduleDetailItem(
             tx,
             updated,
@@ -1256,15 +1522,17 @@ export async function updateSchedule(
         return {
             schedule: detail,
             target,
+            notifications,
         };
     }, { timeout: 30000 });
 
     /**
      * DB 트랜잭션 커밋 이후 일정 변경 이벤트 발행
      */
-    await publishScheduleChangedEvent(
-        result.target,
-    );
+    await Promise.all([
+        publishScheduleChangedEvent(result.target),
+        publishScheduleNotifications(result.notifications),
+    ]);
 
     return result.schedule;
 }
@@ -1280,13 +1548,19 @@ export async function deleteSchedule(
     originalStartDt?: string,
 ): Promise<void> {
 
-    const target = await prisma.$transaction(async tx => {
+    const result = await prisma.$transaction(async tx => {
 
         await lockAdminRole(tx);
 
         const actor = await getScheduleActor(
             tx,
             authenticatedUser,
+        );
+
+        // 예약 작업 실행기와 동일한 순서로 원본 일정 행을 먼저 잠급니다.
+        await lockScheduleForReminder(
+            tx,
+            scheduleId
         );
 
         const current = await findVisibleSchedule(
@@ -1314,9 +1588,56 @@ export async function deleteSchedule(
             schedule,
         );
 
+        /**
+         * 삭제 전 참석자 및 접근 권한 확인
+         *
+         * 일정과 참석자 행이 삭제되더라도 알림 원본에는
+         * 필요한 최소 정보 및 원본 일정 ID를 보존합니다.
+         */
+        const employeeIds = await getScheduleNotificationAttendeeIds(
+            tx,
+            scheduleId
+        );
+
+        const recipients = await resolveScheduleNotificationRecipients(
+            tx,
+            schedule,
+            employeeIds,
+            actor.employeeId
+        );
+
+        const userIds = getScheduleNotificationUserIds(
+            recipients,
+            employeeIds
+        );
+
+        const recurrence = await getScheduleRecurrence(
+            tx,
+            scheduleId,
+            current.start_dt
+        );
+
+        let notification: CreatedNotificationResult | null = null;
+
         if (originalStartDt !== undefined) {
-            const recurrence = await getScheduleRecurrence(tx, scheduleId, current.start_dt);
-            await getOccurrenceFields(tx, schedule, recurrence, originalStartDt);
+            const occurrence = await getOccurrenceFields(
+                tx,
+                schedule,
+                recurrence,
+                originalStartDt
+            );
+
+            notification = await createScheduleNotificationInTransaction(
+                tx,
+                "DELETED",
+                {
+                    ...schedule,
+                    ...occurrence,
+                },
+                "OCCURRENCE",
+                userIds,
+                actor.employeeId
+            );
             const originalDate = new Date(originalStartDt);
             // 특정 반복 회차 삭제에 사용하는 취소 코드 검증
             if (
@@ -1346,7 +1667,39 @@ export async function deleteSchedule(
                     ...fields, create_user: actor.employeeId },
                 update: { ...fields, update_user: actor.employeeId, update_dt: new Date() },
             });
+            // 삭제된 반복 회차의 미발송 예약 작업만 취소합니다.
+            await cancelScheduleReminderJobsInTransaction(
+                tx,
+                schedule,
+                actor.employeeId,
+                originalStartDt
+            );
         } else {
+            notification = await createScheduleNotificationInTransaction(
+                tx,
+                "DELETED",
+                schedule,
+                recurrence ? "SERIES" : "SINGLE",
+                userIds,
+                actor.employeeId
+            );
+
+            /**
+             * 원본 일정의 미발송 예약 작업을 취소하고 설정 행을 삭제합니다.
+             * 예약 작업의 실행 이력과 발송 완료된 공통 알림은 유지합니다.
+             */
+            await cancelScheduleReminderJobsInTransaction(
+                tx,
+                schedule,
+                actor.employeeId
+            );
+
+            await tx.schedule_reminders.deleteMany({
+                where: {
+                    schedule_id: scheduleId,
+                },
+            });
+
             // FK가 RESTRICT이므로 자식 테이블부터 동일 트랜잭션에서 삭제
             await tx.schedule_attendee_responses.deleteMany({ where: { schedule_id: scheduleId } });
             await tx.schedule_recurrence_exceptions.deleteMany({ where: { schedule_id: scheduleId } });
@@ -1355,13 +1708,19 @@ export async function deleteSchedule(
             await tx.schedules.delete({ where: { schedule_id: scheduleId } });
         }
 
-        return eventTarget;
-    });
+        return {
+            target: eventTarget,
+            notifications: [notification],
+        };
+    }, { timeout: 30000 });
 
     /**
      * DB 트랜잭션 커밋 이후 일정 변경 이벤트 발행
      */
-    await publishScheduleChangedEvent(target);
+    await Promise.all([
+        publishScheduleChangedEvent(result.target),
+        publishScheduleNotifications(result.notifications),
+    ]);
 }
 
 /**
@@ -1486,14 +1845,6 @@ async function requireNoOccurrenceHistory(
     }
 }
 
-/**
- * 사용자에게 일정 조회 메뉴 및 권한이 있는지 확인
- */
-async function hasAttendeeAccess(tx: Prisma.TransactionClient, userId: number) {
-    const permissions = await getEffectivePermissions(userId, tx);
-    return permissions.menus.includes(SCHEDULE_MENU_CODE) &&
-        permissions.permissions.includes(SCHEDULE_PERMISSION_CODES.ACCESS);
-}
 
 /**
  * 참석자 후보 조회 (부서는 본인 소속, 전사는 전체 활성 사용자)
@@ -1545,7 +1896,7 @@ export async function getScheduleAttendeeOptions(
 
         const options: ScheduleAttendeeOption[] = [];
         for (const user of users) {
-            if (await hasAttendeeAccess(tx, user.user_id)) {
+            if (await hasScheduleNotificationAccess(tx, user.user_id)) {
                 options.push({
                     employee_id: user.employee_id,
                     employee_name: user.employees.employee_name,
@@ -1565,7 +1916,7 @@ async function replaceScheduleAttendees(
     actor: ScheduleActor,
     schedule: Schedule,
     employeeIds: number[],
-): Promise<void> {
+) {
     if (employeeIds.length > 100 ||
         new Set(employeeIds).size !== employeeIds.length ||
         employeeIds.some(id => !Number.isSafeInteger(id) || id <= 0) ||
@@ -1577,10 +1928,14 @@ async function replaceScheduleAttendees(
         where: { schedule_id: schedule.schedule_id },
         select: { employee_id: true },
     });
-    const existingIds = new Set(existing.map(item => item.employee_id));
-    const desired = new Set(employeeIds);
-    const added = employeeIds.filter(id => !existingIds.has(id));
-    const removed = [...existingIds].filter(id => !desired.has(id));
+    const changes = getScheduleAttendeeChanges(
+        existing.map((item) => item.employee_id),
+        employeeIds
+    );
+    const { added, removed } = changes;
+
+    // 이미 권한 검증을 마친 신규 참석자의 사용자 ID를 재사용합니다.
+    const addedRecipients = new Map<number, number>();
 
     if (added.length) {
         const users = await tx.users.findMany({
@@ -1598,9 +1953,16 @@ async function replaceScheduleAttendees(
                 "참석자 중 현재 일정에 등록할 수 없는 사용자가 있습니다.");
         }
         for (const user of users) {
-            if (!await hasAttendeeAccess(tx, user.user_id)) {
+            if (!await hasScheduleNotificationAccess(tx, user.user_id)) {
                 throw new ScheduleServiceError("SCHEDULE_INVALID_ATTENDEES", 400,
                     "일정 조회 권한이 없는 사용자를 참석자로 등록할 수 없습니다.");
+            }
+            // 일정 작성자가 본인을 참석자로 추가한 경우 즉시 초대 알림은 생략합니다.
+            if (user.employee_id !== actor.employeeId) {
+                addedRecipients.set(
+                    user.employee_id,
+                    user.user_id
+                );
             }
         }
     }
@@ -1633,6 +1995,16 @@ async function replaceScheduleAttendees(
             })),
         });
     }
+
+    /**
+     * 실제 변경된 참석자 목록과 검증된 신규 수신자 반환
+     *
+     * 호출자는 이 결과로 신규 초대, 변경 및 참석 취소 알림을 분리합니다.
+     */
+    return {
+        ...changes,
+        addedRecipients,
+    };
 }
 
 function toAttendeeStatus(value: string): ScheduleAttendeeStatus {

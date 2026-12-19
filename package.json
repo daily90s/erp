@@ -13,7 +13,8 @@
     "db:init-common-codes": "tsx --env-file=.env scripts/initialize-common-codes.ts",
     "db:migrate-employment-status": "tsx --env-file=.env scripts/migrate-employment-status.ts",
     "test:common-codes": "tsx scripts/test-common-codes.ts",
-    "test:common-codes-db": "tsx --env-file=.env scripts/test-common-codes-db.ts"
+    "test:common-codes-db": "tsx --env-file=.env scripts/test-common-codes-db.ts",
+    "worker:notifications": "tsx --env-file=.env scripts/run-notification-worker.ts"
   },
   "dependencies": {
     "@fullcalendar/react": "7.1.5",

@@ -35,15 +35,21 @@ import {
 
 import {
     NOTIFICATION_TYPES,
+    NOTIFICATION_SOURCE_TYPES,
 } from "../src/features/notifications/policy";
+
+import {
+    NOTIFICATION_JOB_TYPES,
+    NOTIFICATION_JOB_STATUSES,
+} from "../src/features/notification-jobs/policy";
 
 /**
  * DB/Redis 없이 내장 코드 카탈로그와 프로그램 실행 상수의 일치 여부를 검사한다.
  */
 // 1. 초기 코드 그룹 및 상세코드 개수와 식별값 유일성 검사
-assert.equal(COMMON_CODE_SEEDS.length, 13);
-assert.equal(COMMON_CODE_SEEDS.reduce((sum, group) => sum + group.items.length, 0), 45);
-assert.equal(new Set(COMMON_CODE_SEEDS.map(group => group.code)).size, 13);
+assert.equal(COMMON_CODE_SEEDS.length, 16);
+assert.equal(COMMON_CODE_SEEDS.reduce((sum, group) => sum + group.items.length, 0), 56);
+assert.equal(new Set(COMMON_CODE_SEEDS.map(group => group.code)).size, 16);
 for (const group of COMMON_CODE_SEEDS) {
     assert.equal(validateCodeKey(group.code), group.code);
     assert.equal(isProtectedGroup(group.code), true);
@@ -53,7 +59,7 @@ for (const group of COMMON_CODE_SEEDS) {
         assert.ok(label);
     }
 }
-console.log("[PASS] 13개 그룹 및 45개 코드 유일성/보호 정책");
+console.log("[PASS] 16개 그룹 및 56개 코드 유일성/보호 정책");
 
 // 2. 업무 실행 상수와 DB 초기 코드 정의의 일치 여부 검사
 const mappings = [
@@ -67,6 +73,9 @@ const mappings = [
     ["SCHEDULE_EXCEPTION_TYPE", SCHEDULE_RECURRENCE_EXCEPTION_TYPES],
     ["CONSENT_TYPE", CONSENT_TYPE],
     ["NOTIFICATION_TYPE", NOTIFICATION_TYPES],
+    ["NOTIFICATION_SOURCE_TYPE", NOTIFICATION_SOURCE_TYPES],
+    ["NOTIFICATION_JOB_TYPE", NOTIFICATION_JOB_TYPES],
+    ["NOTIFICATION_JOB_STATUS", NOTIFICATION_JOB_STATUSES],
 ] as const;
 for (const [group, values] of mappings) {
     assert.deepEqual([...Object.values(values)].sort(), COMMON_CODE_SEEDS.find(item => item.code === group)?.items.map(item => item[0]).sort());

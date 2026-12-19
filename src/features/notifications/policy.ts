@@ -1,6 +1,6 @@
 /**
  * 공통 알림 정책
- * 예약 발송, 업무별 이벤트 유형 및 보관/삭제 정책은 후속 개발에서 결정한다.
+ * 알림 목록, 수신자 수, 팝업 및 조회 요청의 공통 제한값을 관리합니다.
  */
 export const NOTIFICATION_SETTINGS = {
     PAGE_SIZE: 20,
@@ -17,9 +17,28 @@ export const NOTIFICATION_SETTINGS = {
     MAX_ID: 2147483647,
 } as const;
 
-/** 업무 알림 유형은 각 업무 서비스가 명시적으로 지정한다. */
+/**
+ * 공통 알림 유형
+ *
+ * 업무 서비스에서 사용할 영문 식별값이며
+ * 화면 표시 명칭은 NOTIFICATION_TYPE 공통코드에서 관리합니다.
+ */
 export const NOTIFICATION_TYPES = {
     SYSTEM: "SYSTEM",
+    SCHEDULE_INVITATION: "SCHEDULE_INVITATION",
+    SCHEDULE_UPDATED: "SCHEDULE_UPDATED",
+    SCHEDULE_DELETED: "SCHEDULE_DELETED",
+    SCHEDULE_REMINDER: "SCHEDULE_REMINDER",
+} as const;
+
+/**
+ * 알림 원본 업무 구분
+ *
+ * source_id와 함께 원본 업무를 식별합니다.
+ * 원본 업무가 없는 시스템 알림은 두 값을 모두 NULL로 저장합니다.
+ */
+export const NOTIFICATION_SOURCE_TYPES = {
+    SCHEDULE: "SCHEDULE",
 } as const;
 
 /**

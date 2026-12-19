@@ -63,7 +63,14 @@ async function main() {
         });
         assert.equal(permissions, 4);
     });
-    console.log("[PASS] DB 공통코드 45개, 재직 상태 및 메뉴/권한 검증");
+    const codeCount = COMMON_CODE_SEEDS.reduce(
+        (sum, group) => sum + group.items.length,
+        0
+    );
+
+    console.log(
+        `[PASS] DB 공통코드 ${codeCount}개, 재직 상태 및 메뉴/권한 검증`
+    );
 }
 
 // 스크립트 실패 시 종료 코드 설정 및 Prisma 연결 해제

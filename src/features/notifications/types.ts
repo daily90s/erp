@@ -38,6 +38,18 @@ export interface CreateNotificationInput {
     actorEmployeeId?: number | null;
 }
 
+/**
+ * 트랜잭션 내부 공통 알림 생성 결과
+ *
+ * notificationId는 실제 저장된 공통 알림의 식별값이며,
+ * userIds는 수신자 테이블에 저장된 사용자 계정 ID 목록입니다.
+ * 트랜잭션 커밋이 완료된 이후에만 이벤트 발행에 사용합니다.
+ */
+export interface CreatedNotificationResult {
+    notificationId: number;
+    userIds: readonly number[];
+}
+
 /** 개별 또는 전체 읽음 처리 요청 */
 export type NotificationReadInput =
     | { action: "ONE"; notificationId: number }

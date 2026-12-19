@@ -25,6 +25,11 @@ import {
     getKoreanDateKey
 } from "@/features/schedules/calendar-utils";
 
+import {
+    isScheduleReminderMinutes,
+    type ScheduleReminderMinutes
+} from "@/features/schedules/reminder-policy";
+
 /**
  * 등록 가능한 일정 범위
  */
@@ -79,6 +84,10 @@ export interface ScheduleFormValues {
     description: string;
     colorCode: ScheduleColor;
     recurrence: ScheduleRecurrence | null;
+
+    // 0은 일정 시작 시, null은 알림 안 함을 의미한다.
+    reminderMinutes: ScheduleReminderMinutes | null;
+
     attendeeIds: number[];
 }
 
@@ -204,6 +213,7 @@ export function createScheduleFormValues(
         ),
 
         recurrence: null,
+        reminderMinutes: null,
         attendeeIds: []
     };
 }
@@ -228,7 +238,40 @@ export function getScheduleFormValues(
         colorCode: schedule.color_code,
 
         recurrence: schedule.recurrence ?? null,
+        // 0분 설정도 유지하기 위해 null 병합 연산자를 사용한다.
+        reminderMinutes: schedule.reminder_minutes ?? null,
         attendeeIds: [...(schedule.attendee_ids ?? [])]
+    };
+}
+
+/**
+ * 일정 알림 설정을 API 요청 필드로 변환
+ *
+ * 신규 일정은 선택한 값을 전달하고, 기존 일정은 변경된 경우에만
+ * 전달한다. null은 명시적인 알림 해제이며 미전달은 기존 설정 유지다.
+ * 개별 반복 회차에서는 원본 일정의 공통 알림 설정을 변경하지 않는다.
+ */
+export function buildScheduleReminderInput(
+    minutes: ScheduleReminderMinutes | null,
+    original?: Pick<ScheduleInput, "reminder_minutes"> & {
+        original_start_dt?: string;
+    }
+): Pick<ScheduleInput, "reminder_minutes"> {
+
+    if (original?.original_start_dt !== undefined) {
+        return {};
+    }
+
+    if (minutes !== null && !isScheduleReminderMinutes(minutes)) {
+        throw new Error("올바른 일정 알림 시간을 선택해 주세요.");
+    }
+
+    if (original && minutes === (original.reminder_minutes ?? null)) {
+        return {};
+    }
+
+    return {
+        reminder_minutes: minutes,
     };
 }
 
@@ -401,6 +444,11 @@ export function buildScheduleInput(
         color_code: values.colorCode,
 
         recurrence: recurrenceResult.data ?? null,
+
+        ...buildScheduleReminderInput(
+            values.reminderMinutes,
+            original
+        ),
 
         attendee_ids: scope.schedule_type === SCHEDULE_TYPES.PERSONAL
             ? []

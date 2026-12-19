@@ -30,6 +30,7 @@ import { SCHEDULE_TYPES } from "@/features/schedules/types";
 
 import {
     buildScheduleInput,
+    buildScheduleReminderInput,
     createScheduleFormValues,
     getScheduleFormValues,
     getScheduleDetailScope,
@@ -306,18 +307,20 @@ export default function ScheduleModal({
             /**
              * 전체 반복 설정 변경
              *
-             * 최초 등록 일정의 내용과 참석자는 유지하고
-             * 반복 설정만 변경한다.
+             * 최초 등록 일정의 내용과 참석자는 유지한다.
+             * 반복 설정 및 전체 일정 알림 설정만 함께 변경할 수 있다.
              */
             if (updateRecurrenceOnly) {
                 const contentChanged =
                     JSON.stringify({
                         ...values,
-                        recurrence: null
+                        recurrence: null,
+                        reminderMinutes: null
                     }) !==
                     JSON.stringify({
                         ...initialValues,
-                        recurrence: null
+                        recurrence: null,
+                        reminderMinutes: null
                     });
 
                 if (contentChanged) {
@@ -346,7 +349,14 @@ export default function ScheduleModal({
                     location: series.location,
                     description: series.description,
                     color_code: series.color_code,
-                    recurrence: values.recurrence
+                    recurrence: values.recurrence,
+
+                    // 반복 해제 시에도 최초 등록 일정의 알림 설정은 유지한다.
+                    // 전체 반복 일정에서 알림 시간을 변경했다면 함께 반영한다.
+                    ...buildScheduleReminderInput(
+                        values.reminderMinutes,
+                        series
+                    )
                 };
 
                 await onSave(
@@ -372,10 +382,11 @@ export default function ScheduleModal({
                 editOriginal
             );
 
-            // 개별 회차 수정 시 반복 설정과 참석자 목록 유지
+            // 개별 회차 수정 시 반복 설정, 참석자 및 공통 알림 설정 유지
             if (editingSingle) {
                 delete input.recurrence;
                 delete input.attendee_ids;
+                delete input.reminder_minutes;
             } else if (!onLoadAttendees) {
                 delete input.attendee_ids;
             }
@@ -648,6 +659,7 @@ export default function ScheduleModal({
                             }
                             scopeLocked={!isCreate}
                             showRecurrence={recurrenceEnabled}
+                            reminderLocked={editingSingle}
                             recurrenceStartDate={
                                 editingSingle && original?.series
                                     ? getKoreanDateKey(

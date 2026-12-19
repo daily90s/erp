@@ -100,6 +100,35 @@ export const COMMON_CODE_SEEDS = [
         name: "알림 구분",
         items: [
             ["SYSTEM", "시스템 알림"],
+            ["SCHEDULE_INVITATION", "일정 참석 요청"],
+            ["SCHEDULE_UPDATED", "일정 변경"],
+            ["SCHEDULE_DELETED", "일정 삭제"],
+            ["SCHEDULE_REMINDER", "일정 시작 알림"],
+        ],
+    },
+    {
+        code: "NOTIFICATION_SOURCE_TYPE",
+        name: "알림 원본 업무 구분",
+        items: [
+            ["SCHEDULE", "일정 관리"],
+        ],
+    },
+    {
+        code: "NOTIFICATION_JOB_TYPE",
+        name: "예약 알림 작업 유형",
+        items: [
+            ["SCHEDULE_REMINDER", "일정 시작 알림"],
+        ],
+    },
+    {
+        code: "NOTIFICATION_JOB_STATUS",
+        name: "예약 알림 작업 상태",
+        items: [
+            ["PENDING", "발송 대기"],
+            ["PROCESSING", "처리 중"],
+            ["SENT", "발송 완료"],
+            ["CANCELLED", "발송 취소"],
+            ["FAILED", "발송 실패"],
         ],
     },
     {

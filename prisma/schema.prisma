@@ -72,6 +72,8 @@ model employees {
   holidays_holidays_create_userToemployees                                             holidays[]                       @relation("holidays_create_userToemployees")
   holidays_holidays_update_userToemployees                                             holidays[]                       @relation("holidays_update_userToemployees")
   identity_verifications                                                               identity_verifications[]
+  notification_jobs_notification_jobs_create_userToemployees                           notification_jobs[]              @relation("notification_jobs_create_userToemployees")
+  notification_jobs_notification_jobs_update_userToemployees                           notification_jobs[]              @relation("notification_jobs_update_userToemployees")
   notification_recipients_notification_recipients_create_userToemployees               notification_recipients[]        @relation("notification_recipients_create_userToemployees")
   notification_recipients_notification_recipients_update_userToemployees               notification_recipients[]        @relation("notification_recipients_update_userToemployees")
   notifications_notifications_create_userToemployees                                   notifications[]                  @relation("notifications_create_userToemployees")
@@ -85,6 +87,8 @@ model employees {
   schedule_recurrence_exceptions_schedule_recurrence_exceptions_update_userToemployees schedule_recurrence_exceptions[] @relation("schedule_recurrence_exceptions_update_userToemployees")
   schedule_recurrences_schedule_recurrences_create_userToemployees                     schedule_recurrences[]           @relation("schedule_recurrences_create_userToemployees")
   schedule_recurrences_schedule_recurrences_update_userToemployees                     schedule_recurrences[]           @relation("schedule_recurrences_update_userToemployees")
+  schedule_reminders_schedule_reminders_create_userToemployees                         schedule_reminders[]             @relation("schedule_reminders_create_userToemployees")
+  schedule_reminders_schedule_reminders_update_userToemployees                         schedule_reminders[]             @relation("schedule_reminders_update_userToemployees")
   schedules_schedules_create_userToemployees                                           schedules[]                      @relation("schedules_create_userToemployees")
   schedules_schedules_employee_idToemployees                                           schedules[]                      @relation("schedules_employee_idToemployees")
   schedules_schedules_update_userToemployees                                           schedules[]                      @relation("schedules_update_userToemployees")
@@ -346,6 +350,7 @@ model schedules {
   update_dt                                  DateTime?             @db.DateTime(0)
   schedule_attendees                         schedule_attendees[]
   schedule_recurrences                       schedule_recurrences?
+  schedule_reminders                         schedule_reminders?
   employees_schedules_create_userToemployees employees?            @relation("schedules_create_userToemployees", fields: [create_user], references: [employee_id], onDelete: Restrict, onUpdate: Restrict, map: "fk_schedules_create_user")
   departments                                departments?          @relation(fields: [department_id], references: [department_id], onDelete: Restrict, onUpdate: Restrict, map: "fk_schedules_department")
   employees_schedules_employee_idToemployees employees             @relation("schedules_employee_idToemployees", fields: [employee_id], references: [employee_id], onUpdate: Restrict, map: "fk_schedules_employee")
@@ -524,6 +529,7 @@ model notifications {
   create_dt                                      DateTime                  @default(now()) @db.DateTime(0)
   update_user                                    Int?
   update_dt                                      DateTime?                 @db.DateTime(0)
+  notification_jobs                              notification_jobs?
   notification_recipients                        notification_recipients[]
   employees_notifications_create_userToemployees employees?                @relation("notifications_create_userToemployees", fields: [create_user], references: [employee_id], onDelete: Restrict, onUpdate: Restrict, map: "fk_notifications_create_user")
   employees_notifications_update_userToemployees employees?                @relation("notifications_update_userToemployees", fields: [update_user], references: [employee_id], onDelete: Restrict, onUpdate: Restrict, map: "fk_notifications_update_user")
@@ -532,4 +538,53 @@ model notifications {
   @@index([create_user], map: "idx_notifications_create_user")
   @@index([source_type, source_id], map: "idx_notifications_source")
   @@index([update_user], map: "idx_notifications_update_user")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model notification_jobs {
+  notification_job_id                                Int            @id @default(autoincrement())
+  job_type                                           String         @db.VarChar(50)
+  source_type                                        String         @db.VarChar(50)
+  source_id                                          Int
+  job_key                                            String         @db.VarChar(100)
+  job_payload                                        Json?
+  scheduled_dt                                       DateTime       @db.DateTime(0)
+  next_attempt_dt                                    DateTime       @db.DateTime(0)
+  expire_dt                                          DateTime?      @db.DateTime(0)
+  job_status                                         String         @default("PENDING") @db.VarChar(20)
+  failure_count                                      Int            @default(0)
+  last_error                                         String?        @db.VarChar(500)
+  claim_token                                        String?        @db.VarChar(64)
+  claim_expire_dt                                    DateTime?      @db.DateTime(0)
+  sent_dt                                            DateTime?      @db.DateTime(0)
+  notification_id                                    Int?           @unique(map: "uq_notification_jobs_notification")
+  create_user                                        Int?
+  create_dt                                          DateTime       @default(now()) @db.DateTime(0)
+  update_user                                        Int?
+  update_dt                                          DateTime?      @db.DateTime(0)
+  employees_notification_jobs_create_userToemployees employees?     @relation("notification_jobs_create_userToemployees", fields: [create_user], references: [employee_id], onDelete: Restrict, onUpdate: Restrict, map: "fk_notification_jobs_create_user")
+  notifications                                      notifications? @relation(fields: [notification_id], references: [notification_id], onDelete: Restrict, onUpdate: Restrict, map: "fk_notification_jobs_notification")
+  employees_notification_jobs_update_userToemployees employees?     @relation("notification_jobs_update_userToemployees", fields: [update_user], references: [employee_id], onDelete: Restrict, onUpdate: Restrict, map: "fk_notification_jobs_update_user")
+
+  @@unique([source_type, source_id, job_type, job_key], map: "uq_notification_jobs_source_key")
+  @@index([job_status, claim_expire_dt, notification_job_id], map: "idx_notification_jobs_claim_expire")
+  @@index([create_user], map: "idx_notification_jobs_create_user")
+  @@index([job_status, next_attempt_dt, notification_job_id], map: "idx_notification_jobs_due")
+  @@index([update_user], map: "idx_notification_jobs_update_user")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model schedule_reminders {
+  schedule_id                                         Int        @id
+  reminder_minutes                                    Int
+  create_user                                         Int?
+  create_dt                                           DateTime   @default(now()) @db.DateTime(0)
+  update_user                                         Int?
+  update_dt                                           DateTime?  @db.DateTime(0)
+  employees_schedule_reminders_create_userToemployees employees? @relation("schedule_reminders_create_userToemployees", fields: [create_user], references: [employee_id], onDelete: Restrict, onUpdate: Restrict, map: "fk_schedule_reminders_create_user")
+  schedules                                           schedules  @relation(fields: [schedule_id], references: [schedule_id], onUpdate: Restrict, map: "fk_schedule_reminders_schedule")
+  employees_schedule_reminders_update_userToemployees employees? @relation("schedule_reminders_update_userToemployees", fields: [update_user], references: [employee_id], onDelete: Restrict, onUpdate: Restrict, map: "fk_schedule_reminders_update_user")
+
+  @@index([create_user], map: "idx_schedule_reminders_create_user")
+  @@index([update_user], map: "idx_schedule_reminders_update_user")
 }
