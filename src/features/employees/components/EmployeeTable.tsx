@@ -127,8 +127,10 @@ export default function EmployeeTable({
                                 <td>
                                     {employee.birth_date
                                         ? new Date(
-                                            `${employee.birth_date.slice(0, 10)}T00:00:00`
-                                        ).toLocaleDateString("ko-KR")
+                                            `${employee.birth_date.slice(0, 10)}T00:00:00Z`
+                                        ).toLocaleDateString("ko-KR", {
+                                            timeZone: "UTC",
+                                        })
                                         : "-"}
                                 </td>
                             )}
@@ -150,8 +152,10 @@ export default function EmployeeTable({
                             {/* 입사일 */}
                             <td>
                                 {new Date(
-                                    employee.hire_date
-                                ).toLocaleDateString("ko-KR")}
+                                    `${employee.hire_date.slice(0, 10)}T00:00:00Z`
+                                ).toLocaleDateString("ko-KR", {
+                                    timeZone: "UTC",
+                                })}
                             </td>
 
                             {/* 재직 상태 */}

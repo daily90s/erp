@@ -93,10 +93,12 @@ export default function DepartmentTable({
 
                             {/* 등록일 */}
                             <td>
-                                {department.create_dt
+                                {department.update_dt
                                     ? new Date(
-                                        department.create_dt
-                                    ).toLocaleDateString("ko-KR")
+                                        department.update_dt
+                                    ).toLocaleDateString("ko-KR", {
+                                        timeZone: "Asia/Seoul",
+                                    })
                                     : "-"}
                             </td>
 

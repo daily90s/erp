@@ -8,6 +8,9 @@ const adapter = new PrismaMariaDb({
     password: process.env.DB_PASSWORD!,
     database: process.env.DB_NAME!,
     connectionLimit: 5,
+
+    // MySQL 연결 세션의 시간대를 UTC로 통일
+    timezone: "+00:00",
 });
 
 const globalForPrisma = globalThis as unknown as {
