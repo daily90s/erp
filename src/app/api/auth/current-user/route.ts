@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { authenticateAccessToken } from "@/lib/auth/api-auth";
-import { prisma } from "@/lib/database/prisma";
-import { getEffectivePermissions } from "@/features/permissions/effective/service";
+import { authCacheReader } from "@/features/auth/cache-read";
 
 /**
  * 현재 로그인 사용자 조회
@@ -50,27 +49,17 @@ export async function GET(request: NextRequest) {
         }
 
         /**
-         * 인증된 사용자와 연결된 사원 정보 조회
+         * 인증을 완료한 사용자의 기본 정보 및 유효 권한 조회
          *
-         * 홈 및 공통 화면에 필요한 사원명, 사번, 부서명을 조회합니다.
+         * 동일한 DB 캐시 버전을 기준으로 조회하며, Redis 장애 또는
+         * 버전 확인 실패 시 기존 DB 조회 방식으로 대체합니다.
+         * JWT 및 계정 상태 검증은 위의 공통 인증에서 직접 수행합니다.
          */
-        const employee = await prisma.employees.findUnique({
-            where: {
-                employee_id: user.employeeId,
-            },
-            select: {
-                employee_name: true,
-                employee_number: true,
-                departments: {
-                    select: {
-                        department_name: true,
-                    },
-                },
-            },
-        });
+        const { profile, effectivePermissions } =
+            await authCacheReader.getCurrentUserData(user);
 
         // 사용자와 연결된 사원 정보가 없는 경우
-        if (!employee) {
+        if (!profile) {
             return NextResponse.json(
                 {
                     success: false,
@@ -80,11 +69,6 @@ export async function GET(request: NextRequest) {
             );
         }
 
-        // 사용자의 유효 권한 조회
-        // 직접 부여 및 상속 권한, 메뉴, 상세 기능 포함
-        const effectivePermissions =
-            await getEffectivePermissions(user.userId);
-
         return NextResponse.json({
             success: true,
             data: {
@@ -93,9 +77,9 @@ export async function GET(request: NextRequest) {
 
                 // 사용자와 연결된 사원 정보
                 employeeId: user.employeeId,
-                employeeName: employee.employee_name,
-                employeeNumber: employee.employee_number,
-                departmentName: employee.departments.department_name,
+                employeeName: profile.employeeName,
+                employeeNumber: profile.employeeNumber,
+                departmentName: profile.departmentName,
 
                 // 직접 부여 및 상속을 통해 획득한 유효 권한 코드 목록
                 roles: effectivePermissions.roles,

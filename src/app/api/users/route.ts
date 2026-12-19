@@ -160,10 +160,12 @@ export async function POST(request: Request) {
         /**
          * 사용자 계정 등록
          */
+        // 캐시 버전 변경 감사 정보에는 인증된 요청자의 사원 ID를 전달합니다.
         const createdUser = await createUser(
             employee_id,
             normalizedLoginId,
-            password
+            password,
+            auth.user.employeeId
         );
 
         /**

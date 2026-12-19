@@ -1,3 +1,4 @@
+import { incrementAuthCacheVersion } from "@/lib/redis/cache-version";
 import { prisma } from "@/lib/database/prisma";
 import { lockAdminRole } from "@/lib/database/db-lock";
 
@@ -644,6 +645,11 @@ export async function saveRoleMenuConfiguration(
          * 해당 역할을 직접 보유한 사용자 및
          * 해당 역할을 상속받는 역할의 사용자 포함
          */
+        // 메뉴 접근 권한 변경과 캐시 버전 증가를 함께 커밋합니다.
+        if (changedCount > 0) {
+            await incrementAuthCacheVersion(tx, employeeId);
+        }
+
         const affectedUserIds =
             changedCount > 0
                 ? await getAffectedPermissionUserIds(

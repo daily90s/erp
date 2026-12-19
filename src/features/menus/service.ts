@@ -1,3 +1,4 @@
+import { incrementAuthCacheVersion } from "@/lib/redis/cache-version";
 import { prisma } from "@/lib/database/prisma";
 import { lockAdminRole } from "@/lib/database/db-lock";
 
@@ -891,6 +892,9 @@ export async function createMenu(
                     },
                 });
 
+            // ADMIN의 자동 메뉴 접근 및 캐시된 사이드바 목록에 신규 메뉴를 반영합니다.
+            await incrementAuthCacheVersion(tx, requester.employeeId);
+
             // 상세 권한 및 역할 매핑은 자동 생성하지 않음
             return getMenu(
                 createdMenu.menu_id,
@@ -1258,6 +1262,9 @@ export async function updateMenu(
                 menuId,
                 tx
             );
+
+            // 메뉴명, 경로, 계층, 아이콘, 정렬 및 활성 상태는 캐시 대상 정보입니다.
+            await incrementAuthCacheVersion(tx, requester.employeeId);
 
             /**
              * 메뉴 수정 결과 반환

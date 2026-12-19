@@ -1,6 +1,7 @@
+import { incrementAuthCacheVersionForUser } from "@/lib/redis/cache-version";
 import { prisma } from "@/lib/database/prisma";
 import { lockAdminRole } from "@/lib/database/db-lock";
-import { getSystemManagementAccess, isSystemManagementDepartment } from "@/lib/permissions/system-management-policy";
+import { getSystemManagementAccess } from "@/lib/permissions/system-management-policy";
 import { getEffectivePermissions } from "@/features/permissions/effective/service";
 import { publishPermissionChangedEvent } from "@/lib/events/event-bus";
 
@@ -114,10 +115,26 @@ export async function updateDepartment(
                 update_dt: new Date(),
             },
         });
-        // 실제 유효 권한이 변경된 경우에만 연결된 사용자에게 알립니다.
-        const affected = isSystemManagementDepartment(current) !== isSystemManagementDepartment(department)
-            ? await tx.users.findMany({ where: { employees: { department_id: departmentId } }, select: { user_id: true } })
+        // 부서명 및 시스템 관리 접근 상태는 사용자 정보와 유효 권한에 반영됩니다.
+        const cacheChanged =
+            current.department_name !== department.department_name ||
+            current.use_yn !== department.use_yn ||
+            current.is_system_mgr !== department.is_system_mgr;
+
+        const affected = cacheChanged
+            ? await tx.users.findMany({
+                where: {
+                    employees: { department_id: departmentId },
+                },
+                select: { user_id: true },
+            })
             : [];
+
+        // 부서 변경과 캐시 버전 증가를 같은 트랜잭션에서 처리합니다.
+        if (cacheChanged) {
+            await incrementAuthCacheVersionForUser(tx, currentUserId);
+        }
+
         return { department, userIds: affected.map(user => user.user_id) };
     });
     if (result.userIds.length) await publishPermissionChangedEvent({ scope: "USERS", userIds: result.userIds });

@@ -66,6 +66,8 @@ model employees {
   create_dt                                                                            DateTime                         @default(now()) @db.DateTime(0)
   update_user                                                                          Int?
   update_dt                                                                            DateTime?                        @db.DateTime(0)
+  cache_versions_cache_versions_create_userToemployees                                 cache_versions[]                 @relation("cache_versions_create_userToemployees")
+  cache_versions_cache_versions_update_userToemployees                                 cache_versions[]                 @relation("cache_versions_update_userToemployees")
   employee_basic_info                                                                  employee_basic_info?
   employee_detail_info                                                                 employee_detail_info?
   departments                                                                          departments                      @relation(fields: [department_id], references: [department_id], onUpdate: Restrict, map: "fk_employees_department")
@@ -587,4 +589,19 @@ model schedule_reminders {
 
   @@index([create_user], map: "idx_schedule_reminders_create_user")
   @@index([update_user], map: "idx_schedule_reminders_update_user")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model cache_versions {
+  cache_code                                      String     @id @db.VarChar(50)
+  data_version                                    BigInt     @default(1)
+  create_user                                     Int?
+  create_dt                                       DateTime   @default(now()) @db.DateTime(0)
+  update_user                                     Int?
+  update_dt                                       DateTime?  @db.DateTime(0)
+  employees_cache_versions_create_userToemployees employees? @relation("cache_versions_create_userToemployees", fields: [create_user], references: [employee_id], onDelete: Restrict, onUpdate: Restrict, map: "fk_cache_versions_create_user")
+  employees_cache_versions_update_userToemployees employees? @relation("cache_versions_update_userToemployees", fields: [update_user], references: [employee_id], onDelete: Restrict, onUpdate: Restrict, map: "fk_cache_versions_update_user")
+
+  @@index([create_user], map: "idx_cache_versions_create_user")
+  @@index([update_user], map: "idx_cache_versions_update_user")
 }

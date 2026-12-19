@@ -1,3 +1,4 @@
+import { incrementAuthCacheVersion } from "../src/lib/redis/cache-version";
 import { prisma } from "../src/lib/database/prisma";
 import { lockAdminRole } from "../src/lib/database/db-lock";
 
@@ -669,6 +670,16 @@ async function initializePermissions() {
                 );
             }
 
+            // 기본 USER 매핑의 추가 여부를 확인하기 위해 변경 전 개수를 보관합니다.
+            // 초기화 작업은 역할 매핑을 삭제하지 않고 신규 매핑만 추가합니다.
+            const previousMenuMappingCount = await tx.role_menus.count({
+                where: { role_id: userRole.role_id },
+            });
+
+            const previousPermissionMappingCount = await tx.role_permissions.count({
+                where: { role_id: userRole.role_id },
+            });
+
             /**
              * 4. 기본 대시보드 메뉴 접근 권한 등록
              */
@@ -814,6 +825,25 @@ async function initializePermissions() {
              * 보안 등급 변경에 따른 USER 자동 부여 및 해제는
              * 상세 권한 관리 기능에서 처리합니다.
              */
+
+            const menuMappingCount = await tx.role_menus.count({
+                where: { role_id: userRole.role_id },
+            });
+
+            const permissionMappingCount = await tx.role_permissions.count({
+                where: { role_id: userRole.role_id },
+            });
+
+            // 메뉴, 상세 권한 및 역할 매핑에 실제 변경이 발생할 때만 버전을 증가시킵니다.
+            if (
+                createdMenus.length > 0 ||
+                createdPermissions.length > 0 ||
+                migratedPermissions.length > 0 ||
+                previousMenuMappingCount !== menuMappingCount ||
+                previousPermissionMappingCount !== permissionMappingCount
+            ) {
+                await incrementAuthCacheVersion(tx);
+            }
 
             /**
              * 6. 초기화 결과 조회

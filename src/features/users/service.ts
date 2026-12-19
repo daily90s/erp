@@ -1,3 +1,4 @@
+import { incrementAuthCacheVersion } from "@/lib/redis/cache-version";
 import {
     EMPLOYMENT_STATUS,
 } from "@/features/common-codes/constants";
@@ -174,7 +175,8 @@ async function createUserWithTransaction(
 export async function createUser(
     employeeId: number,
     loginId: string,
-    password: string
+    password: string,
+    actorEmployeeId: number | null = null
 ) {
     /**
      * 로그인 ID 정규화 및 유효성 검사
@@ -247,6 +249,10 @@ export async function createUser(
                 update_dt: new Date(),
             },
         });
+
+        // 신규 계정 및 기본 USER 역할의 생성이 완료된 이후 버전을 증가시킵니다.
+        // 요청자의 인증된 사원 ID를 버전 감사 정보에 기록합니다.
+        await incrementAuthCacheVersion(tx, actorEmployeeId);
 
         return user;
     });
@@ -634,6 +640,9 @@ export async function registerUser(
                 create_dt: now,
             })),
         });
+
+        // 회원가입과 기본 USER 권한 생성 및 공통 캐시 버전 증가를 함께 커밋합니다.
+        await incrementAuthCacheVersion(tx, employeeId);
 
         /**
          * 회원가입 완료 정보 반환
@@ -1143,6 +1152,10 @@ export async function updateUser(
                 "ACCOUNT_STATUS_CONFLICT"
             );
         }
+
+        // 계정 활성 상태는 시스템 관리 접근 여부에 영향을 줄 수 있으므로
+        // 기존 JWT 인증 버전 변경과 별도로 공통 캐시 버전도 증가시킵니다.
+        await incrementAuthCacheVersion(tx, authenticatedUser.employee_id);
 
         /**
          * 인증 무효화 이벤트 발행용 인증 버전 생성

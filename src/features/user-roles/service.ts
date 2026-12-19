@@ -1,3 +1,4 @@
+import { incrementAuthCacheVersionForUser } from "@/lib/redis/cache-version";
 import { prisma } from "@/lib/database/prisma";
 import { lockAdminRole } from "@/lib/database/db-lock";
 import type { Prisma } from "@/generated/prisma/client";
@@ -312,12 +313,16 @@ export async function assignUserRole(
             throw new Error("ROLE_ASSIGN_FORBIDDEN");
         }
 
-        return assignUserRoleWithTransaction(
+        const result = await assignUserRoleWithTransaction(
             tx,
             userId,
             roleId,
             isAdmin
         );
+
+        // 단일 역할 부여와 캐시 버전 증가를 함께 커밋합니다.
+        await incrementAuthCacheVersionForUser(tx, currentUserId);
+        return result;
     });
 }
 
@@ -468,13 +473,17 @@ export async function removeUserRole(
             throw new Error("ROLE_REMOVE_FORBIDDEN");
         }
 
-        return removeUserRoleWithTransaction(
+        const result = await removeUserRoleWithTransaction(
             tx,
             userId,
             roleId,
             currentUserId,
             isAdmin
         );
+
+        // 단일 역할 해제와 캐시 버전 증가를 함께 커밋합니다.
+        await incrementAuthCacheVersionForUser(tx, currentUserId);
+        return result;
     });
 }
 
@@ -637,6 +646,11 @@ export async function saveUserRoles(
                 currentUserId,
                 isAdmin
             );
+        }
+
+        // 일괄 저장은 실제 변경이 있는 경우 한 번만 버전을 증가시킵니다.
+        if (rolesToAssign.length > 0 || rolesToRemove.length > 0) {
+            await incrementAuthCacheVersionForUser(tx, currentUserId);
         }
 
         // 일괄 저장 결과 반환

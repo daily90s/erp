@@ -1,3 +1,4 @@
+import { incrementAuthCacheVersion } from "@/lib/redis/cache-version";
 import { getSystemManagementAccess } from "@/lib/permissions/system-management-policy";
 import { prisma } from "@/lib/database/prisma";
 import { lockAdminRole } from "@/lib/database/db-lock";
@@ -843,6 +844,11 @@ export async function saveRolePermissionConfiguration(
          * 권한 저장 및 영향 사용자 조회를
          * 하나의 트랜잭션 내부에서 처리합니다.
          */
+        // 상세 권한 변경과 동일한 트랜잭션에서 캐시 버전을 증가시킵니다.
+        if (changedCount > 0) {
+            await incrementAuthCacheVersion(tx, employeeId);
+        }
+
         const affectedUserIds =
             changedCount > 0
                 ? await getAffectedPermissionUserIds(
