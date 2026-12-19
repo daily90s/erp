@@ -1,3 +1,4 @@
+import { incrementAuthCacheVersion } from "@/lib/redis/cache-version";
 import { prisma } from "@/lib/database/prisma";
 import { lockAdminRole } from "@/lib/database/db-lock";
 
@@ -640,6 +641,11 @@ export async function saveUserPermissionConfiguration(
                     },
                 });
 
+            // 예외 권한 전체 삭제가 실제로 발생한 경우 버전을 증가시킵니다.
+            if (result.count > 0) {
+                await incrementAuthCacheVersion(tx, employeeId);
+            }
+
             return {
 
                 changedCount:
@@ -813,6 +819,11 @@ export async function saveUserPermissionConfiguration(
          * 역할 기본 권한과 차이가 없다면
          * 최종적으로 OFF 상태가 됩니다.
          */
+        // 예외 권한 추가·변경·삭제와 버전 증가를 함께 커밋합니다.
+        if (changedCount > 0) {
+            await incrementAuthCacheVersion(tx, employeeId);
+        }
+
         const overrideCount =
             await tx.user_permission_overrides.count({
                 where: {
@@ -823,8 +834,8 @@ export async function saveUserPermissionConfiguration(
         /**
          * 10. 저장 결과 반환
          *
-         * Redis 권한 캐시 갱신 및 SSE 이벤트 발행은
-         * 트랜잭션이 완료된 이후 API에서 처리합니다.
+         * 캐시 버전은 동일 트랜잭션 내부에서 증가시키고,
+         * SSE 이벤트 발행은 커밋 이후 기존 API에서 처리합니다.
          */
         return {
 

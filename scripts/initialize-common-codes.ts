@@ -1,3 +1,4 @@
+import { incrementAuthCacheVersion } from "../src/lib/redis/cache-version";
 import {
     prisma,
 } from "../src/lib/database/prisma";
@@ -64,6 +65,7 @@ async function main() {
         }
 
         // 3. 공통코드 메뉴 미등록 시 신규 등록
+        let permissionDataChanged = existing === null;
         const menu = existing ?? await tx.menus.create({
             data: {
                 menu_code: COMMON_CODE_MENU,
@@ -109,6 +111,8 @@ async function main() {
                         use_yn: "Y",
                     },
                 });
+
+                permissionDataChanged = true;
             }
         }
 
@@ -154,6 +158,12 @@ async function main() {
                     );
                 }
             }
+        }
+
+        // 메뉴 또는 상세 권한이 실제 추가된 경우에만 동일 트랜잭션에서 버전을 증가시킵니다.
+        // 일반 공통코드 명칭 및 데이터는 유효 권한 캐시의 구성 요소가 아닙니다.
+        if (permissionDataChanged) {
+            await incrementAuthCacheVersion(tx);
         }
     }, {
         timeout: 30000,

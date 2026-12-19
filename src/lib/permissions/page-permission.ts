@@ -1,5 +1,5 @@
 import { authenticateAccessToken } from "@/lib/auth/api-auth";
-import { getEffectivePermissions } from "@/features/permissions/effective/service";
+import { authCacheReader } from "@/features/auth/cache-read";
 
 /**
  * 업무 페이지 공통 접근 권한 검사
@@ -31,9 +31,9 @@ export async function checkPagePermission(
         } as const;
     }
 
-    // 2. 사용자의 유효 권한 조회
+    // 2. DB 버전이 검증된 유효 권한 조회 (캐시 장애 시 DB 직접 조회)
     const effectivePermissions =
-        await getEffectivePermissions(user.userId);
+        await authCacheReader.getPermissions(user.userId);
 
     // 3. SYS 계층을 포함한 유효 메뉴 권한으로 접근을 판단합니다.
     // ADMIN 전용 관리 기능은 개별 API에서 별도로 검사합니다.

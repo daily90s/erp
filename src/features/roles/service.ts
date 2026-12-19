@@ -1,3 +1,4 @@
+import { incrementAuthCacheVersionForUser } from "@/lib/redis/cache-version";
 import { prisma } from "@/lib/database/prisma";
 import { lockAdminRole } from "@/lib/database/db-lock";
 import type { Prisma } from "@/generated/prisma/client";
@@ -297,6 +298,9 @@ export async function createRole(
             },
         });
 
+        // 신규 역할 및 기본 상속 관계 생성과 캐시 버전을 함께 커밋합니다.
+        await incrementAuthCacheVersionForUser(tx, currentUserId);
+
         return role;
 
     }, {
@@ -500,6 +504,11 @@ export async function updateRole(
          * 권한 수정과 영향 사용자 조회를
          * 하나의 트랜잭션 내부에서 처리합니다.
          */
+        // 역할명이 아닌 실제 권한 사용 상태 변경에 대해 버전을 증가시킵니다.
+        if (isStatusChanged) {
+            await incrementAuthCacheVersionForUser(tx, currentUserId);
+        }
+
         const affectedUserIds =
             isStatusChanged
                 ? await getAffectedPermissionUserIds(
@@ -647,11 +656,15 @@ export async function deleteRole(
         /**
          * 권한 삭제
          */
-        return tx.roles.delete({
+        const deletedRole = await tx.roles.delete({
             where: {
                 role_id: roleId,
             },
         });
+
+        // 역할 및 매핑 삭제와 캐시 버전 증가를 함께 커밋합니다.
+        await incrementAuthCacheVersionForUser(tx, currentUserId);
+        return deletedRole;
 
     }, {
         maxWait: 10000,
@@ -1261,6 +1274,9 @@ export async function saveRoleInheritances(
          * 상속 관계 저장과 영향 사용자 조회를
          * 하나의 트랜잭션 내부에서 처리합니다.
          */
+        // 상속 관계 변경과 캐시 버전 증가를 동일 트랜잭션에서 처리합니다.
+        await incrementAuthCacheVersionForUser(tx, currentUserId);
+
         const affectedUserIds =
             await getAffectedPermissionUserIds(
                 roleId,

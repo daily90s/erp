@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/database/prisma";
 import { getAuthenticatedUser } from "@/lib/auth/api-auth";
 import { getEffectivePermissions } from "@/features/permissions/effective/service";
+import { authCacheReader } from "@/features/auth/cache-read";
 import type { EffectivePermissions } from "@/features/permissions/effective/service";
 
 /**
@@ -187,9 +188,9 @@ export async function requireAnyPermission(
         };
     }
 
-    // 2. 사용자의 유효 권한 조회
+    // 2. DB 버전이 검증된 유효 권한 조회 (캐시 장애 시 DB 직접 조회)
     const effectivePermissions =
-        await getEffectivePermissions(user.userId);
+        await authCacheReader.getPermissions(user.userId);
 
     // 3. 유효 상세 권한을 Set으로 변환
     const permissionSet = new Set(
@@ -264,9 +265,9 @@ export async function requireBasicReadPermission(
         };
     }
 
-    // 2. 사용자의 유효 권한 조회
+    // 2. DB 버전이 검증된 유효 권한 조회 (캐시 장애 시 DB 직접 조회)
     const effectivePermissions =
-        await getEffectivePermissions(user.userId);
+        await authCacheReader.getPermissions(user.userId);
 
     // 3. 기본 조회 권한 보유 여부 확인
     const hasRequiredPermission =
@@ -328,9 +329,9 @@ export async function requireAdmin(): Promise<PermissionCheckResult> {
         };
     }
 
-    // 2. 사용자의 유효 권한 조회
+    // 2. DB 버전이 검증된 유효 권한 조회 (캐시 장애 시 DB 직접 조회)
     const effectivePermissions =
-        await getEffectivePermissions(user.userId);
+        await authCacheReader.getPermissions(user.userId);
 
     // 3. ADMIN 시스템 권한 확인
     if (!effectivePermissions.roles.includes("ADMIN")) {
@@ -377,9 +378,9 @@ export async function requireSystemManagement(): Promise<PermissionCheckResult> 
         };
     }
 
-    // 2. 사용자의 유효 권한 조회
+    // 2. DB 버전이 검증된 유효 권한 조회 (캐시 장애 시 DB 직접 조회)
     const effectivePermissions =
-        await getEffectivePermissions(user.userId);
+        await authCacheReader.getPermissions(user.userId);
 
     // 3. ADMIN 시스템 권한 확인
     if (!effectivePermissions.canAccessSystemManagement) {

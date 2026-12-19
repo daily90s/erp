@@ -1,3 +1,4 @@
+import { incrementAuthCacheVersionForUser } from "@/lib/redis/cache-version";
 import {
     areActiveBuiltinCodes,
 } from "@/features/common-codes/service";
@@ -15,6 +16,9 @@ export class EmployeeServiceError extends Error {
 // 비활성 ADMIN ROLE도 보호 대상으로 판단합니다.
 async function getEmployeeTarget(tx: Prisma.TransactionClient, employeeId: number) {
     return tx.employees.findUniqueOrThrow({ where: { employee_id: employeeId }, select: {
+        employee_number: true,
+        employee_name: true,
+        department_id: true,
         departments: { select: { is_system_mgr: true, use_yn: true } },
         users: { select: { user_id: true, user_roles: { where: { roles: { role_code: "ADMIN", is_system: true } }, select: { role_id: true } } } },
     } });
@@ -280,7 +284,22 @@ export async function updateEmployee(
         // 개인정보를 제외한 수정 결과 반환
         select: employeeMutationSelect,
     });
-    return { employee, userId: effectiveChanged ? current.users?.user_id : undefined };
+    // 공통 화면에 표시되는 사원 정보와 소속 부서가 변경되었는지 확인합니다.
+    const cacheChanged =
+        current.employee_number !== employee.employee_number ||
+        current.employee_name !== employee.employee_name ||
+        current.department_id !== employee.department_id ||
+        effectiveChanged;
+
+    // 연결된 사용자에게 캐시 버전 및 사용자 정보 갱신을 반영합니다.
+    if (cacheChanged && current.users) {
+        await incrementAuthCacheVersionForUser(tx, currentUserId);
+    }
+
+    return {
+        employee,
+        userId: cacheChanged ? current.users?.user_id : undefined,
+    };
     });
     if (result.userId !== undefined) await publishPermissionChangedEvent({ scope: "USERS", userIds: [result.userId] });
     return result.employee;
