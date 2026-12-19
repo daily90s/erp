@@ -35,6 +35,11 @@ import {
     type ScheduleFormValues
 } from "@/features/schedules/schedule-form";
 
+import {
+    SCHEDULE_REMINDER_MINUTES,
+    SCHEDULE_REMINDER_LABELS
+} from "@/features/schedules/reminder-policy";
+
 const COLOR_OPTIONS =
     Object.values(SCHEDULE_COLORS);
 
@@ -46,6 +51,10 @@ interface ScheduleFormProps {
     scopeLocked: boolean;
     showRecurrence?: boolean;
     recurrenceStartDate?: string;
+
+    /** 개별 반복 회차 수정에서는 원본의 알림 설정을 잠근다. */
+    reminderLocked?: boolean;
+
     onChange: (
         patch: Partial<ScheduleFormValues>
     ) => void;
@@ -62,6 +71,7 @@ export default function ScheduleForm({
                                          scopeLocked,
                                          showRecurrence = true,
                                          recurrenceStartDate,
+                                         reminderLocked = false,
                                          onChange
                                      }: ScheduleFormProps) {
     // 공통코드에서 일정 표시 명칭과 색상 정렬 순서 조회
@@ -259,6 +269,65 @@ export default function ScheduleForm({
                     }
                 />
             )}
+
+            {/* 일정 시작 전 예약 알림 설정 */}
+            <label className="schedule-form-field">
+                <span>알림</span>
+
+                <Select
+                    value={
+                        values.reminderMinutes === null
+                            ? "NONE"
+                            : String(values.reminderMinutes)
+                    }
+                    disabled={reminderLocked}
+                    onChange={(event) => {
+                        const selected = event.target.value;
+
+                        if (selected === "NONE") {
+                            onChange({
+                                reminderMinutes: null
+                            });
+                            return;
+                        }
+
+                        // 허용된 분 단위 값만 폼 상태에 반영한다.
+                        // 빈 문자열을 숫자로 변환하여 0분이 되는 경우를 방지한다.
+                        const minutes = SCHEDULE_REMINDER_MINUTES.find(
+                            (item) => String(item) === selected
+                        );
+
+                        if (minutes !== undefined) {
+                            onChange({
+                                reminderMinutes: minutes
+                            });
+                        }
+                    }}
+                >
+                    <option value="NONE">알림 안 함</option>
+
+                    {SCHEDULE_REMINDER_MINUTES.map((minutes) => (
+                        <option
+                            key={minutes}
+                            value={String(minutes)}
+                        >
+                            {SCHEDULE_REMINDER_LABELS[minutes]}
+                        </option>
+                    ))}
+                </Select>
+
+                {reminderLocked && !readOnly && (
+                    <small className="text-xs text-slate-500">
+                        알림 시간은 전체 반복 일정에서 변경할 수 있습니다.
+                    </small>
+                )}
+
+                {values.isAllDay && values.reminderMinutes !== null && (
+                    <small className="text-xs text-slate-500">
+                        종일 일정은 시작일 오전 0시를 기준으로 알림을 발송합니다.
+                    </small>
+                )}
+            </label>
 
             {/* 일정 색상 */}
             <div className="schedule-form-field">

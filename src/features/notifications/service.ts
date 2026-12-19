@@ -1,12 +1,35 @@
 import {
     areActiveBuiltinCodes,
 } from "@/features/common-codes/service";
-import { prisma } from "@/lib/database/prisma";
-import { publishNotificationChangedEvent } from "@/lib/events/event-bus";
-import type { Prisma } from "@/generated/prisma/client";
-import type { CreateNotificationInput, NotificationItem, NotificationList, NotificationReadInput } from "./types";
-import { NOTIFICATION_SETTINGS } from "./policy";
-import { normalizeNotificationInput, NotificationError } from "./validation";
+
+import {
+    prisma,
+} from "@/lib/database/prisma";
+
+import {
+    publishNotificationChangedEvent,
+} from "@/lib/events/event-bus";
+
+import type {
+    Prisma,
+} from "@/generated/prisma/client";
+
+import type {
+    CreateNotificationInput,
+    CreatedNotificationResult,
+    NotificationItem,
+    NotificationList,
+    NotificationReadInput,
+} from "./types";
+
+import {
+    NOTIFICATION_SETTINGS,
+} from "./policy";
+
+import {
+    normalizeNotificationInput,
+    NotificationError,
+} from "./validation";
 
 /** 조회에 필요한 필드만 선택하여 사용자/감사 정보의 불필요한 노출을 막는다. */
 const RECIPIENT_SELECT = {
@@ -39,69 +62,172 @@ function toNotificationItem(row: RecipientRow): NotificationItem {
 }
 
 /**
- * 업무 서비스 내부에서만 호출하는 알림 생성 함수.
+ * 호출자가 시작한 DB 트랜잭션 내부에서 공통 알림을 생성합니다.
  *
- * - 수신 대상 권한/개인정보 범위는 호출하는 업무 서비스에서 결정한다.
- * - 활성 사용자만 수신자로 지정 가능하며 중복 ID는 제거한다.
- * - 알림 원본과 수신자 저장을 하나의 트랜잭션에서 완료한다.
- * - Redis에는 커밋 이후 알림 ID와 변경 사실만 발행한다.
+ * - 별도의 트랜잭션을 시작하지 않습니다.
+ * - 알림 원본과 수신자를 전달받은 트랜잭션으로 저장합니다.
+ * - 예약 작업 상태 변경이나 일정 등록·수정과 함께 커밋할 수 있습니다.
+ * - 저장 오류는 호출자에게 전달하여 전체 트랜잭션을 롤백합니다.
+ * - Redis/SSE 이벤트는 이 함수에서 발행하지 않습니다.
+ *
+ * 수신 대상의 업무 권한은 호출하는 업무 서비스에서 확인해야 합니다.
  */
-export async function createNotification(input: CreateNotificationInput): Promise<number> {
+export async function createNotificationInTransaction(
+    tx: Prisma.TransactionClient,
+    input: CreateNotificationInput
+): Promise<CreatedNotificationResult> {
+
+    // 알림 유형, 원본 업무 정보, 수신자 및 본문을 검증합니다.
     const values = normalizeNotificationInput(input);
 
-    const id = await prisma.$transaction(async (tx) => {
-        // 업무상 정의되고 DB에 등록된 활성 알림 유형만 저장할 수 있다.
-        if (
-            !await areActiveBuiltinCodes(tx, [["NOTIFICATION_TYPE", values.notificationType]])
-        ) {
-            throw new NotificationError(
-                400,
-                "등록된 알림 유형이 아닙니다."
-            );
-        }
-        const recipients = await tx.users.findMany({
-            where: { user_id: { in: values.userIds }, is_active: true },
-            select: { user_id: true },
-        });
+    /**
+     * 알림 유형 및 원본 업무 구분의 활성 상태를 일괄 검사합니다.
+     *
+     * 원본 업무가 없는 시스템 알림은 유형만 검사하며,
+     * 공통코드에 등록된 활성 코드만 실제 저장을 허용합니다.
+     */
+    const codePairs: [string, string][] = [
+        ["NOTIFICATION_TYPE", values.notificationType],
+    ];
 
-        if (recipients.length !== values.userIds.length) {
-            throw new NotificationError(400, "사용할 수 없는 알림 수신자가 포함되어 있습니다.");
-        }
+    if (values.sourceType !== null) {
+        codePairs.push([
+            "NOTIFICATION_SOURCE_TYPE",
+            values.sourceType,
+        ]);
+    }
 
-        const notification = await tx.notifications.create({
-            data: {
-                notification_type: values.notificationType,
-                notification_title: values.title,
-                notification_message: values.message,
-                source_type: values.sourceType,
-                source_id: values.sourceId,
-                target_path: values.targetPath,
-                create_user: values.actorEmployeeId,
+    if (!await areActiveBuiltinCodes(tx, codePairs)) {
+        throw new NotificationError(
+            400,
+            "등록 및 활성화된 알림 유형 또는 업무 구분이 아닙니다."
+        );
+    }
+
+    /**
+     * 활성 사용자 확인
+     *
+     * normalizeNotificationInput에서 중복 사용자 ID를 제거하므로
+     * 조회 결과와 요청 대상 수를 비교하여 유효하지 않은 계정을 확인합니다.
+     */
+    const recipients = await tx.users.findMany({
+        where: {
+            user_id: {
+                in: values.userIds,
             },
-            select: { notification_id: true },
-        });
+            is_active: true,
+        },
+        select: {
+            user_id: true,
+        },
+    });
 
-        // DB 파라미터 및 한 번에 실행되는 쿼리 크기를 제한한다.
-        for (let offset = 0; offset < recipients.length; offset += 500) {
-            await tx.notification_recipients.createMany({
-                data: recipients.slice(offset, offset + 500).map((recipient) => ({
+    if (recipients.length !== values.userIds.length) {
+        throw new NotificationError(
+            400,
+            "사용할 수 없는 알림 수신자가 포함되어 있습니다."
+        );
+    }
+
+    // 공통 알림 원본 등록
+    const notification = await tx.notifications.create({
+        data: {
+            notification_type: values.notificationType,
+            notification_title: values.title,
+            notification_message: values.message,
+            source_type: values.sourceType,
+            source_id: values.sourceId,
+            target_path: values.targetPath,
+            create_user: values.actorEmployeeId,
+        },
+        select: {
+            notification_id: true,
+        },
+    });
+
+    /**
+     * 사용자별 수신 정보 등록
+     *
+     * DB 파라미터 및 단일 쿼리 크기를 제한하기 위해
+     * 기존과 동일하게 500명 단위로 나누어 저장합니다.
+     * 모든 저장은 하나의 트랜잭션에 포함됩니다.
+     */
+    for (
+        let offset = 0;
+        offset < recipients.length;
+        offset += 500
+    ) {
+        await tx.notification_recipients.createMany({
+            data: recipients
+                .slice(offset, offset + 500)
+                .map((recipient) => ({
                     notification_id: notification.notification_id,
                     user_id: recipient.user_id,
                     create_user: values.actorEmployeeId,
                 })),
-            });
+        });
+    }
+
+    /**
+     * 실제 저장된 알림 ID와 수신자 ID 반환
+     *
+     * 호출자는 전체 트랜잭션 커밋 이후 이 결과를
+     * 실시간 알림 이벤트 발행에 사용합니다.
+     */
+    return {
+        notificationId: notification.notification_id,
+        userIds: recipients.map((recipient) => recipient.user_id),
+    };
+}
+
+/**
+ * 생성된 알림의 실시간 변경 이벤트를 발행합니다.
+ *
+ * 반드시 알림 생성에 사용한 전체 DB 트랜잭션의
+ * 커밋이 완료된 이후에 호출해야 합니다.
+ *
+ * Redis에는 저장된 알림의 ID 및 변경 사실만 전달하며,
+ * Redis 장애가 발생해도 이미 완료된 DB 저장은 유지됩니다.
+ */
+export async function publishCreatedNotification(
+    result: CreatedNotificationResult
+): Promise<void> {
+
+    await publishNotificationChangedEvent(
+        result.userIds,
+        {
+            action: "CREATED",
+            notificationId: result.notificationId,
+            changedAt: new Date().toISOString(),
         }
+    );
+}
 
-        return notification.notification_id;
-    });
+/**
+ * 업무 서비스에서 독립적으로 호출하는 공통 알림 생성 함수
+ *
+ * 기존 시스템 알림 및 즉시 발송 호출 방식과 호환됩니다.
+ * 자체 트랜잭션에서 알림을 저장한 후 이벤트를 발행합니다.
+ *
+ * 이미 시작된 업무 트랜잭션과 함께 저장해야 하는 경우에는
+ * createNotificationInTransaction을 사용해야 합니다.
+ */
+export async function createNotification(
+    input: CreateNotificationInput
+): Promise<number> {
 
-    await publishNotificationChangedEvent(values.userIds, {
-        action: "CREATED",
-        notificationId: id,
-        changedAt: new Date().toISOString(),
-    });
+    const result = await prisma.$transaction(
+        async (tx) => createNotificationInTransaction(
+            tx,
+            input
+        )
+    );
 
-    return id;
+    // DB 커밋 이후에만 실시간 이벤트를 발행합니다.
+    await publishCreatedNotification(result);
+
+    // 기존 호출부와 동일하게 알림 식별값만 반환합니다.
+    return result.notificationId;
 }
 
 /**

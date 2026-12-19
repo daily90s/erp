@@ -158,7 +158,15 @@ async function main() {
     }, {
         timeout: 30000,
     });
-    console.log("공통코드 초기화 완료: 13개 그룹, 45개 내장 코드 및 메뉴/상세 권한 확인");
+    // 카탈로그 확장 시 완료 메시지에도 실제 등록 대상 개수를 반영합니다.
+    const codeCount = COMMON_CODE_SEEDS.reduce(
+        (sum, group) => sum + group.items.length,
+        0
+    );
+
+    console.log(
+        `공통코드 초기화 완료: ${COMMON_CODE_SEEDS.length}개 그룹, ${codeCount}개 내장 코드 및 메뉴/상세 권한 확인`
+    );
 }
 
 // 스크립트 실패 시 종료 코드 설정 및 Prisma 연결 해제

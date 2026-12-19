@@ -1,6 +1,15 @@
 import assert from "node:assert/strict";
-import { isNotificationTargetPath } from "../src/features/notifications/policy";
-import { normalizeNotificationInput, validateNotificationQuery, validateNotificationReadInput } from "../src/features/notifications/validation";
+import {
+    isNotificationTargetPath,
+    NOTIFICATION_TYPES,
+    NOTIFICATION_SOURCE_TYPES,
+} from "../src/features/notifications/policy";
+
+import {
+    normalizeNotificationInput,
+    validateNotificationQuery,
+    validateNotificationReadInput,
+} from "../src/features/notifications/validation";
 
 const base = {
     notificationType: "SYSTEM",
@@ -28,6 +37,57 @@ assert.equal(isNotificationTargetPath("/schedules"), true);
 assert.equal(isNotificationTargetPath("/../login"), false);
 assert.equal(isNotificationTargetPath("https://example.com"), false);
 console.log("[PASS] 알림 등록 및 업무 경로 검증");
+
+/**
+ * 일정 알림 유형별 원본 업무 정보 검증
+ *
+ * 즉시 알림과 예약 알림 모두 일정의 식별값이 필요하며,
+ * 기존 시스템 알림은 원본 업무 없이 등록할 수 있어야 합니다.
+ */
+assert.equal(normalizeNotificationInput(base).sourceType, null);
+assert.equal(normalizeNotificationInput(base).sourceId, null);
+
+const scheduleTypes = [
+    NOTIFICATION_TYPES.SCHEDULE_INVITATION,
+    NOTIFICATION_TYPES.SCHEDULE_UPDATED,
+    NOTIFICATION_TYPES.SCHEDULE_DELETED,
+    NOTIFICATION_TYPES.SCHEDULE_REMINDER,
+];
+
+for (const notificationType of scheduleTypes) {
+    const input = {
+        ...base,
+        notificationType,
+        sourceType: NOTIFICATION_SOURCE_TYPES.SCHEDULE,
+        sourceId: 1,
+        targetPath: "/schedules",
+    };
+
+    assert.equal(
+        normalizeNotificationInput(input).notificationType,
+        notificationType
+    );
+    assert.throws(() => normalizeNotificationInput({
+        ...base,
+        notificationType,
+    }));
+    assert.throws(() => normalizeNotificationInput({
+        ...input,
+        sourceType: "UNKNOWN",
+    }));
+    assert.throws(() => normalizeNotificationInput({
+        ...input,
+        sourceId: 0,
+    }));
+}
+
+assert.throws(() => normalizeNotificationInput({
+    ...base,
+    sourceType: "UNKNOWN",
+    sourceId: 1,
+}));
+
+console.log("[PASS] 일정 알림 유형 및 원본 업무 코드 검증");
 
 assert.deepEqual(validateNotificationQuery(new URLSearchParams("cursor=12&limit=20")), { cursor: 12, limit: 20 });
 assert.throws(() => validateNotificationQuery(new URLSearchParams("limit=51")));

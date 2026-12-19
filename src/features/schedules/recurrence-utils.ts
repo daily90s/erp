@@ -312,3 +312,54 @@ export function isScheduleOccurrenceStart(
         targetDate.getTime()
     );
 }
+
+/**
+ * 특정 구간 내에 시작하는 반복 회차의 시작 일시만 조회
+ *
+ * 달력 조회와 달리 회차의 종료 일시나 일정 지속 시간은 고려하지 않습니다.
+ * 예약 알림은 실제 시작 시각을 기준으로 계산하므로
+ * 긴 다일 일정 때문에 과거 회차까지 불필요하게 계산하지 않습니다.
+ */
+export function getScheduleOccurrenceStarts(
+    schedule: Pick<Schedule, "start_dt">,
+    recurrence: ScheduleRecurrence,
+    from: Date,
+    to: Date
+): string[] {
+
+    if (
+        !Number.isFinite(from.getTime()) ||
+        !Number.isFinite(to.getTime()) ||
+        from.getTime() >= to.getTime()
+    ) {
+        throw new Error("반복 일정 시작 일시 조회 범위가 올바르지 않습니다.");
+    }
+
+    const startDate = new Date(schedule.start_dt);
+
+    if (startDate.getTime() >= to.getTime()) {
+        return [];
+    }
+
+    const rule = createScheduleRRule(
+        startDate,
+        recurrence
+    );
+
+    const lower = new Date(Math.max(
+        startDate.getTime(),
+        from.getTime()
+    ));
+
+    return rule.between(
+        toRuleDate(lower),
+        toRuleDate(to),
+        true
+    )
+        .map(fromRuleDate)
+        .filter((date) =>
+            date.getTime() >= from.getTime() &&
+            date.getTime() < to.getTime()
+        )
+        .map((date) => date.toISOString());
+}

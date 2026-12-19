@@ -1,3 +1,8 @@
+import type {
+    ScheduleReminderMinutes,
+} from "./reminder-policy";
+
+
 /**
  * 일정 구분
  */
@@ -147,6 +152,7 @@ export interface ScheduleDetail extends Schedule {
     update_user_name: string | null;
 
     recurrence?: ScheduleRecurrence | null;
+    reminder_minutes?: ScheduleReminderMinutes | null;
     original_start_dt?: string;
     is_exception?: boolean;
     series?: ScheduleInput;
@@ -175,6 +181,7 @@ export interface ScheduleInput {
     color_code: ScheduleColor;
 
     recurrence?: ScheduleRecurrence | null;
+    reminder_minutes?: ScheduleReminderMinutes | null;
     attendee_ids?: number[];
 }
 
