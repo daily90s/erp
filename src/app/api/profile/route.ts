@@ -5,6 +5,9 @@ import {
     updateProfile,
 } from "@/features/profile/service";
 
+import { withRequestLogging } from "@/lib/logging/request-logger";
+import { logger } from "@/lib/logging/logger";
+
 /**
  * 내 정보 API 공통 응답 헤더
  *
@@ -68,9 +71,7 @@ function handleProfileError(
              * - 내부 데이터 연결 관계는 사용자에게 노출하지 않음
              */
             case "PROFILE_RELATION_INVALID":
-                console.error(
-                    "[Profile API] 사원 기본정보 연결 관계 오류"
-                );
+                logger.error("[Profile API] 사원 기본정보 연결 관계 오류", undefined, { module: "PROFILE" });
 
                 return NextResponse.json(
                     {
@@ -120,13 +121,7 @@ function handleProfileError(
      * 상세한 시스템 오류 정보는
      * 클라이언트 응답에 포함하지 않습니다.
      */
-    console.error(
-        "[Profile API]",
-        defaultMessage,
-        error instanceof Error
-            ? error.name
-            : "UnknownError"
-    );
+    logger.error("내 정보 처리 오류", error, { module: "PROFILE" });
 
     return NextResponse.json(
         {
@@ -158,7 +153,7 @@ function handleProfileError(
  *
  * 인증된 사용자는 자신의 정보만 조회할 수 있습니다.
  */
-export async function GET() {
+async function handleGET() {
     try {
 
         /**
@@ -248,7 +243,7 @@ export async function GET() {
  *
  * 인증된 사용자는 자신의 개인정보만 수정할 수 있습니다.
  */
-export async function PUT(request: NextRequest) {
+async function handlePUT(request: NextRequest) {
     try {
 
         /**
@@ -397,3 +392,16 @@ export async function PUT(request: NextRequest) {
         );
     }
 }
+
+/** 기존 Route Handler를 공통 요청 추적 경계로 연결합니다. */
+export const GET = withRequestLogging(
+    "GET",
+    "/api/profile",
+    handleGET
+);
+
+export const PUT = withRequestLogging(
+    "PUT",
+    "/api/profile",
+    handlePUT
+);

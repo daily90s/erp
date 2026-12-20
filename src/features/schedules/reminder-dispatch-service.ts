@@ -53,6 +53,8 @@ import type {
     ScheduleNotificationInfo,
 } from "./notification-utils";
 
+import { withServiceLogging } from "@/lib/logging/service-logger";
+
 /**
  * 현재 선점 권한으로 취소 처리
  *
@@ -168,7 +170,7 @@ async function getReminderOccurrence(
  *
  * Redis 이벤트는 이 함수에서 발행하지 않습니다.
  */
-export async function dispatchScheduleReminderInTransaction(
+async function dispatchScheduleReminderInTransaction(
     tx: Prisma.TransactionClient,
     claim: ClaimedNotificationJob
 ): Promise<NotificationJobDispatchResult> {
@@ -290,3 +292,11 @@ export async function dispatchScheduleReminderInTransaction(
         notification: result,
     };
 }
+
+/** 외부 서비스 호출에 공통 실행 시간 추적을 적용합니다. */
+const tracedDispatchScheduleReminderInTransaction = withServiceLogging(
+    "SCHEDULES",
+    "dispatchScheduleReminderInTransaction",
+    dispatchScheduleReminderInTransaction
+);
+export { tracedDispatchScheduleReminderInTransaction as dispatchScheduleReminderInTransaction };

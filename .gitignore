@@ -48,3 +48,6 @@ next-env.d.ts
 !.env.example
 
 /src/generated/prisma
+
+# ERP 로그 파일 및 순환 상태 파일
+/logs/

@@ -12,6 +12,8 @@ import {
     validateScheduleRecurrence,
 } from "@/features/schedules/validation";
 
+import { withServiceLogging } from "@/lib/logging/service-logger";
+
 
 /**
  * 반복 일정 DB 조회 데이터
@@ -117,7 +119,7 @@ export function toScheduleRecurrenceData(
 /**
  * 반복 일정 규칙 조회
  */
-export async function getScheduleRecurrence(
+async function getScheduleRecurrence(
     tx: Prisma.TransactionClient,
     scheduleId: number,
     startDate: Date,
@@ -137,7 +139,7 @@ export async function getScheduleRecurrence(
 /**
  * 반복 일정 규칙 등록
  */
-export async function createScheduleRecurrence(
+async function createScheduleRecurrence(
     tx: Prisma.TransactionClient,
     scheduleId: number,
     recurrence: ScheduleRecurrence,
@@ -157,3 +159,18 @@ export async function createScheduleRecurrence(
         },
     });
 }
+
+/** 외부 서비스 호출에 공통 실행 시간 추적을 적용합니다. */
+const tracedGetScheduleRecurrence = withServiceLogging(
+    "SCHEDULES",
+    "getScheduleRecurrence",
+    getScheduleRecurrence
+);
+export { tracedGetScheduleRecurrence as getScheduleRecurrence };
+
+const tracedCreateScheduleRecurrence = withServiceLogging(
+    "SCHEDULES",
+    "createScheduleRecurrence",
+    createScheduleRecurrence
+);
+export { tracedCreateScheduleRecurrence as createScheduleRecurrence };

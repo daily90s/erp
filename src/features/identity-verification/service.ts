@@ -9,6 +9,8 @@ import {
     LOGIN_ID_VALIDATION_MESSAGE,
 } from "@/lib/validation";
 
+import { withServiceLogging } from "@/lib/logging/service-logger";
+
 /**
  * 본인인증 세션 유효시간 (10분)
  */
@@ -236,7 +238,7 @@ async function validateRegistrationEmployee(
  *
  * @param employeeId 최초 로그인 사원 ID
  */
-export async function createIdentityVerification(
+async function createIdentityVerification(
     employeeId: number
 ) {
     const employee = await validateRegistrationEmployee(
@@ -258,7 +260,7 @@ export async function createIdentityVerification(
  * - 본인인증 성공 여부 확인
  * - 인증된 성명, 생년월일, 휴대전화 번호 반환
  */
-export async function verifyIdentity(
+async function verifyIdentity(
     identityVerificationId: string
 ) {
     const apiSecret = process.env.PORTONE_API_SECRET;
@@ -478,7 +480,7 @@ async function expireVerificationSession(
  * - 본인인증 정보와 사원 정보 비교
  * - 본인인증 상태 갱신
  */
-export async function validateIdentityVerification(
+async function validateIdentityVerification(
     identityVerificationId: string,
     sessionToken: string,
     employeeId: number
@@ -628,7 +630,7 @@ export async function validateIdentityVerification(
  * - 본인인증 이후 사원 정보 변경 여부 확인
  * - 회원가입 화면에 필요한 사원 정보 반환
  */
-export async function getVerifiedIdentitySession(
+async function getVerifiedIdentitySession(
     sessionToken: string,
     employeeId: number
 ) {
@@ -839,7 +841,7 @@ async function getPasswordResetUser(
  *
  * @param loginId 비밀번호 찾기 대상 로그인 ID
  */
-export async function createPasswordResetIdentityVerification(
+async function createPasswordResetIdentityVerification(
     loginId: string
 ) {
     const normalizedLoginId = normalizeLoginId(loginId);
@@ -915,7 +917,7 @@ export async function createPasswordResetIdentityVerification(
  * - 본인인증 정보와 사원 정보 비교
  * - 본인인증 상태 갱신
  */
-export async function validatePasswordResetIdentityVerification(
+async function validatePasswordResetIdentityVerification(
     identityVerificationId: string,
     sessionToken: string
 ) {
@@ -1096,7 +1098,7 @@ export async function validatePasswordResetIdentityVerification(
  * @param sessionToken 비밀번호 찾기용 본인인증 세션 토큰
  * @param identityVerificationId 화면에서 전달한 본인인증 요청 ID
  */
-export async function getVerifiedPasswordResetSession(
+async function getVerifiedPasswordResetSession(
     sessionToken: string,
     identityVerificationId: string
 ) {
@@ -1198,3 +1200,53 @@ export async function getVerifiedPasswordResetSession(
         expireDt: verification.expire_dt,
     };
 }
+
+/** 외부 서비스 호출에 공통 실행 시간 추적을 적용합니다. */
+const tracedCreateIdentityVerification = withServiceLogging(
+    "IDENTITY_VERIFICATION",
+    "createIdentityVerification",
+    createIdentityVerification
+);
+export { tracedCreateIdentityVerification as createIdentityVerification };
+
+const tracedVerifyIdentity = withServiceLogging(
+    "IDENTITY_VERIFICATION",
+    "verifyIdentity",
+    verifyIdentity
+);
+export { tracedVerifyIdentity as verifyIdentity };
+
+const tracedValidateIdentityVerification = withServiceLogging(
+    "IDENTITY_VERIFICATION",
+    "validateIdentityVerification",
+    validateIdentityVerification
+);
+export { tracedValidateIdentityVerification as validateIdentityVerification };
+
+const tracedGetVerifiedIdentitySession = withServiceLogging(
+    "IDENTITY_VERIFICATION",
+    "getVerifiedIdentitySession",
+    getVerifiedIdentitySession
+);
+export { tracedGetVerifiedIdentitySession as getVerifiedIdentitySession };
+
+const tracedCreatePasswordResetIdentityVerification = withServiceLogging(
+    "IDENTITY_VERIFICATION",
+    "createPasswordResetIdentityVerification",
+    createPasswordResetIdentityVerification
+);
+export { tracedCreatePasswordResetIdentityVerification as createPasswordResetIdentityVerification };
+
+const tracedValidatePasswordResetIdentityVerification = withServiceLogging(
+    "IDENTITY_VERIFICATION",
+    "validatePasswordResetIdentityVerification",
+    validatePasswordResetIdentityVerification
+);
+export { tracedValidatePasswordResetIdentityVerification as validatePasswordResetIdentityVerification };
+
+const tracedGetVerifiedPasswordResetSession = withServiceLogging(
+    "IDENTITY_VERIFICATION",
+    "getVerifiedPasswordResetSession",
+    getVerifiedPasswordResetSession
+);
+export { tracedGetVerifiedPasswordResetSession as getVerifiedPasswordResetSession };

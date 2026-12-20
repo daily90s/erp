@@ -8,6 +8,8 @@ import {
 } from "@/features/users/user-query";
 import bcrypt from "bcryptjs";
 
+import { withServiceLogging } from "@/lib/logging/service-logger";
+
 /**
  * 관리자 전용 계정 관리 목록 조회
  *
@@ -18,7 +20,7 @@ import bcrypt from "bcryptjs";
  * - 조회 과정에서 DB 변경 및 이벤트 발행 없음
  * - 호출 API에서 시스템 관리 접근 권한 검사 필요
  */
-export async function getUserAccounts() {
+async function getUserAccounts() {
     const users = await prisma.users.findMany({
         select: {
             ...USER_LIST_SELECT,
@@ -74,7 +76,7 @@ export async function getUserAccounts() {
  * @param authenticatedUserId 인증된 요청자 사용자 ID
  * @param authenticatedAuthVersion 요청 당시 인증 버전
  */
-export async function unlockUserAccount(
+async function unlockUserAccount(
     userId: number,
     authenticatedUserId: number,
     authenticatedAuthVersion: number
@@ -216,7 +218,7 @@ export async function unlockUserAccount(
  * @param authenticatedUserId 인증된 요청자 사용자 ID
  * @param authenticatedAuthVersion 요청 당시 인증 버전
  */
-export async function resetUserPassword(
+async function resetUserPassword(
     userId: number,
     authenticatedUserId: number,
     authenticatedAuthVersion: number
@@ -459,3 +461,25 @@ export async function resetUserPassword(
         };
     });
 }
+
+/** 외부 서비스 호출에 공통 실행 시간 추적을 적용합니다. */
+const tracedGetUserAccounts = withServiceLogging(
+    "ACCOUNT_MANAGEMENT",
+    "getUserAccounts",
+    getUserAccounts
+);
+export { tracedGetUserAccounts as getUserAccounts };
+
+const tracedUnlockUserAccount = withServiceLogging(
+    "ACCOUNT_MANAGEMENT",
+    "unlockUserAccount",
+    unlockUserAccount
+);
+export { tracedUnlockUserAccount as unlockUserAccount };
+
+const tracedResetUserPassword = withServiceLogging(
+    "ACCOUNT_MANAGEMENT",
+    "resetUserPassword",
+    resetUserPassword
+);
+export { tracedResetUserPassword as resetUserPassword };

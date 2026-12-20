@@ -1,5 +1,7 @@
 import { createClient } from "redis";
 
+import { logInfrastructure } from "@/lib/logging/infrastructure-logger";
+
 /**
  * Redis 클라이언트 타입
  */
@@ -130,7 +132,7 @@ if (!globalForRedis.redis) {
      * Redis 연결 시작
      */
     redis.on("connect", () => {
-        console.info("[Redis] 서버 연결 중");
+        logInfrastructure("redis.command.connect", "info", "[Redis] 서버 연결 중", { module: "REDIS" });
     });
 
     /**
@@ -140,14 +142,14 @@ if (!globalForRedis.redis) {
      * ready 이벤트가 발생합니다.
      */
     redis.on("ready", () => {
-        console.info("[Redis] 서버 연결 완료");
+        logInfrastructure("redis.command.ready", "info", "[Redis] 서버 연결 완료", { module: "REDIS" });
     });
 
     /**
      * Redis 자동 재연결 시도
      */
     redis.on("reconnecting", () => {
-        console.warn("[Redis] 서버 재연결 시도");
+        logInfrastructure("redis.command.reconnecting", "warn", "[Redis] 서버 재연결 시도", { module: "REDIS" });
     });
 
     /**
@@ -156,14 +158,14 @@ if (!globalForRedis.redis) {
      * 오류 발생 내용을 서버 로그에 기록합니다.
      */
     redis.on("error", (error) => {
-        console.error("[Redis] 연결 오류:", error);
+        logInfrastructure("redis.command.error", "error", "[Redis] 연결 오류", { module: "REDIS" }, error);
     });
 
     /**
      * Redis 연결 종료
      */
     redis.on("end", () => {
-        console.info("[Redis] 서버 연결 종료");
+        logInfrastructure("redis.command.end", "info", "[Redis] 서버 연결 종료", { module: "REDIS" });
     });
 }
 

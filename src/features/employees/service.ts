@@ -9,6 +9,8 @@ import { getEffectivePermissions } from "@/features/permissions/effective/servic
 import { publishPermissionChangedEvent } from "@/lib/events/event-bus";
 import type { Prisma } from "@/generated/prisma/client";
 
+import { withServiceLogging } from "@/lib/logging/service-logger";
+
 export class EmployeeServiceError extends Error {
     constructor(public readonly status: number, message: string) { super(message); }
 }
@@ -56,7 +58,7 @@ const employeeMutationSelect = {
  * @param includePersonal - 개인정보 조회 허용 여부
  * @returns 사원 목록 및 소속 부서 정보
  */
-export async function getEmployees(
+async function getEmployees(
     keyword: string = "",
     includePersonal: boolean = false
 ) {
@@ -132,7 +134,7 @@ export async function getEmployees(
  * @param employmentStatus - 재직 상태
  * @returns 등록된 사원 기본 정보
  */
-export async function createEmployee(
+async function createEmployee(
     employeeNumber: string,
     employeeName: string,
     departmentId: number,
@@ -199,7 +201,7 @@ export async function createEmployee(
  * @param canUpdatePersonal - 개인정보 수정 허용 여부
  * @returns 수정된 사원 기본 정보
  */
-export async function updateEmployee(
+async function updateEmployee(
     employeeId: number,
     employeeNumber: string,
     employeeName: string,
@@ -313,7 +315,7 @@ export async function updateEmployee(
  * @param employeeId - 삭제할 사원의 고유 ID (PK)
  * @returns 삭제된 사원 기본 정보
  */
-export async function deleteEmployee(employeeId: number, currentUserId: number) {
+async function deleteEmployee(employeeId: number, currentUserId: number) {
     return prisma.$transaction(async tx => {
         await lockAdminRole(tx);
         const access = await getSystemManagementAccess(currentUserId, tx);
@@ -342,7 +344,7 @@ export async function deleteEmployee(employeeId: number, currentUserId: number) 
  *
  * @returns 사원 기본 참조 목록
  */
-export async function getEmployeeReferences() {
+async function getEmployeeReferences() {
     return prisma.employees.findMany({
         select: {
             employee_id: true,
@@ -367,7 +369,7 @@ export async function getEmployeeReferences() {
  *
  * @returns 사용자 계정 미등록 사원 기본 정보 목록
  */
-export async function getUnregisteredEmployeeReferences() {
+async function getUnregisteredEmployeeReferences() {
     return prisma.employees.findMany({
 
         // 사용자 계정이 존재하지 않는 사원만 조회
@@ -391,3 +393,46 @@ export async function getUnregisteredEmployeeReferences() {
         },
     });
 }
+
+/** 외부 서비스 호출에 공통 실행 시간 추적을 적용합니다. */
+const tracedGetEmployees = withServiceLogging(
+    "EMPLOYEES",
+    "getEmployees",
+    getEmployees
+);
+export { tracedGetEmployees as getEmployees };
+
+const tracedCreateEmployee = withServiceLogging(
+    "EMPLOYEES",
+    "createEmployee",
+    createEmployee
+);
+export { tracedCreateEmployee as createEmployee };
+
+const tracedUpdateEmployee = withServiceLogging(
+    "EMPLOYEES",
+    "updateEmployee",
+    updateEmployee
+);
+export { tracedUpdateEmployee as updateEmployee };
+
+const tracedDeleteEmployee = withServiceLogging(
+    "EMPLOYEES",
+    "deleteEmployee",
+    deleteEmployee
+);
+export { tracedDeleteEmployee as deleteEmployee };
+
+const tracedGetEmployeeReferences = withServiceLogging(
+    "EMPLOYEES",
+    "getEmployeeReferences",
+    getEmployeeReferences
+);
+export { tracedGetEmployeeReferences as getEmployeeReferences };
+
+const tracedGetUnregisteredEmployeeReferences = withServiceLogging(
+    "EMPLOYEES",
+    "getUnregisteredEmployeeReferences",
+    getUnregisteredEmployeeReferences
+);
+export { tracedGetUnregisteredEmployeeReferences as getUnregisteredEmployeeReferences };

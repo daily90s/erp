@@ -9,13 +9,16 @@ import {
     HolidayQueryError,
 } from "@/features/holidays/service";
 
+import { withRequestLogging } from "@/lib/logging/request-logger";
+import { logger } from "@/lib/logging/logger";
+
 
 /**
  * 기간별 공휴일 조회
  *
  * GET /api/holidays
  */
-export async function GET(request: Request) {
+async function handleGET(request: Request) {
 
     try {
 
@@ -81,10 +84,7 @@ export async function GET(request: Request) {
             );
         }
 
-        console.error(
-            "공휴일 조회 실패:",
-            error,
-        );
+        logger.error("공휴일 조회 실패", error, { module: "HOLIDAYS" });
 
         return NextResponse.json(
             {
@@ -97,3 +97,10 @@ export async function GET(request: Request) {
         );
     }
 }
+
+/** 기존 Route Handler를 공통 요청 추적 경계로 연결합니다. */
+export const GET = withRequestLogging(
+    "GET",
+    "/api/holidays",
+    handleGET
+);

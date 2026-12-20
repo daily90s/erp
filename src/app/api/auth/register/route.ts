@@ -10,6 +10,9 @@ import {
     PASSWORD_VALIDATION_MESSAGE,
 } from "@/lib/validation";
 
+import { withRequestLogging } from "@/lib/logging/request-logger";
+import { logger } from "@/lib/logging/logger";
+
 /**
  * 사원 직접 회원가입 API
  *
@@ -29,7 +32,7 @@ import {
  * - 본인인증 세션 사용 처리
  * - 회원가입 완료 후 임시 인증 쿠키 제거
  */
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
     try {
         /**
          * 최초 로그인 전용 JWT 조회
@@ -336,7 +339,7 @@ export async function POST(request: NextRequest) {
                  * 기본 USER 권한 설정 오류
                  */
                 case "기본 USER 권한을 사용할 수 없습니다.":
-                    console.error("기본 USER 권한 설정 오류:", error);
+                    logger.error("기본 USER 권한 설정 오류", error, { module: "AUTH" });
 
                     return NextResponse.json(
                         {
@@ -348,7 +351,7 @@ export async function POST(request: NextRequest) {
             }
         }
 
-        console.error("회원가입 API 오류:", error);
+        logger.error("회원가입 API 오류", error, { module: "AUTH" });
 
         return NextResponse.json(
             {
@@ -359,3 +362,10 @@ export async function POST(request: NextRequest) {
         );
     }
 }
+
+/** 기존 Route Handler를 공통 요청 추적 경계로 연결합니다. */
+export const POST = withRequestLogging(
+    "POST",
+    "/api/auth/register",
+    handlePOST
+);

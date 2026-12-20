@@ -8,6 +8,8 @@ import type {
     Holiday,
 } from "@/features/holidays/types";
 
+import { withServiceLogging } from "@/lib/logging/service-logger";
+
 
 /**
  * 공휴일 동기화 결과
@@ -25,7 +27,7 @@ export interface HolidaySyncResult {
 /**
  * 월별 공휴일 데이터 동기화
  */
-export async function syncHolidays(
+async function syncHolidays(
     year: number,
     month: number,
 ): Promise<HolidaySyncResult> {
@@ -231,7 +233,7 @@ function parseHolidayQueryDate(
  *
  * 시작일 포함, 종료일 미포함
  */
-export async function getHolidays(
+async function getHolidays(
     startDate: string,
     endDate: string,
 ): Promise<Holiday[]> {
@@ -296,3 +298,18 @@ export async function getHolidays(
         }),
     );
 }
+
+/** 외부 서비스 호출에 공통 실행 시간 추적을 적용합니다. */
+const tracedSyncHolidays = withServiceLogging(
+    "HOLIDAYS",
+    "syncHolidays",
+    syncHolidays
+);
+export { tracedSyncHolidays as syncHolidays };
+
+const tracedGetHolidays = withServiceLogging(
+    "HOLIDAYS",
+    "getHolidays",
+    getHolidays
+);
+export { tracedGetHolidays as getHolidays };

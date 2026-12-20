@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { logger } from "@/lib/logging/logger";
+import { withRequestLogging } from "@/lib/logging/request-logger";
 import { updateUser } from "@/features/users/service";
 import { requirePermission } from "@/lib/permissions/api-permission";
 import {
@@ -29,7 +31,7 @@ import {
  * - 수정 대상 사용자 인증 및 권한 정보 갱신
  * - 기존 API 응답 구조 유지
  */
-export async function PUT(
+async function handlePUT(
     request: Request,
     context: { params: Promise<{ id: string }> }
 ) {
@@ -222,11 +224,10 @@ export async function PUT(
                     invalidatedAuthVersion
                 );
             } catch (error) {
-                console.error(
+                logger.error(
                     "사용자 계정 상태 변경 인증 무효화 이벤트 발행 실패:",
-                    error instanceof Error
-                        ? error.name
-                        : "UnknownError"
+                    error,
+                    { module: "USERS" }
                 );
             }
         }
@@ -289,11 +290,10 @@ export async function PUT(
                     userIds: [userId],
                 });
             } catch (error) {
-                console.error(
+                logger.error(
                     "사용자 계정 상태 변경 권한 변경 이벤트 발행 실패:",
-                    error instanceof Error
-                        ? error.name
-                        : "UnknownError"
+                    error,
+                    { module: "USERS" }
                 );
             }
         }
@@ -448,9 +448,10 @@ export async function PUT(
             error.message ===
             "ACCOUNT_STATUS_AUTH_VERSION_LIMIT"
         ) {
-            console.error(
+            logger.error(
                 "사용자 계정 상태 변경 인증 버전 최대값 도달:",
-                error.message
+                error,
+                { module: "USERS" }
             );
 
             return NextResponse.json(
@@ -465,7 +466,11 @@ export async function PUT(
         /**
          * 기타 사용자 수정 오류 처리
          */
-        console.error("사용자 수정 실패:", error);
+        logger.error(
+            "사용자 수정 실패:",
+            error,
+            { module: "USERS" }
+        );
 
         return NextResponse.json(
             {
@@ -476,3 +481,10 @@ export async function PUT(
         );
     }
 }
+
+/** 기존 Route Handler를 공통 요청 추적 경계로 연결합니다. */
+export const PUT = withRequestLogging(
+    "PUT",
+    "/api/users/[id]",
+    handlePUT
+);

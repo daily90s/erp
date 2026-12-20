@@ -21,6 +21,8 @@ import {
     isAuthenticatedPagePath,
 } from "@/lib/permissions/page-access-policy";
 
+import { logger } from "@/lib/logging/logger";
+
 /**
  * 로그인 인증 및 메뉴 접근 권한 검사 제외 페이지
  */
@@ -259,10 +261,7 @@ export async function proxy(
     } catch (error) {
 
         // DB 조회 및 권한 검사 오류 발생 시 접근 차단
-        console.error(
-            "페이지 접근 권한 검사 실패:",
-            error
-        );
+        logger.error("페이지 접근 권한 검사 실패", error, { module: "PROXY" });
 
         return new NextResponse(
             "Internal Server Error",

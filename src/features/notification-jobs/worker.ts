@@ -31,6 +31,8 @@ import type {
     NotificationJobDispatchResult,
 } from "./types";
 
+import { logger } from "@/lib/logging/logger";
+
 /**
  * 공통 예약 작업 업무 유형별 실행
  *
@@ -139,12 +141,10 @@ export async function runNotificationJobBatch(
                     break;
             }
 
-        } catch {
+        } catch (error) {
             summary.errors++;
 
-            console.error(
-                `[Notification Worker] 작업 처리 실패: notification_job_id=${jobId}`
-            );
+            logger.error("예약 알림 작업 처리 실패", error, { module: "NOTIFICATION_JOBS", notificationJobId: jobId });
 
             if (!claim) {
                 // 선점 자체가 실패했으면 다음 조회에서 다시 시도합니다.
@@ -169,11 +169,9 @@ export async function runNotificationJobBatch(
                     }
                 );
 
-            } catch {
+            } catch (error) {
                 // 실패 기록마저 실패해도 선점 만료 후 다른 실행이 회수합니다.
-                console.error(
-                    `[Notification Worker] 재시도 상태 기록 실패: notification_job_id=${jobId}`
-                );
+                logger.error("예약 알림 작업 재시도 상태 기록 실패", error, { module: "NOTIFICATION_JOBS", notificationJobId: jobId });
             }
         }
     }

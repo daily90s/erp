@@ -10,6 +10,8 @@ import {
     LOGIN_LOCK_RESET,
 } from "@/features/auth/account-lock-policy";
 
+import { withServiceLogging } from "@/lib/logging/service-logger";
+
 /** 등록 사용자 인증 결과 (최초 로그인 분기 및 JWT 발급에 사용) */
 export type UserAuthenticationResult =
     | { status: "USER_NOT_FOUND" }
@@ -41,7 +43,7 @@ export type UserAuthenticationResult =
  * @param password 입력한 비밀번호
  * @returns 등록 사용자 인증 결과
  */
-export async function authenticateUser(
+async function authenticateUser(
     loginId: string,
     password: string
 ): Promise<UserAuthenticationResult> {
@@ -234,7 +236,7 @@ export async function authenticateUser(
  * @param password 입력한 초기 비밀번호
  * @returns 인증된 사원 정보 또는 null
  */
-export async function authenticateInitialEmployee(
+async function authenticateInitialEmployee(
     employeeNumber: string,
     password: string
 ) {
@@ -304,3 +306,18 @@ export async function authenticateInitialEmployee(
         employeeName: employee.employee_name,
     };
 }
+
+/** 외부 서비스 호출에 공통 실행 시간 추적을 적용합니다. */
+const tracedAuthenticateUser = withServiceLogging(
+    "AUTH",
+    "authenticateUser",
+    authenticateUser
+);
+export { tracedAuthenticateUser as authenticateUser };
+
+const tracedAuthenticateInitialEmployee = withServiceLogging(
+    "AUTH",
+    "authenticateInitialEmployee",
+    authenticateInitialEmployee
+);
+export { tracedAuthenticateInitialEmployee as authenticateInitialEmployee };

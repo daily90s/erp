@@ -6,7 +6,7 @@ import type { UpdateUserRequest } from "@/features/users/types";
  *
  * GET /api/admin/user-accounts
  *
- * - 관리자 도구의 계정 관리 화면에서 사용
+ * - 시스템 관리의 계정 관리 화면에서 사용
  * - 계정 관리 전용 사용자 정보 타입 사용
  * - 활성 및 비활성 계정 모두 조회
  * - 사원 및 소속 부서 정보 포함

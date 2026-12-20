@@ -34,6 +34,8 @@ import {
     CommonCodeError,
 } from "./validation";
 
+import { withServiceLogging } from "@/lib/logging/service-logger";
+
 /**
  * 인증된 공통코드 관리 요청의 실행 사용자
  *
@@ -47,7 +49,7 @@ type Actor = {
 /**
  * 업무 코드 목록을 일괄 조회한다. 일반 사용자는 내장 코드와 표시 정보만 조회할 수 있다.
  */
-export async function getCommonCodes(
+async function getCommonCodes(
     management = false
 ): Promise<CommonCodeGroup[]> {
 
@@ -106,7 +108,7 @@ export async function getCommonCodes(
  * @param db 기존 업무 트랜잭션
  * @param pairs 검사할 그룹과 코드 목록
  */
-export async function areActiveBuiltinCodes(
+async function areActiveBuiltinCodes(
     db: Prisma.TransactionClient,
     pairs: readonly (readonly [string, string])[]
 ): Promise<boolean> {
@@ -199,7 +201,7 @@ async function mutate<T>(
 /**
  * 그룹은 신규 사용자 정의 그룹만 등록한다. 내장 그룹은 초기화 스크립트에서만 생성한다.
  */
-export function createCodeGroup(
+function createCodeGroup(
     actor: Actor,
     input: GroupInput
 ) {
@@ -223,7 +225,7 @@ export function createCodeGroup(
 /**
  * 식별키 변경은 금지하며 내장 그룹은 사용 중지할 수 없다.
  */
-export function updateCodeGroup(
+function updateCodeGroup(
     actor: Actor,
     id: number,
     input: GroupInput
@@ -271,7 +273,7 @@ export function updateCodeGroup(
 /**
  * 하위 코드가 없는 사용자 정의 그룹만 삭제한다.
  */
-export function deleteCodeGroup(
+function deleteCodeGroup(
     actor: Actor,
     id: number
 ) {
@@ -309,7 +311,7 @@ export function deleteCodeGroup(
 /**
  * 코드 등록은 미연동 사용자 정의 그룹에서만 허용한다.
  */
-export function createCommonCode(
+function createCommonCode(
     actor: Actor,
     input: CodeInput
 ) {
@@ -354,7 +356,7 @@ export function createCommonCode(
  * - 내장 코드는 명칭, 정렬 순서, 비고만 수정 가능
  * - 사용자 정의 코드는 사용 여부 수정 가능
  */
-export function updateCommonCode(
+function updateCommonCode(
     actor: Actor,
     id: number,
     input: CodeInput
@@ -415,7 +417,7 @@ export function updateCommonCode(
  * 현재 업무가 사용하는 내장 그룹은 물리 삭제 금지. 미연동 사용자 정의 코드만 삭제한다.
  * 향후 신규 업무에서 코드를 참조하기 전에 내장 정책 및 삭제 검사를 등록해야 한다.
  */
-export function deleteCommonCode(
+function deleteCommonCode(
     actor: Actor,
     id: number
 ) {
@@ -444,3 +446,60 @@ export function deleteCommonCode(
         await tx.codes.delete({ where: { code_id: id } });
     });
 }
+
+/** 외부 서비스 호출에 공통 실행 시간 추적을 적용합니다. */
+const tracedGetCommonCodes = withServiceLogging(
+    "COMMON_CODES",
+    "getCommonCodes",
+    getCommonCodes
+);
+export { tracedGetCommonCodes as getCommonCodes };
+
+const tracedAreActiveBuiltinCodes = withServiceLogging(
+    "COMMON_CODES",
+    "areActiveBuiltinCodes",
+    areActiveBuiltinCodes
+);
+export { tracedAreActiveBuiltinCodes as areActiveBuiltinCodes };
+
+const tracedCreateCodeGroup = withServiceLogging(
+    "COMMON_CODES",
+    "createCodeGroup",
+    createCodeGroup
+);
+export { tracedCreateCodeGroup as createCodeGroup };
+
+const tracedUpdateCodeGroup = withServiceLogging(
+    "COMMON_CODES",
+    "updateCodeGroup",
+    updateCodeGroup
+);
+export { tracedUpdateCodeGroup as updateCodeGroup };
+
+const tracedDeleteCodeGroup = withServiceLogging(
+    "COMMON_CODES",
+    "deleteCodeGroup",
+    deleteCodeGroup
+);
+export { tracedDeleteCodeGroup as deleteCodeGroup };
+
+const tracedCreateCommonCode = withServiceLogging(
+    "COMMON_CODES",
+    "createCommonCode",
+    createCommonCode
+);
+export { tracedCreateCommonCode as createCommonCode };
+
+const tracedUpdateCommonCode = withServiceLogging(
+    "COMMON_CODES",
+    "updateCommonCode",
+    updateCommonCode
+);
+export { tracedUpdateCommonCode as updateCommonCode };
+
+const tracedDeleteCommonCode = withServiceLogging(
+    "COMMON_CODES",
+    "deleteCommonCode",
+    deleteCommonCode
+);
+export { tracedDeleteCommonCode as deleteCommonCode };

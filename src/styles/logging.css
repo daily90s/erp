@@ -1,0 +1,323 @@
+/* =========================================================
+   로그 관리 화면 전용 스타일
+
+   공통 패널, 테이블, 폼, 버튼, 상태 배지의 기본 스타일은
+   common.css 및 variables.css를 그대로 사용한다.
+   이 파일은 로그 화면의 배치와 코드 표시만 정의한다.
+   ========================================================= */
+
+.log-viewer {
+    container-type: inline-size;
+}
+
+.log-search-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--erp-spacing-lg);
+    align-items: end;
+}
+
+.log-search-request {
+    grid-column: span 1;
+}
+
+.log-search-keyword {
+    grid-column: span 2;
+}
+
+.log-search-actions,
+.log-detail-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--erp-spacing-sm);
+}
+
+.log-search-actions {
+    justify-content: flex-end;
+}
+
+.log-viewer-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.9fr) minmax(320px, 1fr);
+    gap: var(--erp-panel-gap);
+    align-items: start;
+}
+
+/* =========================================================
+   로그 목록
+   ========================================================= */
+
+.log-list,
+.log-detail {
+    min-width: 0;
+}
+
+.log-table {
+    table-layout: fixed;
+    min-width: 620px;
+}
+
+.log-table th:nth-child(1) {
+    width: 128px;
+}
+
+.log-table th:nth-child(2) {
+    width: 82px;
+}
+
+.log-table th:nth-child(3) {
+    width: 105px;
+}
+
+.log-table th:nth-child(5) {
+    width: 112px;
+}
+
+.log-table th,
+.log-table td {
+    padding-inline: var(--erp-spacing-md);
+}
+
+.log-table-container {
+    max-height: min(65vh, 740px);
+    overflow-y: auto;
+}
+
+.log-table thead {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+}
+
+.log-table tbody tr {
+    cursor: pointer;
+}
+
+.log-cell-time,
+.log-cell-request {
+    font-family: Consolas, "Courier New", monospace;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    font-size: var(--erp-font-size-sm);
+}
+
+.log-cell-module > span,
+.log-row-select {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.log-row-select {
+    width: 100%;
+    border: 0;
+    padding: 0;
+    background: none;
+    color: var(--erp-text-heading);
+    text-align: left;
+    font-weight: var(--erp-font-weight-medium);
+    cursor: pointer;
+}
+
+.log-row-select:focus-visible {
+    outline: 2px solid var(--erp-border-focus);
+    outline-offset: 2px;
+    border-radius: var(--erp-radius-sm);
+}
+
+.log-row-source {
+    margin-top: var(--erp-spacing-xs);
+    color: var(--erp-text-muted);
+    font-size: var(--erp-font-size-xs);
+}
+
+.log-level-fatal {
+    background-color: var(--erp-danger);
+    color: var(--erp-text-inverse);
+    font-weight: var(--erp-font-weight-semibold);
+}
+
+.log-pagination {
+    margin-top: var(--erp-spacing-lg);
+}
+
+.log-partial-notice {
+    margin-bottom: var(--erp-spacing-md);
+}
+
+.log-retry-button {
+    margin-top: var(--erp-spacing-sm);
+}
+
+/* =========================================================
+   로그 상세 영역
+   ========================================================= */
+
+.log-detail-content {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: var(--erp-spacing-lg);
+    max-height: max(340px, calc(100vh - 325px));
+    overflow-y: auto;
+}
+
+.log-detail-content > * {
+    flex-shrink: 0;
+}
+
+.log-detail-message {
+    margin: 0;
+    color: var(--erp-text-heading);
+    font-weight: var(--erp-font-weight-semibold);
+    line-height: var(--erp-line-height);
+    overflow-wrap: anywhere;
+}
+
+.log-detail-meta {
+    margin: 0;
+    border-top: 1px solid var(--erp-border-light);
+}
+
+.log-meta-row {
+    display: grid;
+    grid-template-columns: 110px minmax(0, 1fr);
+    gap: var(--erp-spacing-md);
+    padding: var(--erp-spacing-sm) 0;
+    border-bottom: 1px solid var(--erp-border-light);
+    font-size: var(--erp-font-size-sm);
+}
+
+.log-meta-row dt {
+    color: var(--erp-text-muted);
+}
+
+.log-meta-row dd {
+    min-width: 0;
+    margin: 0;
+    color: var(--erp-text);
+    overflow-wrap: anywhere;
+}
+
+.log-detail-section {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    gap: var(--erp-spacing-sm);
+}
+
+.log-detail-section h3 {
+    margin: 0;
+    color: var(--erp-text-heading);
+    font-size: var(--erp-font-size-base);
+    font-weight: var(--erp-font-weight-semibold);
+}
+
+.log-detail-section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--erp-spacing-sm);
+}
+
+.log-detail-request {
+    padding: var(--erp-spacing-md);
+    border: 1px solid var(--erp-border-light);
+    border-radius: var(--erp-radius-sm);
+    background-color: var(--erp-surface-muted);
+    color: var(--erp-text-heading);
+    font-family: Consolas, "Courier New", monospace;
+    font-size: var(--erp-font-size-sm);
+    overflow-wrap: anywhere;
+    user-select: text;
+}
+
+/* SQL, 파라미터 및 스택 추적에 사용하는 가독성 중심 코드 표시 */
+.log-code {
+    min-width: 0;
+    max-height: 320px;
+    margin: 0;
+    padding: var(--erp-spacing-lg);
+    overflow: auto;
+    border: 1px solid var(--erp-border-light);
+    border-radius: var(--erp-radius-md);
+    background-color: var(--erp-surface-muted);
+    color: var(--erp-text-heading);
+    font-family: Consolas, "Courier New", monospace;
+    font-size: var(--erp-font-size-sm);
+    line-height: 1.65;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.log-code code {
+    font: inherit;
+}
+
+.log-sql-keyword {
+    color: var(--erp-primary);
+    font-weight: var(--erp-font-weight-bold);
+}
+
+.log-sql-string {
+    color: var(--erp-success);
+}
+
+.log-sql-identifier {
+    color: var(--erp-text-secondary);
+}
+
+.log-sql-number {
+    color: var(--erp-warning);
+}
+
+.log-parameters,
+.log-stack {
+    max-height: 180px;
+}
+
+/* =========================================================
+   업무 영역 너비 변화에 대응
+
+   화면 전체 너비가 아니라 실제 업무 탭 내부의 너비로
+   로그 목록과 상세 패널의 배치를 조정한다.
+   ========================================================= */
+
+@container (max-width: 1100px) {
+    .log-viewer-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .log-detail-content {
+        max-height: none;
+        overflow-y: visible;
+    }
+}
+
+@container (max-width: 760px) {
+    .log-search-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .log-search-request,
+    .log-search-keyword,
+    .log-search-actions {
+        grid-column: span 2;
+    }
+}
+
+@container (max-width: 420px) {
+    .log-search-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .log-search-request,
+    .log-search-keyword,
+    .log-search-actions {
+        grid-column: span 1;
+    }
+}

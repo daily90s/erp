@@ -1,5 +1,7 @@
 import type { ErpEventTarget } from "../../lib/events/types";
 
+import { logger } from "@/lib/logging/logger";
+
 /**
  * 사용자 정보 및 권한 변경 작업 결과
  *
@@ -141,10 +143,7 @@ export function createCacheChangeService<Tx>(
                 );
             } catch (error) {
                 // DB 버전은 이미 커밋되었으므로 이전 캐시를 다시 사용하지 않습니다.
-                console.error(
-                    "[Cache Change] 사용자 정보 재조회 이벤트 발행 실패:",
-                    error
-                );
+                logger.error("[Cache Change] 사용자 정보 재조회 이벤트 발행 실패", error, { module: "PERMISSIONS" });
             }
         }
 

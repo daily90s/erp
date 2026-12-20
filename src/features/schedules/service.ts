@@ -99,6 +99,8 @@ import type {
     CreatedNotificationResult,
 } from "@/features/notifications/types";
 
+import { withServiceLogging } from "@/lib/logging/service-logger";
+
 /**
  * 일정 관리 서비스 오류
  */
@@ -811,7 +813,7 @@ async function getScheduleChangeTarget(
  * 일정 시작 < 조회 종료
  * 일정 종료 > 조회 시작
  */
-export async function getSchedules(
+async function getSchedules(
     authenticatedUser: AuthenticatedUser,
     query: ScheduleQuery,
 ): Promise<{
@@ -922,7 +924,7 @@ export async function getSchedules(
 /**
  * 일정 상세 조회
  */
-export async function getScheduleDetail(
+async function getScheduleDetail(
     authenticatedUser: AuthenticatedUser,
     scheduleId: number,
     originalStartDt?: string,
@@ -996,7 +998,7 @@ async function validateScheduleCatalog(
  *
  * 일정 등록자와 감사 컬럼은 인증된 사원 ID 사용
  */
-export async function createSchedule(
+async function createSchedule(
     authenticatedUser: AuthenticatedUser,
     input: ScheduleInput,
 ): Promise<ScheduleDetailItem> {
@@ -1137,7 +1139,7 @@ export async function createSchedule(
  * 최초 등록한 일정 구분 및 대상 부서는 유지한다.
  * 일정 등록자 본인만 수정할 수 있다.
  */
-export async function updateSchedule(
+async function updateSchedule(
     authenticatedUser: AuthenticatedUser,
     scheduleId: number,
     input: ScheduleInput,
@@ -1542,7 +1544,7 @@ export async function updateSchedule(
  *
  * 일정 등록자 본인만 삭제할 수 있다.
  */
-export async function deleteSchedule(
+async function deleteSchedule(
     authenticatedUser: AuthenticatedUser,
     scheduleId: number,
     originalStartDt?: string,
@@ -1850,7 +1852,7 @@ async function requireNoOccurrenceHistory(
  * 참석자 후보 조회 (부서는 본인 소속, 전사는 전체 활성 사용자)
  * 검색 결과를 최대 100명까지 제한한다.
  */
-export async function getScheduleAttendeeOptions(
+async function getScheduleAttendeeOptions(
     authenticatedUser: AuthenticatedUser,
     scheduleType: ScheduleType,
     departmentId: number | null,
@@ -2070,7 +2072,7 @@ async function getScheduleAttendees(
 }
 
 /** 초대된 본인만 참석 여부를 변경할 수 있다. 일정 내용 권한과 별개이다. */
-export async function respondToSchedule(
+async function respondToSchedule(
     authenticatedUser: AuthenticatedUser,
     scheduleId: number,
     responseStatus: ScheduleAttendeeResponse,
@@ -2155,3 +2157,53 @@ export async function respondToSchedule(
 
     await publishScheduleChangedEvent(target);
 }
+
+/** 외부 서비스 호출에 공통 실행 시간 추적을 적용합니다. */
+const tracedGetSchedules = withServiceLogging(
+    "SCHEDULES",
+    "getSchedules",
+    getSchedules
+);
+export { tracedGetSchedules as getSchedules };
+
+const tracedGetScheduleDetail = withServiceLogging(
+    "SCHEDULES",
+    "getScheduleDetail",
+    getScheduleDetail
+);
+export { tracedGetScheduleDetail as getScheduleDetail };
+
+const tracedCreateSchedule = withServiceLogging(
+    "SCHEDULES",
+    "createSchedule",
+    createSchedule
+);
+export { tracedCreateSchedule as createSchedule };
+
+const tracedUpdateSchedule = withServiceLogging(
+    "SCHEDULES",
+    "updateSchedule",
+    updateSchedule
+);
+export { tracedUpdateSchedule as updateSchedule };
+
+const tracedDeleteSchedule = withServiceLogging(
+    "SCHEDULES",
+    "deleteSchedule",
+    deleteSchedule
+);
+export { tracedDeleteSchedule as deleteSchedule };
+
+const tracedGetScheduleAttendeeOptions = withServiceLogging(
+    "SCHEDULES",
+    "getScheduleAttendeeOptions",
+    getScheduleAttendeeOptions
+);
+export { tracedGetScheduleAttendeeOptions as getScheduleAttendeeOptions };
+
+const tracedRespondToSchedule = withServiceLogging(
+    "SCHEDULES",
+    "respondToSchedule",
+    respondToSchedule
+);
+export { tracedRespondToSchedule as respondToSchedule };

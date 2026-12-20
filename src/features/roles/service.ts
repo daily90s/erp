@@ -5,6 +5,8 @@ import type { Prisma } from "@/generated/prisma/client";
 import { getEffectivePermissions } from "@/features/permissions/effective/service";
 import { getAffectedPermissionUserIds } from "@/features/permissions/affected-users";
 
+import { withServiceLogging } from "@/lib/logging/service-logger";
+
 /**
  * 권한 관리 요청자 계정 및 유효 권한 검증
  *
@@ -91,7 +93,7 @@ async function validateRequester(
  * - 시스템 권한 우선 정렬
  * - 권한 코드 기준 오름차순 정렬
  */
-export async function getRoles() {
+async function getRoles() {
     return prisma.roles.findMany({
         where: {
             role_code: {
@@ -128,7 +130,7 @@ export async function getRoles() {
  *
  * @param roleId 조회할 권한 ID
  */
-export async function getRoleById(roleId: number) {
+async function getRoleById(roleId: number) {
     return prisma.roles.findFirst({
         where: {
             role_id: roleId,
@@ -160,7 +162,7 @@ export async function getRoleById(roleId: number) {
  *
  * @param isAdmin 요청자의 ADMIN 권한 보유 여부
  */
-export async function getAssignableRoles(isAdmin: boolean) {
+async function getAssignableRoles(isAdmin: boolean) {
     return prisma.roles.findMany({
         where: {
             use_yn: "Y",
@@ -206,7 +208,7 @@ export async function getAssignableRoles(isAdmin: boolean) {
  * @param roleDescription 권한 설명
  * @param useYn 사용 상태
  */
-export async function createRole(
+async function createRole(
     currentUserId: number,
     roleCode: string,
     roleName: string,
@@ -328,7 +330,7 @@ export async function createRole(
  * @param useYn 수정할 사용 상태
  * @param currentUserId 현재 로그인 사용자 ID
  */
-export async function updateRole(
+async function updateRole(
     currentUserId: number,
     roleId: number,
     roleCode: string,
@@ -560,7 +562,7 @@ export async function updateRole(
  * @param roleId 삭제할 권한 ID
  * @param currentUserId 현재 로그인 사용자 ID
  */
-export async function deleteRole(
+async function deleteRole(
     currentUserId: number,
     roleId: number
 ) {
@@ -732,7 +734,7 @@ function hasCircularInheritance(
  * @param roleId 현재 선택한 권한 ID
  * @param db Prisma DB 또는 트랜잭션 객체
  */
-export async function getAvailableInheritanceRoles(
+async function getAvailableInheritanceRoles(
     roleId: number,
     db: Prisma.TransactionClient = prisma
 ) {
@@ -864,7 +866,7 @@ export async function getAvailableInheritanceRoles(
  * @param roleId 현재 선택한 권한 ID
  * @param db Prisma DB 또는 트랜잭션 객체
  */
-export async function getInheritedRoles(
+async function getInheritedRoles(
     roleId: number,
     db: Prisma.TransactionClient = prisma
 ) {
@@ -947,7 +949,7 @@ export async function getInheritedRoles(
  * @param targetRoleIds 최종 저장할 상속 권한 ID 목록
  * @param currentUserId 현재 로그인 사용자 ID
  */
-export async function saveRoleInheritances(
+async function saveRoleInheritances(
     currentUserId: number,
     roleId: number,
     originalRoleIds: number[],
@@ -1329,7 +1331,7 @@ export async function saveRoleInheritances(
  *
  * @param roleId 현재 선택한 권한 ID
  */
-export async function getRoleInheritances(
+async function getRoleInheritances(
     roleId: number
 ) {
     return prisma.$transaction(async (tx) => {
@@ -1357,3 +1359,74 @@ export async function getRoleInheritances(
         timeout: 30000,
     });
 }
+
+/** 외부 서비스 호출에 공통 실행 시간 추적을 적용합니다. */
+const tracedGetRoles = withServiceLogging(
+    "ROLES",
+    "getRoles",
+    getRoles
+);
+export { tracedGetRoles as getRoles };
+
+const tracedGetRoleById = withServiceLogging(
+    "ROLES",
+    "getRoleById",
+    getRoleById
+);
+export { tracedGetRoleById as getRoleById };
+
+const tracedGetAssignableRoles = withServiceLogging(
+    "ROLES",
+    "getAssignableRoles",
+    getAssignableRoles
+);
+export { tracedGetAssignableRoles as getAssignableRoles };
+
+const tracedCreateRole = withServiceLogging(
+    "ROLES",
+    "createRole",
+    createRole
+);
+export { tracedCreateRole as createRole };
+
+const tracedUpdateRole = withServiceLogging(
+    "ROLES",
+    "updateRole",
+    updateRole
+);
+export { tracedUpdateRole as updateRole };
+
+const tracedDeleteRole = withServiceLogging(
+    "ROLES",
+    "deleteRole",
+    deleteRole
+);
+export { tracedDeleteRole as deleteRole };
+
+const tracedGetAvailableInheritanceRoles = withServiceLogging(
+    "ROLES",
+    "getAvailableInheritanceRoles",
+    getAvailableInheritanceRoles
+);
+export { tracedGetAvailableInheritanceRoles as getAvailableInheritanceRoles };
+
+const tracedGetInheritedRoles = withServiceLogging(
+    "ROLES",
+    "getInheritedRoles",
+    getInheritedRoles
+);
+export { tracedGetInheritedRoles as getInheritedRoles };
+
+const tracedSaveRoleInheritances = withServiceLogging(
+    "ROLES",
+    "saveRoleInheritances",
+    saveRoleInheritances
+);
+export { tracedSaveRoleInheritances as saveRoleInheritances };
+
+const tracedGetRoleInheritances = withServiceLogging(
+    "ROLES",
+    "getRoleInheritances",
+    getRoleInheritances
+);
+export { tracedGetRoleInheritances as getRoleInheritances };

@@ -18,6 +18,9 @@ import {
     requireBasicReadPermission,
 } from "@/lib/permissions/api-permission";
 
+import { withRequestLogging } from "@/lib/logging/request-logger";
+import { logger } from "@/lib/logging/logger";
+
 /**
  * 부서 목록 조회 API
  *
@@ -42,7 +45,7 @@ import {
  * @param request - HTTP 요청 객체
  * @returns 부서 목록 조회 결과
  */
-export async function GET(request: Request) {
+async function handleGET(request: Request) {
     try {
         // 요청 URL에서 조회 모드 및 검색 조건 추출
         const { searchParams } = new URL(request.url);
@@ -107,7 +110,7 @@ export async function GET(request: Request) {
 
     } catch (error) {
         // 서버 콘솔에 오류 기록
-        console.error("부서 목록 조회 오류:", error);
+        logger.error("부서 목록 조회 오류", error, { module: "DEPARTMENTS" });
 
         return NextResponse.json(
             {
@@ -140,7 +143,7 @@ export async function GET(request: Request) {
  * @param request - 클라이언트에서 전달한 HTTP 요청
  * @returns 등록된 부서 정보가 포함된 JSON 응답
  */
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
     try {
         /**
          * 공통 인증 및 부서 등록 권한 검사
@@ -215,7 +218,7 @@ export async function POST(request: Request) {
 
     } catch (error) {
         // DB 오류 등 등록 처리 중 발생한 오류 기록
-        console.error("부서 등록 오류:", error);
+        logger.error("부서 등록 오류", error, { module: "DEPARTMENTS" });
 
         /**
          * Prisma UNIQUE 제약조건 위반 처리
@@ -245,3 +248,16 @@ export async function POST(request: Request) {
         );
     }
 }
+
+/** 기존 Route Handler를 공통 요청 추적 경계로 연결합니다. */
+export const GET = withRequestLogging(
+    "GET",
+    "/api/departments",
+    handleGET
+);
+
+export const POST = withRequestLogging(
+    "POST",
+    "/api/departments",
+    handlePOST
+);

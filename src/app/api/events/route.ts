@@ -8,6 +8,11 @@ import {
     sendSseHeartbeat,
 } from "@/lib/events/sse";
 
+import { getRequestContext, runWithoutRequestContext } from "@/lib/logging/request-context";
+import { withRequestLogging } from "@/lib/logging/request-logger";
+import { logger } from "@/lib/logging/logger";
+import { logInfrastructure } from "@/lib/logging/infrastructure-logger";
+
 /**
  * Node.js 런타임 사용
  */
@@ -107,7 +112,7 @@ async function initializeSubscriber(): Promise<void> {
 
     try {
         await Promise.race([
-            initializeErpEventSubscriber(),
+            runWithoutRequestContext(initializeErpEventSubscriber),
 
             new Promise<never>((_, reject) => {
                 timeoutTimer = setTimeout(() => {
@@ -121,8 +126,11 @@ async function initializeSubscriber(): Promise<void> {
         ]);
 
     } catch (error) {
-        console.warn(
-            "[SSE] Redis 이벤트 구독 초기화 지연 또는 실패:",
+        logInfrastructure(
+            "sse.subscriptionDelayed",
+            "warn",
+            "SSE Redis 이벤트 구독 초기화 지연 또는 실패",
+            { module: "SSE" },
             error
         );
 
@@ -147,7 +155,7 @@ async function initializeSubscriber(): Promise<void> {
  * - 연결 종료 콜백을 통한 즉시 리소스 정리
  * - 종료된 요청의 불필요한 SSE 연결 생성 방지
  */
-export async function GET(request: Request) {
+async function handleGET(request: Request) {
     try {
         // 1. 로그인 사용자 인증
         const user = await getAuthenticatedUser();
@@ -246,6 +254,10 @@ export async function GET(request: Request) {
         }
 
         // 3. SSE 연결 관리 변수
+        // 종료 콜백은 다른 요청이나 Redis 이벤트에서도 호출될 수 있습니다.
+        // 최초 연결의 추적 정보만 별도로 보존합니다.
+        const connectionContext = getRequestContext();
+        const connectionStartedAt = Date.now();
         let connectionId: string | null = null;
 
         let heartbeatTimer:
@@ -330,6 +342,24 @@ export async function GET(request: Request) {
                 const currentConnectionId = connectionId;
 
                 connectionId = null;
+
+                /**
+                 * SSE 연결 종료 및 전체 연결 유지 시간 기록
+                 *
+                 * 최초 연결의 요청 문맥을 사용하여
+                 * 다른 요청의 추적 정보가 섞이지 않도록 합니다.
+                 */
+                runWithoutRequestContext(() => {
+                    logger.info("SSE 연결 종료", {
+                        ...connectionContext,
+                        module: "SSE",
+                        operation: "disconnect",
+                        durationMs: Math.max(
+                            0,
+                            Date.now() - connectionStartedAt
+                        ),
+                    });
+                });
 
                 removeSseConnection(
                     userId,
@@ -453,10 +483,7 @@ export async function GET(request: Request) {
                  * 인증 상태를 다시 확인합니다.
                  */
                 if (!closed) {
-                    console.error(
-                        "[SSE] 연결 인증 상태 확인 오류:",
-                        error
-                    );
+                    logger.error("[SSE] 연결 인증 상태 확인 오류", error, { module: "EVENTS" });
                 }
 
                 cleanup();
@@ -491,6 +518,14 @@ export async function GET(request: Request) {
                             controller,
                             cleanup
                         );
+
+                        runWithoutRequestContext(() => {
+                            logger.info("SSE 연결 등록", {
+                                ...connectionContext,
+                                module: "SSE",
+                                operation: "connect",
+                            });
+                        });
 
                         // 브라우저 연결 종료 감지
                         request.signal.addEventListener(
@@ -606,10 +641,7 @@ export async function GET(request: Request) {
                     } catch (error) {
                         cleanup();
 
-                        console.error(
-                            "[SSE] 연결 등록 오류:",
-                            error
-                        );
+                        logger.error("[SSE] 연결 등록 오류", error, { module: "EVENTS" });
 
                         try {
                             controller.error(error);
@@ -655,7 +687,7 @@ export async function GET(request: Request) {
         });
 
     } catch (error) {
-        console.error("[SSE] 연결 요청 오류:", error);
+        logger.error("[SSE] 연결 요청 오류", error, { module: "EVENTS" });
 
         return Response.json(
             {
@@ -668,3 +700,10 @@ export async function GET(request: Request) {
         );
     }
 }
+
+/** 기존 Route Handler를 공통 요청 추적 경계로 연결합니다. */
+export const GET = withRequestLogging(
+    "GET",
+    "/api/events",
+    handleGET
+);

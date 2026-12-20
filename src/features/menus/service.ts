@@ -12,7 +12,6 @@ import {
     PROTECTED_MENU_CODES,
     getProtectedMenuIds,
     isMenuAvailable,
-    isAdminOnlyMenu,
     isSystemManagementMenu,
 } from "@/features/menus/policy";
 
@@ -25,6 +24,8 @@ import type {
     CreateMenuInput,
     UpdateMenuInput,
 } from "@/features/menus/types";
+
+import { withServiceLogging } from "@/lib/logging/service-logger";
 
 /**
  * 메뉴 관리 오류
@@ -73,7 +74,7 @@ const TRANSACTION_OPTIONS = {
  * 업무 페이지의 보안 경계 정의입니다.
  *
  * 신규 업무 페이지 개발 시:
- * - initialize-permissions.ts에 메뉴 및 상세 권한 정의 추가
+ * - 현재 SYS 메뉴 체계에 맞는 초기화 스크립트에 메뉴 및 상세 권한 정의 추가
  * - IMPLEMENTED_PAGE_CODES에 페이지 경로와 메뉴 코드 매핑 추가
  *
  * 매핑에 등록되지 않은 경로는 메뉴 등록 및 수정이 가능하지만,
@@ -96,10 +97,12 @@ const IMPLEMENTED_PAGE_CODES =
         ["/menus", "SYS_MENU"],
         // 공통코드 관리 화면의 고정 메뉴 경로
         ["/common-codes", "SYS_COMMON_CODE"],
+        // 시스템 로그 관리 화면의 고정 메뉴 경로
+        ["/logs", "SYS_LOG"],
         ["/role-menus", "SYS_MENU_ACCESS"],
         ["/role-permissions", "SYS_PERMISSION_DETAIL"],
         ["/user-permissions", "SYS_PERMISSION_OVERRIDE"],
-        ["/account-management", "ADMIN_ACCOUNT"],
+        ["/account-management", "SYS_ACCOUNT"],
     ]);
 
 /**
@@ -501,7 +504,7 @@ async function getMenuManagementData(
  * 활성 및 비활성 메뉴를 모두 반환합니다.
  * 검색 및 트리 구성은 클라이언트에서 처리합니다.
  */
-export async function getMenus(): Promise<Menu[]> {
+async function getMenus(): Promise<Menu[]> {
 
     return getMenuManagementData();
 }
@@ -509,7 +512,7 @@ export async function getMenus(): Promise<Menu[]> {
 /**
  * 메뉴 상세 조회
  */
-export async function getMenu(
+async function getMenu(
     menuId: number,
     db: Prisma.TransactionClient = prisma
 ): Promise<Menu> {
@@ -714,14 +717,13 @@ async function validateDuplicateMenuPath(
 }
 
 /**
- * ADMIN 전용 메뉴 관리 권한 검사
+ * 시스템 관리 메뉴의 관리 권한 검사
  *
- * - ADMIN 전용 메뉴 및 모든 하위 메뉴 보호
- * - 일반 업무 권한을 통한 관리자 메뉴 수정 방지
- * - ADMIN 전용 메뉴 하위에 일반 사용자가
- *   신규 메뉴를 등록하거나 이동하는 행위 방지
+ * - SYS 메뉴 및 모든 하위 메뉴에 동일 정책 적용
+ * - 일반 사용자의 시스템 관리 메뉴 등록 및 변경 차단
+ * - 기존 상세 기능 권한 및 보호 메뉴 변경 제한은 별도로 유지
  */
-async function validateAdminOnlyMenuManagement(
+async function validateSystemMenuManagement(
     tx: Prisma.TransactionClient,
     currentUserId: number,
     menuId: number | null
@@ -748,19 +750,18 @@ async function validateAdminOnlyMenuManagement(
     );
 
     // 일반 메뉴는 기존 권한 검사 정책 적용
-    if (!isSystemManagementMenu(menuId, menuMap) && !isAdminOnlyMenu(menuId, menuMap)) {
+    if (!isSystemManagementMenu(menuId, menuMap)) {
         return;
     }
 
-    // ADMIN 시스템 권한 확인
+    // 시스템 관리 영역 접근 권한 확인
     const effectivePermissions =
         await getEffectivePermissions(
             currentUserId,
             tx
         );
 
-    if (!effectivePermissions.canAccessSystemManagement ||
-        (isAdminOnlyMenu(menuId, menuMap) && !effectivePermissions.roles.includes("ADMIN"))) {
+    if (!effectivePermissions.canAccessSystemManagement) {
         throw new MenuServiceError(
             "ADMIN_MENU_MANAGEMENT_FORBIDDEN",
             403,
@@ -772,7 +773,7 @@ async function validateAdminOnlyMenuManagement(
 /**
  * 메뉴 등록
  */
-export async function createMenu(
+async function createMenu(
     currentUserId: number,
     input: CreateMenuInput
 ): Promise<Menu> {
@@ -847,8 +848,8 @@ export async function createMenu(
                 parentMenuId
             );
 
-            // ADMIN 전용 메뉴 하위 등록 권한 확인
-            await validateAdminOnlyMenuManagement(
+            // 시스템 관리 메뉴 하위 등록 권한 확인
+            await validateSystemMenuManagement(
                 tx,
                 currentUserId,
                 parentMenuId
@@ -911,13 +912,13 @@ export async function createMenu(
  * - 메뉴 코드 수정 금지
  * - 정보 수정과 상태 변경 권한 분리
  * - 시스템 메뉴 보호
- * - ADMIN 전용 메뉴 관리 권한 검사
+ * - 시스템 관리 메뉴 관리 권한 검사
  * - 상위 메뉴 변경 시 순환 참조 방지
  * - 실제 변경된 항목만 UPDATE
  * - 수정된 메뉴 정보 및 실제 변경 여부 반환
  * - 트랜잭션 완료 이후 실시간 이벤트 발행에 활용
  */
-export async function updateMenu(
+async function updateMenu(
     currentUserId: number,
     menuId: number,
     input: UpdateMenuInput
@@ -949,8 +950,8 @@ export async function updateMenu(
             const currentMenu =
                 await getMenu(menuId, tx);
 
-            // ADMIN 전용 메뉴 수정 권한 확인
-            await validateAdminOnlyMenuManagement(
+            // 시스템 관리 메뉴 수정 권한 확인
+            await validateSystemMenuManagement(
                 tx,
                 currentUserId,
                 menuId
@@ -1158,8 +1159,8 @@ export async function updateMenu(
                     menuId
                 );
 
-                // ADMIN 전용 메뉴 하위 이동 권한 확인
-                await validateAdminOnlyMenuManagement(
+                // 시스템 관리 메뉴 하위 이동 권한 확인
+                await validateSystemMenuManagement(
                     tx,
                     currentUserId,
                     parentMenuId
@@ -1292,3 +1293,32 @@ export async function updateMenu(
         TRANSACTION_OPTIONS
     );
 }
+
+/** 외부 서비스 호출에 공통 실행 시간 추적을 적용합니다. */
+const tracedGetMenus = withServiceLogging(
+    "MENUS",
+    "getMenus",
+    getMenus
+);
+export { tracedGetMenus as getMenus };
+
+const tracedGetMenu = withServiceLogging(
+    "MENUS",
+    "getMenu",
+    getMenu
+);
+export { tracedGetMenu as getMenu };
+
+const tracedCreateMenu = withServiceLogging(
+    "MENUS",
+    "createMenu",
+    createMenu
+);
+export { tracedCreateMenu as createMenu };
+
+const tracedUpdateMenu = withServiceLogging(
+    "MENUS",
+    "updateMenu",
+    updateMenu
+);
+export { tracedUpdateMenu as updateMenu };

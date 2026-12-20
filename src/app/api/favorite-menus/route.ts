@@ -20,6 +20,9 @@ import {
     saveFavoriteMenus,
 } from "@/features/favorite-menus/service";
 
+import { withRequestLogging } from "@/lib/logging/request-logger";
+import { logger } from "@/lib/logging/logger";
+
 const RESPONSE_HEADERS = {
     "Cache-Control": "private, no-store",
 };
@@ -63,7 +66,7 @@ function handleFavoriteMenuError(
         );
     }
 
-    console.error(fallbackMessage, error);
+    logger.error("FAVORITE_MENUS 처리 오류", error, { module: "FAVORITE_MENUS" });
 
     return NextResponse.json(
         {
@@ -82,7 +85,7 @@ function handleFavoriteMenuError(
  *
  * GET /api/favorite-menus
  */
-export async function GET() {
+async function handleGET() {
     try {
         const auth = await requirePermission(
             FAVORITE_MENU_PERMISSION_CODE,
@@ -117,7 +120,7 @@ export async function GET() {
  *
  * PUT /api/favorite-menus
  */
-export async function PUT(request: Request) {
+async function handlePUT(request: Request) {
     try {
         const auth = await requirePermission(
             FAVORITE_MENU_PERMISSION_CODE,
@@ -162,3 +165,16 @@ export async function PUT(request: Request) {
         );
     }
 }
+
+/** 기존 Route Handler를 공통 요청 추적 경계로 연결합니다. */
+export const GET = withRequestLogging(
+    "GET",
+    "/api/favorite-menus",
+    handleGET
+);
+
+export const PUT = withRequestLogging(
+    "PUT",
+    "/api/favorite-menus",
+    handlePUT
+);

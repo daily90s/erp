@@ -1,3 +1,5 @@
+import { logger, flushLogging } from "../src/lib/logging/logger";
+
 import {
     setTimeout as sleep,
 } from "node:timers/promises";
@@ -29,11 +31,14 @@ import {
  *
  * --once는 현재 실행 가능한 한 배치와 반복 보충 한 페이지만 처리합니다.
  */
+// 웹 서버 파일과 독립 워커의 로그 파일을 분리합니다.
+process.env.ERP_LOG_PROCESS ??= "worker";
+
 const controller = new AbortController();
 
 function requestStop() {
     if (!controller.signal.aborted) {
-        console.info("[Notification Worker] 종료 요청, 진행 중인 작업을 정리합니다.");
+        logger.info("예약 알림 워커 종료 요청", { module: "NOTIFICATION_WORKER" });
         controller.abort();
     }
 }
@@ -64,9 +69,10 @@ async function main(): Promise<void> {
     let refillCursor = 0;
     let nextRefillAt = 0;
 
-    console.info(
-        `[Notification Worker] 시작 (조회 주기: ${SETTINGS.POLL_INTERVAL_MS / 1000}초)`
-    );
+    logger.info("예약 알림 워커 시작", {
+        module: "NOTIFICATION_WORKER",
+        pollIntervalMs: SETTINGS.POLL_INTERVAL_MS,
+    });
 
     while (!shouldStop()) {
 
@@ -75,17 +81,17 @@ async function main(): Promise<void> {
 
             // 조회 대상이 없는 유휴 주기에는 로그를 반복 출력하지 않습니다.
             if (summary.selected > 0 || once) {
-                console.info(
-                    "[Notification Worker] 예약 작업 처리:",
-                    summary
-                );
+                logger.info("예약 작업 처리 완료", {
+                    module: "NOTIFICATION_WORKER",
+                    ...summary,
+                });
             }
 
             if (once && summary.errors > 0) {
                 process.exitCode = 1;
             }
-        } catch {
-            console.error("[Notification Worker] 발송 대상 조회 실패");
+        } catch (error) {
+            logger.error("발송 대상 조회 실패", error, { module: "NOTIFICATION_WORKER" });
 
             if (once) {
                 process.exitCode = 1;
@@ -101,10 +107,12 @@ async function main(): Promise<void> {
                 );
 
                 if (page.processed > 0 || page.errors > 0 || once) {
-                    console.info(
-                        "[Notification Worker] 반복 예약 보충:",
-                        page
-                    );
+                    logger.info("반복 예약 보충 완료", {
+                        module: "NOTIFICATION_WORKER",
+                        processed: page.processed,
+                        errors: page.errors,
+                        nextCursor: page.nextCursor,
+                    });
                 }
 
                 if (page.done) {
@@ -118,9 +126,9 @@ async function main(): Promise<void> {
                     process.exitCode = 1;
                 }
 
-            } catch {
+            } catch (error) {
                 // 페이지 조회 실패 시 커서를 유지하고 다음 주기에 재시도합니다.
-                console.error("[Notification Worker] 반복 예약 보충 조회 실패");
+                logger.error("반복 예약 보충 조회 실패", error, { module: "NOTIFICATION_WORKER" });
 
                 if (once) {
                     process.exitCode = 1;
@@ -150,19 +158,20 @@ async function main(): Promise<void> {
 
 // 독립 실행 프로세스에서만 종료하며 Next.js 서버에는 영향을 주지 않습니다.
 void main()
-    .catch(() => {
-        console.error("[Notification Worker] 실행 중 치명적인 오류가 발생했습니다.");
+    .catch((error) => {
+        logger.fatal("예약 알림 워커 실행 실패", error, { module: "NOTIFICATION_WORKER" });
         process.exitCode = 1;
     })
     .finally(async () => {
         try {
             await prisma.$disconnect();
-        } catch {
-            console.error("[Notification Worker] DB 연결 종료 실패");
+        } catch (error) {
+            logger.error("워커 DB 연결 종료 실패", error, { module: "NOTIFICATION_WORKER" });
             process.exitCode = 1;
         }
 
-        console.info("[Notification Worker] 종료 완료");
+        logger.info("예약 알림 워커 종료 완료", { module: "NOTIFICATION_WORKER" });
+        await flushLogging();
 
         // 이전 Redis 연결의 재연결 타이머가 프로세스 종료를 지연시키지 않도록 합니다.
         process.exit(process.exitCode ?? 0);

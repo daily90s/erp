@@ -7,6 +7,8 @@ import type {
     SystemStatus,
 } from "@/features/system-status/types";
 
+import { withServiceLogging } from "@/lib/logging/service-logger";
+
 /**
  * 개별 시스템 연결 점검 최대 대기 시간 (2초)
  * 장애가 발생한 서비스 때문에 상태 조회 요청이 장시간 지연되지 않도록 한다.
@@ -72,7 +74,7 @@ async function checkRedis(): Promise<boolean> {
 /**
  * MySQL 및 Redis 상태 조회
  */
-export async function getSystemStatus(): Promise<SystemStatus> {
+async function getSystemStatus(): Promise<SystemStatus> {
     // 서로 독립적인 시스템 점검을 병렬 처리하여 전체 대기 시간을 줄인다.
     const [database, redis] = await Promise.all([
         checkService(checkDatabase),
@@ -88,3 +90,11 @@ export async function getSystemStatus(): Promise<SystemStatus> {
         checkedAt: new Date().toISOString(),
     };
 }
+
+/** 외부 서비스 호출에 공통 실행 시간 추적을 적용합니다. */
+const tracedGetSystemStatus = withServiceLogging(
+    "SYSTEM_STATUS",
+    "getSystemStatus",
+    getSystemStatus
+);
+export { tracedGetSystemStatus as getSystemStatus };

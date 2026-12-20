@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { logger } from "@/lib/logging/logger";
+import { withRequestLogging } from "@/lib/logging/request-logger";
 import {
     getUsers,
     createUser,
@@ -23,7 +25,7 @@ import {
  * - 비밀번호 해시는 반환하지 않음
  * - 로그인 인증 및 사용자 조회 권한 필요
  */
-export async function GET() {
+async function handleGET() {
     try {
         /**
          * 공통 인증 및 사용자 조회 권한 검사
@@ -46,7 +48,11 @@ export async function GET() {
             data: users,
         });
     } catch (error) {
-        console.error("사용자 목록 조회 실패:", error);
+        logger.error(
+            "사용자 목록 조회 실패:",
+            error,
+            { module: "USERS" }
+        );
 
         return NextResponse.json(
             {
@@ -71,7 +77,7 @@ export async function GET() {
  * - 기본 USER 권한 자동 부여
  * - 로그인 인증 및 사용자 등록 권한 필요
  */
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
     try {
         /**
          * 공통 인증 및 사용자 등록 권한 검사
@@ -230,7 +236,11 @@ export async function POST(request: Request) {
                  * 기본 USER 권한 설정 오류
                  */
                 case "기본 USER 권한을 사용할 수 없습니다.":
-                    console.error("기본 USER 권한 설정 오류:", error);
+                    logger.error(
+                        "기본 USER 권한 설정 오류:",
+                        error,
+                        { module: "USERS" }
+                    );
 
                     return NextResponse.json(
                         {
@@ -245,7 +255,11 @@ export async function POST(request: Request) {
         /**
          * 기타 사용자 등록 오류 처리
          */
-        console.error("사용자 등록 실패:", error);
+        logger.error(
+            "사용자 등록 실패:",
+            error,
+            { module: "USERS" }
+        );
 
         return NextResponse.json(
             {
@@ -256,3 +270,15 @@ export async function POST(request: Request) {
         );
     }
 }
+
+/** 기존 Route Handler를 공통 요청 추적 경계로 연결합니다. */
+export const GET = withRequestLogging(
+    "GET",
+    "/api/users",
+    handleGET
+);
+export const POST = withRequestLogging(
+    "POST",
+    "/api/users",
+    handlePOST
+);

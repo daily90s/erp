@@ -16,6 +16,9 @@ import {
     syncScheduleReminderJobsInTransaction,
 } from "./reminder-service";
 
+import { withServiceLogging } from "@/lib/logging/service-logger";
+import { logger } from "@/lib/logging/logger";
+
 /**
  * 반복 일정 예약 작업 보충 페이지 처리
  *
@@ -25,7 +28,7 @@ import {
  * 일정별 트랜잭션과 원본 행 잠금으로 업무 수정/삭제 요청과 충돌을 방지합니다.
  * 일정 등록 및 수정 시 생성한 예약 작업을 다시 만들지 않습니다.
  */
-export async function refillRecurringScheduleReminderPage(
+async function refillRecurringScheduleReminderPage(
     afterScheduleId: number,
     shouldStop: () => boolean = () => false
 ) {
@@ -119,16 +122,14 @@ export async function refillRecurringScheduleReminderPage(
                 isolationLevel: "ReadCommitted",
             });
 
-        } catch {
+        } catch (error) {
             /**
              * 특정 일정의 오류가 다른 일정의 예약 보충을 막지 않도록 합니다.
              * 민감한 DB 오류 원문 대신 업무 식별값만 로그에 남깁니다.
              */
             errors++;
 
-            console.error(
-                `[Notification Worker] 반복 예약 보충 실패: schedule_id=${row.schedule_id}`
-            );
+            logger.error("반복 예약 보충 실패", error, { module: "SCHEDULES", scheduleId: row.schedule_id });
         }
 
         lastScheduleId = row.schedule_id;
@@ -143,3 +144,11 @@ export async function refillRecurringScheduleReminderPage(
         done: processed === rows.length && rows.length < limit,
     };
 }
+
+/** 외부 서비스 호출에 공통 실행 시간 추적을 적용합니다. */
+const tracedRefillRecurringScheduleReminderPage = withServiceLogging(
+    "SCHEDULES",
+    "refillRecurringScheduleReminderPage",
+    refillRecurringScheduleReminderPage
+);
+export { tracedRefillRecurringScheduleReminderPage as refillRecurringScheduleReminderPage };

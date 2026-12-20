@@ -4,6 +4,8 @@ import {
     REDIS_CACHE_SETTINGS as SETTINGS,
 } from "./cache-policy";
 
+import { logInfrastructure } from "../logging/infrastructure-logger";
+
 /**
  * 공통 캐시에서 사용하는 최소 Redis 명령 인터페이스
  *
@@ -126,7 +128,15 @@ export function createRedisCache(
                 value,
             };
 
-        } catch {
+        } catch (error) {
+            logInfrastructure(
+                "redis.cacheFallback",
+                "warn",
+                "Redis 캐시 사용 불가: DB 대체 조회",
+                { module: "REDIS", operation: "cacheFallback" },
+                error
+            );
+
             // 동일 장애로 업무 요청이 계속 지연되지 않도록 합니다.
             retryAfter = Date.now() + cooldownMs;
 

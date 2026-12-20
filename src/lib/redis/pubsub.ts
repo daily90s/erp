@@ -1,6 +1,8 @@
 import { createClient } from "redis";
 import { getRedisClient } from "@/lib/redis/client";
 
+import { logInfrastructure } from "@/lib/logging/infrastructure-logger";
+
 /**
  * Redis 구독 클라이언트 타입
  *
@@ -214,9 +216,7 @@ function createRedisSubscriber() {
      * Redis 구독 연결 시작
      */
     subscriber.on("connect", () => {
-        console.info(
-            "[Redis Pub/Sub] 구독 서버 연결 중"
-        );
+        logInfrastructure("redis.subscriber.connect", "info", "[Redis Pub/Sub] 구독 서버 연결 중", { module: "REDIS" });
     });
 
     /**
@@ -226,37 +226,28 @@ function createRedisSubscriber() {
      * ready 이벤트가 발생합니다.
      */
     subscriber.on("ready", () => {
-        console.info(
-            "[Redis Pub/Sub] 구독 서버 연결 완료"
-        );
+        logInfrastructure("redis.subscriber.ready", "info", "[Redis Pub/Sub] 구독 서버 연결 완료", { module: "REDIS" });
     });
 
     /**
      * Redis 구독 서버 자동 재연결 시도
      */
     subscriber.on("reconnecting", () => {
-        console.warn(
-            "[Redis Pub/Sub] 구독 서버 재연결 시도"
-        );
+        logInfrastructure("redis.subscriber.reconnecting", "warn", "[Redis Pub/Sub] 구독 서버 재연결 시도", { module: "REDIS" });
     });
 
     /**
      * Redis 구독 연결 오류
      */
     subscriber.on("error", (error) => {
-        console.error(
-            "[Redis Pub/Sub] 구독 연결 오류:",
-            error
-        );
+        logInfrastructure("redis.subscriber.error", "error", "[Redis Pub/Sub] 구독 연결 오류", { module: "REDIS" }, error);
     });
 
     /**
      * Redis 구독 연결 종료
      */
     subscriber.on("end", () => {
-        console.info(
-            "[Redis Pub/Sub] 구독 서버 연결 종료"
-        );
+        logInfrastructure("redis.subscriber.end", "info", "[Redis Pub/Sub] 구독 서버 연결 종료", { module: "REDIS" });
     });
 
     return subscriber;

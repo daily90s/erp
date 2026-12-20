@@ -7,6 +7,9 @@ import {
     publishAuthInvalidatedEvent,
 } from "@/lib/events/event-bus";
 
+import { withRequestLogging } from "@/lib/logging/request-logger";
+import { logger } from "@/lib/logging/logger";
+
 /**
  * 비밀번호 재설정 API
  *
@@ -25,7 +28,7 @@ import {
  * 비밀번호 재설정 이후 자동 로그인하지 않습니다.
  * 변경된 비밀번호로 다시 로그인해야 합니다.
  */
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
     try {
         /**
          * 동일 출처 요청 여부 확인
@@ -178,12 +181,7 @@ export async function POST(request: NextRequest) {
             );
 
         } catch (error) {
-            console.error(
-                "비밀번호 재설정 인증 무효화 이벤트 발행 오류:",
-                error instanceof Error
-                    ? error.name
-                    : "UnknownError"
-            );
+            logger.error("비밀번호 재설정 인증 무효화 이벤트 발행 오류", error, { module: "AUTH" });
         }
 
         /**
@@ -341,9 +339,7 @@ export async function POST(request: NextRequest) {
             message ===
             "PASSWORD_RESET_AUTH_VERSION_LIMIT"
         ) {
-            console.error(
-                "비밀번호 재설정 실패: 사용자 인증 버전 최대 범위 초과"
-            );
+            logger.error("비밀번호 재설정 실패: 사용자 인증 버전 최대 범위 초과", undefined, { module: "AUTH" });
 
             return NextResponse.json(
                 {
@@ -365,12 +361,7 @@ export async function POST(request: NextRequest) {
          * - 내부 오류 정보 노출 방지
          * - 비밀번호 및 본인인증 정보 로그 출력 방지
          */
-        console.error(
-            "비밀번호 재설정 오류:",
-            error instanceof Error
-                ? error.name
-                : "UnknownError"
-        );
+        logger.error("비밀번호 재설정 오류", error, { module: "AUTH" });
 
         return NextResponse.json(
             {
@@ -386,3 +377,10 @@ export async function POST(request: NextRequest) {
         );
     }
 }
+
+/** 기존 Route Handler를 공통 요청 추적 경계로 연결합니다. */
+export const POST = withRequestLogging(
+    "POST",
+    "/api/auth/password-reset",
+    handlePOST
+);

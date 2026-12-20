@@ -10,6 +10,7 @@ import type {
 } from "@/lib/auth/jwt";
 
 import { prisma } from "@/lib/database/prisma";
+import { setRequestUserId } from "@/lib/logging/request-context";
 
 /**
  * JWT 인증 목적에 따른 사용자 인증 유형
@@ -91,6 +92,9 @@ async function authenticateUserPayload(
     if (payload.expiresAt <= Date.now()) {
         return null;
     }
+
+    // JWT 및 DB 인증을 모두 통과한 요청자만 로그 문맥에 등록합니다.
+    setRequestUserId(user.user_id);
 
     return {
         userId: user.user_id,

@@ -15,10 +15,12 @@ import {
     CommonCodeError,
 } from "@/features/common-codes/validation";
 
+import { withRequestLogging } from "@/lib/logging/request-logger";
+
 /**
  * 로그인 사용자의 업무용 공통 코드 일괄 조회. 사용자 정의 그룹과 관리 비고는 제외한다.
  */
-export async function GET() {
+async function handleGET() {
     try {
         if (!await getAuthenticatedUser()) {
             throw new CommonCodeError(
@@ -31,3 +33,10 @@ export async function GET() {
         return codeError(error);
     }
 }
+
+/** 기존 Route Handler를 공통 요청 추적 경계로 연결합니다. */
+export const GET = withRequestLogging(
+    "GET",
+    "/api/common-codes",
+    handleGET
+);

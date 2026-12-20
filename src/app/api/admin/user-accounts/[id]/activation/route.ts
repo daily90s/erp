@@ -6,6 +6,9 @@ import {
     publishAuthInvalidatedEvent,
 } from "@/lib/events/event-bus";
 
+import { withRequestLogging } from "@/lib/logging/request-logger";
+import { logger } from "@/lib/logging/logger";
+
 /**
  * 관리자 전용 계정 활성화 및 비활성화 API
  *
@@ -23,7 +26,7 @@ import {
  *
  * 실제 계정 상태 변경은 공통 updateUser 서비스를 사용한다.
  */
-export async function PUT(
+async function handlePUT(
     request: Request,
     { params }: { params: Promise<{ id: string }> }
 ) {
@@ -251,12 +254,7 @@ export async function PUT(
                     invalidatedAuthVersion
                 );
             } catch (error) {
-                console.error(
-                    "관리자 계정 상태 변경 인증 무효화 이벤트 발행 실패:",
-                    error instanceof Error
-                        ? error.name
-                        : "UnknownError"
-                );
+                logger.error("관리자 계정 상태 변경 인증 무효화 이벤트 발행 실패", error, { module: "ADMIN" });
             }
         }
 
@@ -279,12 +277,7 @@ export async function PUT(
                     userIds: [userId],
                 });
             } catch (error) {
-                console.error(
-                    "관리자 계정 상태 변경 권한 이벤트 발행 실패:",
-                    error instanceof Error
-                        ? error.name
-                        : "UnknownError"
-                );
+                logger.error("관리자 계정 상태 변경 권한 이벤트 발행 실패", error, { module: "ADMIN" });
             }
         }
 
@@ -409,10 +402,7 @@ export async function PUT(
             error instanceof Error &&
             error.message === "ACCOUNT_STATUS_AUTH_VERSION_LIMIT"
         ) {
-            console.error(
-                "관리자 계정 상태 변경 인증 버전 한도 초과:",
-                error.message
-            );
+            logger.error("관리자 계정 상태 변경 인증 버전 한도 초과", error, { module: "ADMIN" });
 
             return NextResponse.json(
                 {
@@ -430,12 +420,7 @@ export async function PUT(
          * - 데이터베이스 연결 및 트랜잭션 오류
          * - 내부 오류 상세 정보는 클라이언트에 노출하지 않음
          */
-        console.error(
-            "관리자 계정 상태 변경 오류:",
-            error instanceof Error
-                ? error.name
-                : "UnknownError"
-        );
+        logger.error("관리자 계정 상태 변경 오류", error, { module: "ADMIN" });
 
         return NextResponse.json(
             {
@@ -446,3 +431,10 @@ export async function PUT(
         );
     }
 }
+
+/** 기존 Route Handler를 공통 요청 추적 경계로 연결합니다. */
+export const PUT = withRequestLogging(
+    "PUT",
+    "/api/admin/user-accounts/[id]/activation",
+    handlePUT
+);

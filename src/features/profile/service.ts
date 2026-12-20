@@ -3,6 +3,8 @@ import type { Prisma } from "@/generated/prisma/client";
 import { validateEmployeeBasicInfo } from "@/lib/validation";
 import type { Profile } from "./types";
 
+import { withServiceLogging } from "@/lib/logging/service-logger";
+
 /**
  * 내 정보 조회 공통 컬럼
  *
@@ -163,7 +165,7 @@ function mapProfile(
  * @param authenticatedUserId 인증된 사용자 ID
  * @returns 현재 로그인한 사용자의 내 정보
  */
-export async function getProfile(
+async function getProfile(
     authenticatedUserId: number
 ): Promise<Profile> {
 
@@ -219,7 +221,7 @@ export async function getProfile(
  * @param basicInfo 수정할 사원 기본정보
  * @returns 수정 완료된 내 정보
  */
-export async function updateProfile(
+async function updateProfile(
     authenticatedUserId: number,
     basicInfo: unknown
 ): Promise<Profile> {
@@ -418,3 +420,18 @@ export async function updateProfile(
         return mapProfile(updatedUser);
     });
 }
+
+/** 외부 서비스 호출에 공통 실행 시간 추적을 적용합니다. */
+const tracedGetProfile = withServiceLogging(
+    "PROFILE",
+    "getProfile",
+    getProfile
+);
+export { tracedGetProfile as getProfile };
+
+const tracedUpdateProfile = withServiceLogging(
+    "PROFILE",
+    "updateProfile",
+    updateProfile
+);
+export { tracedUpdateProfile as updateProfile };
