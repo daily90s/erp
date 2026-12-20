@@ -18,6 +18,10 @@ import {
     invalidateSseUserConnections,
 } from "@/lib/events/sse";
 
+import { runWithoutRequestContext } from "@/lib/logging/request-context";
+import { logInfrastructure } from "@/lib/logging/infrastructure-logger";
+import { logger } from "@/lib/logging/logger";
+
 /**
  * ERP 이벤트 구독 관리 설정
  *
@@ -243,9 +247,7 @@ function handleErpEvent(
 
         // ERP 이벤트 유효성 검사
         if (!isValidErpEvent(parsed)) {
-            console.warn(
-                "[ERP Events] 유효하지 않은 이벤트 메시지"
-            );
+            logInfrastructure("events.invalidMessage", "warn", "[ERP Events] 유효하지 않은 이벤트 메시지", { module: "EVENTS" });
 
             return;
         }
@@ -326,10 +328,7 @@ function handleErpEvent(
         }
 
     } catch (error) {
-        console.error(
-            "[ERP Events] 이벤트 처리 오류:",
-            error
-        );
+        logInfrastructure("events.handlerError", "error", "[ERP Events] 이벤트 처리 오류", { module: "EVENTS" }, error);
     }
 }
 
@@ -521,9 +520,7 @@ function refreshUsersAfterSubscriptionRecovery(): void {
     globalForEvents.erpEventRecoveryRequired =
         false;
 
-    console.info(
-        "[ERP Events] Redis 구독 복구 이후 사용자 권한 갱신 요청 완료"
-    );
+    logInfrastructure("events.recovery", "info", "[ERP Events] Redis 구독 복구 이후 사용자 권한 갱신 요청 완료", { module: "EVENTS" });
 }
 
 /**
@@ -690,7 +687,7 @@ export async function initializeErpEventSubscriber():
                  */
                 await subscribeRedisChannel(
                     ERP_EVENT_CHANNEL,
-                    handleErpEvent
+                    (message, channel) => runWithoutRequestContext(() => handleErpEvent(message, channel))
                 );
 
                 /**
@@ -704,9 +701,7 @@ export async function initializeErpEventSubscriber():
                  */
                 clearErpEventSubscriptionRetry();
 
-                console.info(
-                    "[ERP Events] Redis 이벤트 채널 구독 완료"
-                );
+                logInfrastructure("events.subscribeReady", "info", "[ERP Events] Redis 이벤트 채널 구독 완료", { module: "EVENTS" });
 
                 /**
                  * 최초 구독 실패 또는 연결 종료 이후
@@ -729,10 +724,7 @@ export async function initializeErpEventSubscriber():
                 globalForEvents.erpEventRecoveryRequired =
                     true;
 
-                console.error(
-                    "[ERP Events] Redis 이벤트 채널 구독 실패:",
-                    error
-                );
+                logInfrastructure("events.subscribeError", "error", "[ERP Events] Redis 이벤트 채널 구독 실패", { module: "EVENTS" }, error);
 
                 /**
                  * 일정 시간 이후 구독 초기화 재시도
@@ -782,10 +774,18 @@ export async function publishErpEvent(
     }
 
     // Redis 이벤트 발행
-    return publishRedisMessage(
+    const receiverCount = await publishRedisMessage(
         ERP_EVENT_CHANNEL,
         JSON.stringify(event)
     );
+
+    // 이벤트 유형만 남기고 수신자 목록 및 데이터 본문은 기록하지 않습니다.
+    logger.debug("ERP 이벤트 발행 완료", {
+        module: "EVENTS",
+        operation: event.type,
+    });
+
+    return receiverCount;
 }
 
 /**
@@ -833,10 +833,7 @@ export async function publishPermissionChangedEvent(
          * 이미 완료된 DB 변경 작업의 실패로
          * 이어지지 않도록 처리한다.
          */
-        console.error(
-            "[ERP Events] 권한 변경 이벤트 발행 실패:",
-            error
-        );
+        logger.error("[ERP Events] 권한 변경 이벤트 발행 실패", error, { module: "EVENTS" });
     }
 }
 
@@ -883,10 +880,7 @@ export async function publishScheduleChangedEvent(
          * 이벤트 발행 실패가 이미 완료된
          * DB 변경 작업의 실패로 이어지지 않도록 한다.
          */
-        console.error(
-            "[ERP Events] 일정 변경 이벤트 발행 실패:",
-            error
-        );
+        logger.error("[ERP Events] 일정 변경 이벤트 발행 실패", error, { module: "EVENTS" });
     }
 }
 
@@ -927,9 +921,7 @@ export async function publishAuthInvalidatedEvent(
         !isValidUserId(userId) ||
         !isValidAuthVersion(authVersion)
     ) {
-        console.error(
-            "[ERP Events] 유효하지 않은 인증 무효화 대상입니다."
-        );
+        logger.error("[ERP Events] 유효하지 않은 인증 무효화 대상입니다.", undefined, { module: "EVENTS" });
 
         return;
     }
@@ -968,10 +960,7 @@ export async function publishAuthInvalidatedEvent(
          * 다른 서버의 SSE 연결을 무효화할 수 있도록
          * Redis 이벤트 발행은 계속 수행합니다.
          */
-        console.error(
-            "[ERP Events] 로컬 SSE 인증 무효화 실패:",
-            error
-        );
+        logger.error("[ERP Events] 로컬 SSE 인증 무효화 실패", error, { module: "EVENTS" });
     }
 
     try {
@@ -1016,10 +1005,7 @@ export async function publishAuthInvalidatedEvent(
          * 주기적인 인증 상태 확인을 통해
          * 기존 인증의 유효성을 다시 확인합니다.
          */
-        console.error(
-            "[ERP Events] Redis 인증 무효화 이벤트 발행 실패:",
-            error
-        );
+        logger.error("[ERP Events] Redis 인증 무효화 이벤트 발행 실패", error, { module: "EVENTS" });
     }
 }
 
@@ -1043,7 +1029,7 @@ export async function publishNotificationChangedEvent(
                 data,
             });
         } catch (error) {
-            console.error("[ERP Events] 알림 변경 이벤트 발행 실패:", error);
+            logger.error("[ERP Events] 알림 변경 이벤트 발행 실패", error, { module: "EVENTS" });
             // 연결 장애 상태에서 나머지 배치까지 연속 대기하지 않는다.
             // DB에 저장된 알림은 재연결 또는 주기적인 조회로 복구한다.
             return;

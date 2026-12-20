@@ -6,6 +6,9 @@ import {
     getPermissionConfigurationUsers,
 } from "@/features/permissions/configuration/user-service";
 
+import { withRequestLogging } from "@/lib/logging/request-logger";
+import { logger } from "@/lib/logging/logger";
+
 /**
  * 사용자별 예외 권한 설정 대상 목록 조회
  *
@@ -19,7 +22,7 @@ import {
  * - 사원, 부서 및 역할 정보 포함
  * - 사용자별 예외 권한 설정 여부 포함
  */
-export async function GET() {
+async function handleGET() {
 
     try {
 
@@ -107,10 +110,7 @@ export async function GET() {
         /**
          * 기타 서버 오류 처리
          */
-        console.error(
-            "사용자별 예외 권한 설정 대상 목록 조회 실패:",
-            error
-        );
+        logger.error("사용자별 예외 권한 설정 대상 목록 조회 실패", error, { module: "PERMISSIONS" });
 
         return NextResponse.json(
             {
@@ -123,3 +123,10 @@ export async function GET() {
         );
     }
 }
+
+/** 기존 Route Handler를 공통 요청 추적 경계로 연결합니다. */
+export const GET = withRequestLogging(
+    "GET",
+    "/api/permissions/users",
+    handleGET
+);

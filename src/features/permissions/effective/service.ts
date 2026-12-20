@@ -14,6 +14,8 @@ import {
     SCHEDULE_PERMISSION_CODES,
 } from "@/features/schedules/schedule-policy";
 
+import { withServiceLogging } from "@/lib/logging/service-logger";
+
 /**
  * 사용자의 유효 권한 목록 조회
  *
@@ -29,7 +31,7 @@ import {
  * @param db - DB 조회 객체 또는 트랜잭션 객체
  * @returns 사용자의 유효 권한 목록
  */
-export async function getEffectiveRoles(
+async function getEffectiveRoles(
     userId: number,
     db: Prisma.TransactionClient = prisma
 ) {
@@ -193,7 +195,7 @@ export interface EffectivePermissions {
  * @param db - DB 조회 객체 또는 트랜잭션 객체
  * @returns 사용자의 최종 접근 권한 정보
  */
-export async function getEffectivePermissions(
+async function getEffectivePermissions(
     userId: number,
     db: Prisma.TransactionClient = prisma
 ): Promise<EffectivePermissions> {
@@ -805,3 +807,18 @@ export async function getEffectivePermissions(
         sidebarMenus,
     };
 }
+
+/** 외부 서비스 호출에 공통 실행 시간 추적을 적용합니다. */
+const tracedGetEffectiveRoles = withServiceLogging(
+    "PERMISSIONS",
+    "getEffectiveRoles",
+    getEffectiveRoles
+);
+export { tracedGetEffectiveRoles as getEffectiveRoles };
+
+const tracedGetEffectivePermissions = withServiceLogging(
+    "PERMISSIONS",
+    "getEffectivePermissions",
+    getEffectivePermissions
+);
+export { tracedGetEffectivePermissions as getEffectivePermissions };

@@ -7,6 +7,9 @@ import {
 import { requirePermission } from "@/lib/permissions/api-permission";
 import { publishPermissionChangedEvent } from "@/lib/events/event-bus";
 
+import { withRequestLogging } from "@/lib/logging/request-logger";
+import { logger } from "@/lib/logging/logger";
+
 /**
  * 사용자별 보유 권한 조회
  *
@@ -19,7 +22,7 @@ import { publishPermissionChangedEvent } from "@/lib/events/event-bus";
  * - 상속받은 권한 제외
  * - 비활성 권한도 조회 대상에 포함
  */
-export async function GET(
+async function handleGET(
     _request: Request,
     context: { params: Promise<{ id: string }> }
 ) {
@@ -73,10 +76,7 @@ export async function GET(
             );
         }
 
-        console.error(
-            "사용자별 보유 권한 조회 실패:",
-            error
-        );
+        logger.error("사용자별 보유 권한 조회 실패", error, { module: "USERS" });
 
         return NextResponse.json(
             {
@@ -98,7 +98,7 @@ export async function GET(
  * - ADMIN 권한 부여 및 ADMIN 대상 변경은 서비스에서 별도 검증
  * - 권한 부여 완료 후 실시간 권한 변경 이벤트 발행
  */
-export async function POST(
+async function handlePOST(
     request: Request,
     context: { params: Promise<{ id: string }> }
 ) {
@@ -278,7 +278,7 @@ export async function POST(
                     );
 
                 case "ADMIN_ROLE_NOT_FOUND":
-                    console.error("ADMIN 시스템 권한 설정 오류:", error);
+                    logger.error("ADMIN 시스템 권한 설정 오류", error, { module: "USERS" });
 
                     return NextResponse.json(
                         {
@@ -302,7 +302,7 @@ export async function POST(
         /**
          * 기타 사용자 권한 부여 오류 처리
          */
-        console.error("사용자 권한 부여 실패:", error);
+        logger.error("사용자 권한 부여 실패", error, { module: "USERS" });
 
         return NextResponse.json(
             {
@@ -326,7 +326,7 @@ export async function POST(
  * - 전체 변경을 하나의 트랜잭션으로 처리
  * - 실제 변경 사항이 존재하는 경우 실시간 권한 변경 이벤트 발행
  */
-export async function PUT(
+async function handlePUT(
     request: Request,
     context: { params: Promise<{ id: string }> }
 ) {
@@ -559,7 +559,7 @@ export async function PUT(
             }
         }
 
-        console.error("사용자 권한 일괄 저장 실패:", error);
+        logger.error("사용자 권한 일괄 저장 실패", error, { module: "USERS" });
 
         return NextResponse.json(
             {
@@ -570,3 +570,22 @@ export async function PUT(
         );
     }
 }
+
+/** 기존 Route Handler를 공통 요청 추적 경계로 연결합니다. */
+export const GET = withRequestLogging(
+    "GET",
+    "/api/users/[id]/roles",
+    handleGET
+);
+
+export const POST = withRequestLogging(
+    "POST",
+    "/api/users/[id]/roles",
+    handlePOST
+);
+
+export const PUT = withRequestLogging(
+    "PUT",
+    "/api/users/[id]/roles",
+    handlePUT
+);

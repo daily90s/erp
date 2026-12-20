@@ -3,6 +3,9 @@ import { removeUserRole } from "@/features/user-roles/service";
 import { requirePermission } from "@/lib/permissions/api-permission";
 import { publishPermissionChangedEvent } from "@/lib/events/event-bus";
 
+import { withRequestLogging } from "@/lib/logging/request-logger";
+import { logger } from "@/lib/logging/logger";
+
 /**
  * 사용자 권한 해제
  * DELETE /api/users/{id}/roles/{roleId}
@@ -15,7 +18,7 @@ import { publishPermissionChangedEvent } from "@/lib/events/event-bus";
  * - 마지막 활성 ADMIN 권한 해제 금지
  * - 권한 해제 완료 후 실시간 권한 변경 이벤트 발행
  */
-export async function DELETE(
+async function handleDELETE(
     _request: Request,
     context: {
         params: Promise<{ id: string; roleId: string }>;
@@ -172,7 +175,7 @@ export async function DELETE(
                     );
 
                 case "ADMIN_ROLE_NOT_FOUND":
-                    console.error("ADMIN 시스템 권한 설정 오류:", error);
+                    logger.error("ADMIN 시스템 권한 설정 오류", error, { module: "USERS" });
 
                     return NextResponse.json(
                         {
@@ -207,7 +210,7 @@ export async function DELETE(
         /**
          * 기타 사용자 권한 해제 오류 처리
          */
-        console.error("사용자 권한 해제 실패:", error);
+        logger.error("사용자 권한 해제 실패", error, { module: "USERS" });
 
         return NextResponse.json(
             {
@@ -218,3 +221,10 @@ export async function DELETE(
         );
     }
 }
+
+/** 기존 Route Handler를 공통 요청 추적 경계로 연결합니다. */
+export const DELETE = withRequestLogging(
+    "DELETE",
+    "/api/users/[id]/roles/[roleId]",
+    handleDELETE
+);

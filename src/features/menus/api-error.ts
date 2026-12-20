@@ -5,6 +5,8 @@ import {
     MenuServiceError,
 } from "@/features/menus/service";
 
+import { logger } from "@/lib/logging/logger";
+
 /**
  * 메뉴 관리 API 공통 오류 응답
  */
@@ -105,7 +107,7 @@ export function handleMenuApiError(
      *
      * 내부 오류 정보는 서버 콘솔에만 기록합니다.
      */
-    console.error(defaultMessage, error);
+    logger.error("MENUS 처리 오류", error, { module: "MENUS" });
 
     return NextResponse.json(
         {

@@ -15,6 +15,9 @@ import {
 import { Prisma } from "@/generated/prisma/client";
 import { requirePermission } from "@/lib/permissions/api-permission";
 
+import { withRequestLogging } from "@/lib/logging/request-logger";
+import { logger } from "@/lib/logging/logger";
+
 /**
  * 부서 정보 수정 API
  *
@@ -26,7 +29,7 @@ import { requirePermission } from "@/lib/permissions/api-permission";
  * @param context - URL에서 전달된 부서 ID
  * @returns 수정된 부서 정보
  */
-export async function PUT(
+async function handlePUT(
     request: Request,
     context: { params: Promise<{ id: string }> }
 ) {
@@ -119,7 +122,7 @@ export async function PUT(
             return NextResponse.json({ success: false, message: error.message, code: error.code }, { status: error.status });
         }
         // 부서 수정 오류 기록
-        console.error("부서 수정 오류:", error);
+        logger.error("부서 수정 오류", error, { module: "DEPARTMENTS" });
 
         // Prisma 오류 처리
         if (error instanceof Prisma.PrismaClientKnownRequestError) {
@@ -174,7 +177,7 @@ export async function PUT(
  * @param context - URL에서 전달된 부서 ID
  * @returns 삭제된 부서 정보
  */
-export async function DELETE(
+async function handleDELETE(
     request: Request,
     context: { params: Promise<{ id: string }> }
 ) {
@@ -223,7 +226,7 @@ export async function DELETE(
             return NextResponse.json({ success: false, message: error.message, code: error.code }, { status: error.status });
         }
         // 부서 삭제 오류 기록
-        console.error("부서 삭제 오류:", error);
+        logger.error("부서 삭제 오류", error, { module: "DEPARTMENTS" });
 
         // Prisma 오류 처리
         if (error instanceof Prisma.PrismaClientKnownRequestError) {
@@ -266,3 +269,16 @@ export async function DELETE(
         );
     }
 }
+
+/** 기존 Route Handler를 공통 요청 추적 경계로 연결합니다. */
+export const PUT = withRequestLogging(
+    "PUT",
+    "/api/departments/[id]",
+    handlePUT
+);
+
+export const DELETE = withRequestLogging(
+    "DELETE",
+    "/api/departments/[id]",
+    handleDELETE
+);

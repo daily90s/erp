@@ -18,6 +18,9 @@ import {
     requireBasicReadPermission,
 } from "@/lib/permissions/api-permission";
 
+import { withRequestLogging } from "@/lib/logging/request-logger";
+import { logger } from "@/lib/logging/logger";
+
 /**
  * 사원 목록 조회 API
  *
@@ -35,7 +38,7 @@ import {
  * @param request - HTTP 요청 객체
  * @returns 사원 목록 조회 결과
  */
-export async function GET(request: Request) {
+async function handleGET(request: Request) {
 
     try {
 
@@ -132,7 +135,7 @@ export async function GET(request: Request) {
         }
 
         // 사원 목록 조회 오류 기록
-        console.error("사원 목록 조회 오류:", error);
+        logger.error("사원 목록 조회 오류", error, { module: "EMPLOYEES" });
 
         return NextResponse.json(
             {
@@ -154,7 +157,7 @@ export async function GET(request: Request) {
  * @param request - HTTP 요청 객체
  * @returns 등록된 사원 정보
  */
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
 
     try {
 
@@ -278,7 +281,7 @@ export async function POST(request: Request) {
         }
 
         // 사원 등록 오류 기록
-        console.error("사원 등록 오류:", error);
+        logger.error("사원 등록 오류", error, { module: "EMPLOYEES" });
 
         // Prisma 오류 처리
         if (
@@ -323,3 +326,16 @@ export async function POST(request: Request) {
         );
     }
 }
+
+/** 기존 Route Handler를 공통 요청 추적 경계로 연결합니다. */
+export const GET = withRequestLogging(
+    "GET",
+    "/api/employees",
+    handleGET
+);
+
+export const POST = withRequestLogging(
+    "POST",
+    "/api/employees",
+    handlePOST
+);

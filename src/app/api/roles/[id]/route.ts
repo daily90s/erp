@@ -7,6 +7,9 @@ import {
 import { requirePermission } from "@/lib/permissions/api-permission";
 import { publishPermissionChangedEvent } from "@/lib/events/event-bus";
 
+import { withRequestLogging } from "@/lib/logging/request-logger";
+import { logger } from "@/lib/logging/logger";
+
 /**
  * 권한 상세 정보 조회
  *
@@ -16,7 +19,7 @@ import { publishPermissionChangedEvent } from "@/lib/events/event-bus";
  * - 권한 조회 권한 필요
  * - 기본 USER 권한 조회 제외
  */
-export async function GET(
+async function handleGET(
     request: Request,
     context: { params: Promise<{ id: string }> }
 ) {
@@ -75,7 +78,7 @@ export async function GET(
             data: role,
         });
     } catch (error) {
-        console.error("권한 상세 조회 실패:", error);
+        logger.error("권한 상세 조회 실패", error, { module: "ROLES" });
 
         return NextResponse.json(
             {
@@ -103,7 +106,7 @@ export async function GET(
  * - 트랜잭션 완료 이후 실시간 권한 변경 이벤트 발행
  * - 기존 API 응답 구조 유지
  */
-export async function PUT(
+async function handlePUT(
     request: Request,
     context: { params: Promise<{ id: string }> }
 ) {
@@ -450,7 +453,7 @@ export async function PUT(
         /**
          * 기타 권한 수정 오류 처리
          */
-        console.error("권한 수정 실패:", error);
+        logger.error("권한 수정 실패", error, { module: "ROLES" });
 
         return NextResponse.json(
             {
@@ -473,7 +476,7 @@ export async function PUT(
  * - 사용 중인 권한 삭제 금지
  * - 다른 권한에서 상속 중인 권한 삭제 금지
  */
-export async function DELETE(
+async function handleDELETE(
     _request: Request,
     context: { params: Promise<{ id: string }> }
 ) {
@@ -650,7 +653,7 @@ export async function DELETE(
         /**
          * 기타 권한 삭제 오류 처리
          */
-        console.error("권한 삭제 실패:", error);
+        logger.error("권한 삭제 실패", error, { module: "ROLES" });
 
         return NextResponse.json(
             {
@@ -661,3 +664,22 @@ export async function DELETE(
         );
     }
 }
+
+/** 기존 Route Handler를 공통 요청 추적 경계로 연결합니다. */
+export const GET = withRequestLogging(
+    "GET",
+    "/api/roles/[id]",
+    handleGET
+);
+
+export const PUT = withRequestLogging(
+    "PUT",
+    "/api/roles/[id]",
+    handlePUT
+);
+
+export const DELETE = withRequestLogging(
+    "DELETE",
+    "/api/roles/[id]",
+    handleDELETE
+);

@@ -23,6 +23,8 @@ import type {
     FavoriteMenuInput,
 } from "@/features/favorite-menus/types";
 
+import { withServiceLogging } from "@/lib/logging/service-logger";
+
 /**
  * 공통 API 인증을 통과한 사용자 정보
  */
@@ -105,7 +107,7 @@ function getAvailableMenus(
  * 접근 권한이 회수되거나 비활성화된 메뉴는 표시하지 않는다.
  * 조회 과정에서 기존 저장 설정을 삭제하지 않는다.
  */
-export async function getFavoriteMenus(
+async function getFavoriteMenus(
     userId: number,
     effectivePermissions: EffectivePermissions,
 ): Promise<FavoriteMenuResult> {
@@ -223,7 +225,7 @@ async function getSavePermissions(
  * 기존 등록 정보는 보존하며 순번 변경 시 수정 정보를 기록한다.
  * 전체 목록 변경은 하나의 트랜잭션으로 처리한다.
  */
-export async function saveFavoriteMenus(
+async function saveFavoriteMenus(
     authenticatedUser: AuthenticatedUser,
     input: FavoriteMenuInput,
 ): Promise<FavoriteMenuResult> {
@@ -332,3 +334,18 @@ export async function saveFavoriteMenus(
         };
     });
 }
+
+/** 외부 서비스 호출에 공통 실행 시간 추적을 적용합니다. */
+const tracedGetFavoriteMenus = withServiceLogging(
+    "FAVORITE_MENUS",
+    "getFavoriteMenus",
+    getFavoriteMenus
+);
+export { tracedGetFavoriteMenus as getFavoriteMenus };
+
+const tracedSaveFavoriteMenus = withServiceLogging(
+    "FAVORITE_MENUS",
+    "saveFavoriteMenus",
+    saveFavoriteMenus
+);
+export { tracedSaveFavoriteMenus as saveFavoriteMenus };

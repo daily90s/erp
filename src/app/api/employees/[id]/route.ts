@@ -13,6 +13,9 @@ import {
     requireAnyPermission,
 } from "@/lib/permissions/api-permission";
 
+import { withRequestLogging } from "@/lib/logging/request-logger";
+import { logger } from "@/lib/logging/logger";
+
 /**
  * 사원 수정 API
  *
@@ -24,7 +27,7 @@ import {
  * @param request - HTTP 요청 객체
  * @param context - 사원 ID를 포함한 경로 파라미터
  */
-export async function PUT(
+async function handlePUT(
     request: Request,
     context: { params: Promise<{ id: string }> }
 ) {
@@ -198,7 +201,7 @@ export async function PUT(
         if (error instanceof EmployeeServiceError) {
             return NextResponse.json({ success: false, message: error.message }, { status: error.status });
         }
-        console.error("사원 수정 오류:", error);
+        logger.error("사원 수정 오류", error, { module: "EMPLOYEES" });
 
         // Service 개인정보 수정 권한 위반 처리
         if (
@@ -267,7 +270,7 @@ export async function PUT(
  * @param context - URL에서 전달된 사원 ID
  * @returns 삭제 결과
  */
-export async function DELETE(
+async function handleDELETE(
     request: Request,
     context: { params: Promise<{ id: string }> }
 ) {
@@ -315,7 +318,7 @@ export async function DELETE(
         if (error instanceof EmployeeServiceError) {
             return NextResponse.json({ success: false, message: error.message }, { status: error.status });
         }
-        console.error("사원 삭제 오류:", error);
+        logger.error("사원 삭제 오류", error, { module: "EMPLOYEES" });
 
         // Prisma 오류 처리
         if (error instanceof Prisma.PrismaClientKnownRequestError) {
@@ -349,3 +352,16 @@ export async function DELETE(
         );
     }
 }
+
+/** 기존 Route Handler를 공통 요청 추적 경계로 연결합니다. */
+export const PUT = withRequestLogging(
+    "PUT",
+    "/api/employees/[id]",
+    handlePUT
+);
+
+export const DELETE = withRequestLogging(
+    "DELETE",
+    "/api/employees/[id]",
+    handleDELETE
+);

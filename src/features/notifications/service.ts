@@ -31,6 +31,8 @@ import {
     NotificationError,
 } from "./validation";
 
+import { withServiceLogging } from "@/lib/logging/service-logger";
+
 /** 조회에 필요한 필드만 선택하여 사용자/감사 정보의 불필요한 노출을 막는다. */
 const RECIPIENT_SELECT = {
     notification_id: true,
@@ -72,7 +74,7 @@ function toNotificationItem(row: RecipientRow): NotificationItem {
  *
  * 수신 대상의 업무 권한은 호출하는 업무 서비스에서 확인해야 합니다.
  */
-export async function createNotificationInTransaction(
+async function createNotificationInTransaction(
     tx: Prisma.TransactionClient,
     input: CreateNotificationInput
 ): Promise<CreatedNotificationResult> {
@@ -189,7 +191,7 @@ export async function createNotificationInTransaction(
  * Redis에는 저장된 알림의 ID 및 변경 사실만 전달하며,
  * Redis 장애가 발생해도 이미 완료된 DB 저장은 유지됩니다.
  */
-export async function publishCreatedNotification(
+async function publishCreatedNotification(
     result: CreatedNotificationResult
 ): Promise<void> {
 
@@ -212,7 +214,7 @@ export async function publishCreatedNotification(
  * 이미 시작된 업무 트랜잭션과 함께 저장해야 하는 경우에는
  * createNotificationInTransaction을 사용해야 합니다.
  */
-export async function createNotification(
+async function createNotification(
     input: CreateNotificationInput
 ): Promise<number> {
 
@@ -235,7 +237,7 @@ export async function createNotification(
  * 복합 인덱스에 맞춰 user_id 및 notification_id를 기준으로 조회한다.
  * 전체 미읽음 개수 및 최신 미읽음은 페이지와 독립적으로 반환한다.
  */
-export async function getNotifications(
+async function getNotifications(
     userId: number,
     cursor: number | null = null,
     limit: number = NOTIFICATION_SETTINGS.PAGE_SIZE,
@@ -275,7 +277,7 @@ export async function getNotifications(
  * 인증된 사용자 ID를 UPDATE 조건에 포함하여 다른 사용자의 알림 조작을 차단한다.
  * 이미 읽은 알림은 최초 읽음 시각을 유지한다.
  */
-export async function readNotifications(
+async function readNotifications(
     actor: { userId: number; employeeId: number },
     input: NotificationReadInput,
 ): Promise<{ updatedCount: number }> {
@@ -319,3 +321,39 @@ export async function readNotifications(
     }
     return { updatedCount };
 }
+
+/** 외부 서비스 호출에 공통 실행 시간 추적을 적용합니다. */
+const tracedCreateNotificationInTransaction = withServiceLogging(
+    "NOTIFICATIONS",
+    "createNotificationInTransaction",
+    createNotificationInTransaction
+);
+export { tracedCreateNotificationInTransaction as createNotificationInTransaction };
+
+const tracedPublishCreatedNotification = withServiceLogging(
+    "NOTIFICATIONS",
+    "publishCreatedNotification",
+    publishCreatedNotification
+);
+export { tracedPublishCreatedNotification as publishCreatedNotification };
+
+const tracedCreateNotification = withServiceLogging(
+    "NOTIFICATIONS",
+    "createNotification",
+    createNotification
+);
+export { tracedCreateNotification as createNotification };
+
+const tracedGetNotifications = withServiceLogging(
+    "NOTIFICATIONS",
+    "getNotifications",
+    getNotifications
+);
+export { tracedGetNotifications as getNotifications };
+
+const tracedReadNotifications = withServiceLogging(
+    "NOTIFICATIONS",
+    "readNotifications",
+    readNotifications
+);
+export { tracedReadNotifications as readNotifications };

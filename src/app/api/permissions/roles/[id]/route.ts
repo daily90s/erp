@@ -8,6 +8,9 @@ import {
     saveRolePermissionConfiguration,
 } from "@/features/permissions/configuration/role-service";
 
+import { withRequestLogging } from "@/lib/logging/request-logger";
+import { logger } from "@/lib/logging/logger";
+
 /**
  * 역할별 상세 권한 설정 오류 처리
  *
@@ -108,10 +111,7 @@ function handleConfigurationError(
     /**
      * 기타 서버 오류 처리
      */
-    console.error(
-        fallbackMessage,
-        error
-    );
+    logger.error("PERMISSIONS 처리 오류", error, { module: "PERMISSIONS" });
 
     return NextResponse.json(
         {
@@ -148,7 +148,7 @@ function isValidRoleId(roleId: number): boolean {
  * - 직접 부여 및 상속 상세 권한 조회
  * - 시스템 메뉴 및 하위 메뉴 제외
  */
-export async function GET(
+async function handleGET(
     request: Request,
     context: { params: Promise<{ id: string }> }
 ) {
@@ -237,7 +237,7 @@ export async function GET(
  * - 트랜잭션을 통한 일괄 저장
  * - 저장 완료 후 실시간 권한 변경 이벤트 발행
  */
-export async function PUT(
+async function handlePUT(
     request: Request,
     context: { params: Promise<{ id: string }> }
 ) {
@@ -382,3 +382,16 @@ export async function PUT(
         );
     }
 }
+
+/** 기존 Route Handler를 공통 요청 추적 경계로 연결합니다. */
+export const GET = withRequestLogging(
+    "GET",
+    "/api/permissions/roles/[id]",
+    handleGET
+);
+
+export const PUT = withRequestLogging(
+    "PUT",
+    "/api/permissions/roles/[id]",
+    handlePUT
+);

@@ -12,30 +12,10 @@ export const SYSTEM_MANAGEMENT_MENU_CODES: ReadonlySet<string> =
     ]);
 
 /**
- * ADMIN 전용 메뉴 관리 보호 코드
- *
- * - 실제 ADMIN 시스템 역할을 기준으로 관리 보호 정책 적용
- * - 하위 메뉴에도 동일한 관리 보호 정책 적용
- * - 기존 메뉴 관리 및 권한 설정 관련 호출부에서 사용
- *
- * 주의:
- * 시스템 관리 부서 사용자의 메뉴 접근 자체를 제한하는
- * 용도로 사용하지 않습니다.
- *
- * 시스템 관리 메뉴 접근 권한은 별도의
- * 시스템 관리 권한 정책을 기준으로 판단합니다.
- */
-export const ADMIN_ONLY_MENU_CODES: ReadonlySet<string> =
-    new Set([
-        "ADMIN",
-        "ADMIN_ACCOUNT",
-    ]);
-
-/**
  * 비활성화할 수 없는 시스템 메뉴 코드
  *
  * - 시스템 운영에 필요한 필수 메뉴 보호
- * - ADMIN 전용 관리 보호 메뉴도 시스템 보호 대상에 포함
+ * - 계정 및 로그 관리 메뉴도 시스템 보호 대상에 포함
  */
 export const PROTECTED_MENU_CODES: ReadonlySet<string> =
     new Set([
@@ -46,12 +26,14 @@ export const PROTECTED_MENU_CODES: ReadonlySet<string> =
         "SYS_MENU_ACCESS",
         // 공통코드 업무 연동을 위한 보호 메뉴
         "SYS_COMMON_CODE",
+        // 시스템 로그 관리 메뉴 보호
+        "SYS_LOG",
         "SYS_PERMISSION",
         "SYS_PERMISSION_BUSINESS",
         "SYS_PERMISSION_DETAIL",
         "SYS_PERMISSION_USER",
         "SYS_PERMISSION_OVERRIDE",
-        ...ADMIN_ONLY_MENU_CODES,
+        "SYS_ACCOUNT",
     ]);
 
 /**
@@ -130,7 +112,7 @@ export function isMenuAvailable(
  * - 순환 참조 또는 잘못된 계층 관계는 보호 대상으로 처리
  * - 메뉴 활성 상태와 관계없이 계층 관계만 확인
  *
- * 시스템 관리 메뉴 및 ADMIN 전용 관리 보호 메뉴의
+ * 시스템 관리 메뉴의
  * 계층 탐색 로직을 공통으로 처리합니다.
  *
  * 메뉴 활성 상태는 isMenuAvailable()에서
@@ -229,70 +211,6 @@ export function getSystemManagementMenuIds(
     }
 
     return systemManagementMenuIds;
-}
-
-/**
- * ADMIN 전용 관리 보호 메뉴 여부 확인
- *
- * - 현재 메뉴 코드 확인
- * - 모든 상위 메뉴의 코드 확인
- * - ADMIN 전용 관리 보호 메뉴의 하위 메뉴에도 동일한 정책 적용
- * - 잘못된 계층 관계 및 순환 참조는 보호 대상으로 처리
- *
- * 기존 ADMIN 전용 메뉴의 관리 보호 정책을 유지합니다.
- *
- * 시스템 관리 부서 사용자의 메뉴 접근 여부는
- * 별도의 시스템 관리 권한 정책에서 판단합니다.
- *
- * 메뉴 활성 상태는 isMenuAvailable()에서
- * 별도로 확인합니다.
- */
-export function isAdminOnlyMenu(
-    menuId: number,
-    menuMap: ReadonlyMap<number, MenuHierarchyItem>
-): boolean {
-    return belongsTo(
-        menuId,
-        menuMap,
-        ADMIN_ONLY_MENU_CODES
-    );
-}
-
-/**
- * ADMIN 전용 관리 보호 메뉴 ID 목록 조회
- *
- * - ADMIN 전용 관리 보호 메뉴 포함
- * - 해당 메뉴의 모든 하위 메뉴 포함
- * - 메뉴 활성 및 비활성 상태와 관계없이 산출
- *
- * 기존 메뉴 관리 및 권한 설정 대상 제한에
- * 공통으로 사용합니다.
- */
-export function getAdminOnlyMenuIds(
-    menus: MenuHierarchyItem[]
-): Set<number> {
-    const menuMap = new Map(
-        menus.map((menu) => [
-            menu.menu_id,
-            menu,
-        ])
-    );
-
-    const adminOnlyMenuIds = new Set<number>();
-
-    for (const menu of menus) {
-
-        if (
-            isAdminOnlyMenu(
-                menu.menu_id,
-                menuMap
-            )
-        ) {
-            adminOnlyMenuIds.add(menu.menu_id);
-        }
-    }
-
-    return adminOnlyMenuIds;
 }
 
 /**

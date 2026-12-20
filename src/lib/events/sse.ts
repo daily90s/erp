@@ -3,6 +3,8 @@ import {
     type AuthInvalidatedEventData,
 } from "@/lib/events/types";
 
+import { logger } from "@/lib/logging/logger";
+
 /**
  * SSE 이벤트 데이터
  */
@@ -174,10 +176,7 @@ export function removeSseConnection(
         connection.onClose?.();
 
     } catch (error) {
-        console.error(
-            "[SSE] 연결 종료 콜백 처리 오류:",
-            error
-        );
+        logger.error("[SSE] 연결 종료 콜백 처리 오류", error, { module: "SSE" });
     }
 
     /**

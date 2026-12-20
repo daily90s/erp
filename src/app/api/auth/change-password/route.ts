@@ -7,6 +7,9 @@ import { changePassword } from "@/features/auth/password-change-service";
 import { publishAuthInvalidatedEvent } from "@/lib/events/event-bus";
 import { PASSWORD_VALIDATION_MESSAGE } from "@/lib/validation";
 
+import { withRequestLogging } from "@/lib/logging/request-logger";
+import { logger } from "@/lib/logging/logger";
+
 
 /**
  * 비밀번호 변경 API 공통 응답 헤더
@@ -131,9 +134,7 @@ function handlePasswordChangeError(
              * 클라이언트에 노출하지 않습니다.
              */
             case "PASSWORD_CHANGE_AUTH_VERSION_LIMIT":
-                console.error(
-                    "[Password Change API] 인증 버전 최대값 도달"
-                );
+                logger.error("[Password Change API] 인증 버전 최대값 도달", undefined, { module: "AUTH" });
 
                 return NextResponse.json(
                     {
@@ -158,12 +159,7 @@ function handlePasswordChangeError(
      * 상세한 시스템 오류 정보는
      * 클라이언트 응답에 포함하지 않습니다.
      */
-    console.error(
-        "[Password Change API] 비밀번호 변경 처리 오류:",
-        error instanceof Error
-            ? error.name
-            : "UnknownError"
-    );
+    logger.error("[Password Change API] 비밀번호 변경 처리 오류", error, { module: "AUTH" });
 
     return NextResponse.json(
         {
@@ -201,7 +197,7 @@ function handlePasswordChangeError(
  *
  * 인증된 사용자는 자신의 비밀번호만 변경할 수 있습니다.
  */
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
     try {
 
         /**
@@ -488,12 +484,7 @@ export async function POST(request: NextRequest) {
             );
 
         } catch (error) {
-            console.error(
-                "[Password Change API] 인증 무효화 이벤트 처리 오류:",
-                error instanceof Error
-                    ? error.name
-                    : "UnknownError"
-            );
+            logger.error("[Password Change API] 인증 무효화 이벤트 처리 오류", error, { module: "AUTH" });
         }
 
         /**
@@ -556,3 +547,10 @@ export async function POST(request: NextRequest) {
         return handlePasswordChangeError(error);
     }
 }
+
+/** 기존 Route Handler를 공통 요청 추적 경계로 연결합니다. */
+export const POST = withRequestLogging(
+    "POST",
+    "/api/auth/change-password",
+    handlePOST
+);

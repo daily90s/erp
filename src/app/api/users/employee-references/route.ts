@@ -8,6 +8,9 @@ import {
     getUnregisteredEmployeeReferences,
 } from "@/features/employees/service";
 
+import { withRequestLogging } from "@/lib/logging/request-logger";
+import { logger } from "@/lib/logging/logger";
+
 /**
  * 사용자 계정 등록 가능 사원 목록 조회 API
  *
@@ -19,7 +22,7 @@ import {
  * - 개인정보 및 사용자 계정 정보 제외
  * - 사원 관리 메뉴의 활성 상태와 독립적으로 처리
  */
-export async function GET() {
+async function handleGET() {
 
     try {
 
@@ -49,10 +52,7 @@ export async function GET() {
 
     } catch (error) {
 
-        console.error(
-            "사용자 등록 가능 사원 조회 오류:",
-            error
-        );
+        logger.error("사용자 등록 가능 사원 조회 오류", error, { module: "USERS" });
 
         return NextResponse.json(
             {
@@ -63,3 +63,10 @@ export async function GET() {
         );
     }
 }
+
+/** 기존 Route Handler를 공통 요청 추적 경계로 연결합니다. */
+export const GET = withRequestLogging(
+    "GET",
+    "/api/users/employee-references",
+    handleGET
+);

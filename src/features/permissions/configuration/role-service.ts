@@ -21,6 +21,8 @@ import type {
     RolePermissionConfiguration,
 } from "@/features/permissions/configuration/types";
 
+import { withServiceLogging } from "@/lib/logging/service-logger";
+
 /**
  * 상세 권한 설정 요청자 검증
  *
@@ -28,7 +30,7 @@ import type {
  * - ADMIN 또는 활성 시스템 관리 부서 소속 확인
  * - 감사 정보에 사용할 사원 ID 반환
  */
-export async function validatePermissionConfigurationAdmin(
+async function validatePermissionConfigurationAdmin(
     currentUserId: number,
     db: Prisma.TransactionClient = prisma
 ): Promise<number> {
@@ -62,7 +64,7 @@ export async function validatePermissionConfigurationAdmin(
 /**
  * 상세 권한 설정용 역할 정보 조회
  */
-export async function getPermissionConfigurationRoles(
+async function getPermissionConfigurationRoles(
     currentUserId: number
 ): Promise<PermissionRoleItem[]> {
 
@@ -117,7 +119,7 @@ export async function getPermissionConfigurationRoles(
  * - ADMIN 상속 제외
  * - 중복 및 순환 참조 방지
  */
-export async function getConfigurationRoleIds(
+async function getConfigurationRoleIds(
     initialRoleIds: number[],
     db: Prisma.TransactionClient = prisma
 ): Promise<number[]> {
@@ -206,7 +208,7 @@ export async function getConfigurationRoleIds(
  * 역할별 상세 권한 설정과
  * 사용자별 예외 권한 설정에서 공통 사용합니다.
  */
-export async function getPermissionConfigurationData(
+async function getPermissionConfigurationData(
     roleIds: number[],
     db: Prisma.TransactionClient = prisma
 ) {
@@ -608,7 +610,7 @@ async function getRolePermissionConfigurationWithDb(
 /**
  * 역할별 상세 권한 설정 조회
  */
-export async function getRolePermissionConfiguration(
+async function getRolePermissionConfiguration(
     roleId: number,
     currentUserId: number
 ): Promise<RolePermissionConfiguration> {
@@ -687,7 +689,7 @@ export function validatePermissionConfigurationChanges(
  * - 실시간 권한 변경 이벤트 발행 대상 반환
  * - 하나라도 실패하면 전체 롤백
  */
-export async function saveRolePermissionConfiguration(
+async function saveRolePermissionConfiguration(
     roleId: number,
     changes: PermissionConfigurationChange[],
     currentUserId: number
@@ -886,3 +888,46 @@ export async function saveRolePermissionConfiguration(
         timeout: 30000,
     });
 }
+
+/** 외부 서비스 호출에 공통 실행 시간 추적을 적용합니다. */
+const tracedValidatePermissionConfigurationAdmin = withServiceLogging(
+    "PERMISSIONS",
+    "validatePermissionConfigurationAdmin",
+    validatePermissionConfigurationAdmin
+);
+export { tracedValidatePermissionConfigurationAdmin as validatePermissionConfigurationAdmin };
+
+const tracedGetPermissionConfigurationRoles = withServiceLogging(
+    "PERMISSIONS",
+    "getPermissionConfigurationRoles",
+    getPermissionConfigurationRoles
+);
+export { tracedGetPermissionConfigurationRoles as getPermissionConfigurationRoles };
+
+const tracedGetConfigurationRoleIds = withServiceLogging(
+    "PERMISSIONS",
+    "getConfigurationRoleIds",
+    getConfigurationRoleIds
+);
+export { tracedGetConfigurationRoleIds as getConfigurationRoleIds };
+
+const tracedGetPermissionConfigurationData = withServiceLogging(
+    "PERMISSIONS",
+    "getPermissionConfigurationData",
+    getPermissionConfigurationData
+);
+export { tracedGetPermissionConfigurationData as getPermissionConfigurationData };
+
+const tracedGetRolePermissionConfiguration = withServiceLogging(
+    "PERMISSIONS",
+    "getRolePermissionConfiguration",
+    getRolePermissionConfiguration
+);
+export { tracedGetRolePermissionConfiguration as getRolePermissionConfiguration };
+
+const tracedSaveRolePermissionConfiguration = withServiceLogging(
+    "PERMISSIONS",
+    "saveRolePermissionConfiguration",
+    saveRolePermissionConfiguration
+);
+export { tracedSaveRolePermissionConfiguration as saveRolePermissionConfiguration };

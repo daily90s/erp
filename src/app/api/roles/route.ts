@@ -5,6 +5,9 @@ import {
 } from "@/features/roles/service";
 import { requirePermission } from "@/lib/permissions/api-permission";
 
+import { withRequestLogging } from "@/lib/logging/request-logger";
+import { logger } from "@/lib/logging/logger";
+
 /**
  * 권한 목록 조회
  * GET /api/roles
@@ -12,7 +15,7 @@ import { requirePermission } from "@/lib/permissions/api-permission";
  * - 로그인 인증 필요
  * - 권한 목록 조회 권한 필요
  */
-export async function GET() {
+async function handleGET() {
     try {
         /**
          * 공통 인증 및 권한 목록 조회 검사
@@ -40,7 +43,7 @@ export async function GET() {
             data: roles,
         });
     } catch (error) {
-        console.error("권한 목록 조회 실패:", error);
+        logger.error("권한 목록 조회 실패", error, { module: "ROLES" });
 
         return NextResponse.json(
             {
@@ -62,7 +65,7 @@ export async function GET() {
  * - 시스템 권한 코드 사용 금지
  * - 기본 USER 권한 자동 상속
  */
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
     try {
         /**
          * 공통 인증 및 권한 등록 검사
@@ -316,10 +319,7 @@ export async function POST(request: Request) {
                     );
 
                 case "DEFAULT_ROLE_NOT_AVAILABLE":
-                    console.error(
-                        "기본 USER 권한 설정 오류:",
-                        error
-                    );
+                    logger.error("기본 USER 권한 설정 오류", error, { module: "ROLES" });
 
                     return NextResponse.json(
                         {
@@ -334,7 +334,7 @@ export async function POST(request: Request) {
         /**
          * 기타 권한 등록 오류 처리
          */
-        console.error("권한 등록 실패:", error);
+        logger.error("권한 등록 실패", error, { module: "ROLES" });
 
         return NextResponse.json(
             {
@@ -345,3 +345,16 @@ export async function POST(request: Request) {
         );
     }
 }
+
+/** 기존 Route Handler를 공통 요청 추적 경계로 연결합니다. */
+export const GET = withRequestLogging(
+    "GET",
+    "/api/roles",
+    handleGET
+);
+
+export const POST = withRequestLogging(
+    "POST",
+    "/api/roles",
+    handlePOST
+);

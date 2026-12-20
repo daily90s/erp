@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 
+import { withRequestLogging } from "@/lib/logging/request-logger";
+
 /**
  * 로그아웃 API
  *
@@ -10,7 +12,7 @@ import { NextResponse } from "next/server";
  * - 강제 비밀번호 변경 인증 쿠키 제거
  * - 회원가입 본인인증 세션 쿠키 제거
  */
-export async function POST() {
+async function handlePOST() {
 
     const response = NextResponse.json({
         success: true,
@@ -42,3 +44,10 @@ export async function POST() {
 
     return response;
 }
+
+/** 기존 Route Handler를 공통 요청 추적 경계로 연결합니다. */
+export const POST = withRequestLogging(
+    "POST",
+    "/api/auth/logout",
+    handlePOST
+);

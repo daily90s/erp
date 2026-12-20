@@ -6,6 +6,8 @@ import {
 } from "@/lib/validation";
 import { LOGIN_LOCK_RESET } from "@/features/auth/account-lock-policy";
 
+import { withServiceLogging } from "@/lib/logging/service-logger";
+
 /**
  * 로그인 사용자 비밀번호 변경
  *
@@ -37,7 +39,7 @@ import { LOGIN_LOCK_RESET } from "@/features/auth/account-lock-policy";
  * @param newPassword 새로운 비밀번호
  * @returns 변경된 사용자 ID 및 새로운 인증 버전
  */
-export async function changePassword(
+async function changePassword(
     userId: number,
     authVersion: number,
     currentPassword: string,
@@ -302,3 +304,11 @@ export async function changePassword(
         authVersion: authVersion + 1,
     };
 }
+
+/** 외부 서비스 호출에 공통 실행 시간 추적을 적용합니다. */
+const tracedChangePassword = withServiceLogging(
+    "AUTH",
+    "changePassword",
+    changePassword
+);
+export { tracedChangePassword as changePassword };

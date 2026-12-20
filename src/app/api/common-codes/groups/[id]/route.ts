@@ -16,6 +16,8 @@ import {
     validatePathId,
 } from "@/features/common-codes/validation";
 
+import { withRequestLogging } from "@/lib/logging/request-logger";
+
 /**
  * 동적 API 경로에서 전달하는 코드 식별값
  */
@@ -26,7 +28,7 @@ type Context = {
 /**
  * 그룹의 명칭, 사용 여부 및 비고 수정.
  */
-export function PUT(
+function handlePUT(
     request: Request,
     context: Context
 ) {
@@ -44,7 +46,7 @@ export function PUT(
 /**
  * 상세코드가 없는 사용자 정의 그룹 삭제
  */
-export function DELETE(
+function handleDELETE(
     _request: Request,
     context: Context
 ) {
@@ -57,3 +59,16 @@ export function DELETE(
         )
     );
 }
+
+/** 기존 Route Handler를 공통 요청 추적 경계로 연결합니다. */
+export const PUT = withRequestLogging(
+    "PUT",
+    "/api/common-codes/groups/[id]",
+    handlePUT
+);
+
+export const DELETE = withRequestLogging(
+    "DELETE",
+    "/api/common-codes/groups/[id]",
+    handleDELETE
+);

@@ -23,6 +23,9 @@ import {
     getScheduleAttendeeOptions,
 } from "@/features/schedules/service";
 
+import { withRequestLogging } from "@/lib/logging/request-logger";
+import { logger } from "@/lib/logging/logger";
+
 
 /**
  * 일정 API 오류 응답
@@ -56,7 +59,7 @@ function handleScheduleError(
         );
     }
 
-    console.error(fallbackMessage, error);
+    logger.error("SCHEDULES 처리 오류", error, { module: "SCHEDULES" });
 
     return NextResponse.json(
         {
@@ -73,7 +76,7 @@ function handleScheduleError(
  *
  * GET /api/schedules
  */
-export async function GET(request: Request) {
+async function handleGET(request: Request) {
 
     try {
         const auth = await requirePermission(
@@ -159,7 +162,7 @@ export async function GET(request: Request) {
  *
  * POST /api/schedules
  */
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
 
     try {
         const auth = await requirePermission(
@@ -212,3 +215,16 @@ export async function POST(request: Request) {
         );
     }
 }
+
+/** 기존 Route Handler를 공통 요청 추적 경계로 연결합니다. */
+export const GET = withRequestLogging(
+    "GET",
+    "/api/schedules",
+    handleGET
+);
+
+export const POST = withRequestLogging(
+    "POST",
+    "/api/schedules",
+    handlePOST
+);

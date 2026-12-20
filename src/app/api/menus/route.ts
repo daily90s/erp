@@ -22,6 +22,8 @@ import type {
     CreateMenuInput,
 } from "@/features/menus/types";
 
+import { withRequestLogging } from "@/lib/logging/request-logger";
+
 /**
  * 메뉴 등록 요청 허용 필드
  */
@@ -45,7 +47,7 @@ const CREATE_MENU_FIELDS = new Set([
  * - 메뉴 계층 구성에 필요한 데이터 반환
  * - 시스템 보호 대상 여부 반환
  */
-export async function GET() {
+async function handleGET() {
 
     try {
 
@@ -92,7 +94,7 @@ export async function GET() {
  * - 전체 로그인 사용자 권한 및 메뉴 정보 갱신
  * - 기존 API 응답 구조 유지
  */
-export async function POST(
+async function handlePOST(
     request: Request
 ) {
 
@@ -365,3 +367,16 @@ export async function POST(
         );
     }
 }
+
+/** 기존 Route Handler를 공통 요청 추적 경계로 연결합니다. */
+export const GET = withRequestLogging(
+    "GET",
+    "/api/menus",
+    handleGET
+);
+
+export const POST = withRequestLogging(
+    "POST",
+    "/api/menus",
+    handlePOST
+);

@@ -8,6 +8,9 @@ import {
     saveUserPermissionConfiguration,
 } from "@/features/permissions/configuration/user-service";
 
+import { withRequestLogging } from "@/lib/logging/request-logger";
+import { logger } from "@/lib/logging/logger";
+
 /**
  * 사용자별 예외 권한 설정 오류 처리
  *
@@ -101,10 +104,7 @@ function handleConfigurationError(
     /**
      * 기타 서버 오류 처리
      */
-    console.error(
-        fallbackMessage,
-        error
-    );
+    logger.error("PERMISSIONS 처리 오류", error, { module: "PERMISSIONS" });
 
     return NextResponse.json(
         {
@@ -143,7 +143,7 @@ function isValidUserId(userId: number): boolean {
  * - 접근 가능한 메뉴만 조회
  * - 시스템 메뉴 및 하위 메뉴 제외
  */
-export async function GET(
+async function handleGET(
     request: Request,
     context: { params: Promise<{ id: string }> }
 ) {
@@ -245,7 +245,7 @@ export async function GET(
  * [OFF]
  * 해당 사용자의 모든 예외 권한을 삭제합니다.
  */
-export async function PUT(
+async function handlePUT(
     request: Request,
     context: { params: Promise<{ id: string }> }
 ) {
@@ -417,3 +417,16 @@ export async function PUT(
         );
     }
 }
+
+/** 기존 Route Handler를 공통 요청 추적 경계로 연결합니다. */
+export const GET = withRequestLogging(
+    "GET",
+    "/api/permissions/users/[id]",
+    handleGET
+);
+
+export const PUT = withRequestLogging(
+    "PUT",
+    "/api/permissions/users/[id]",
+    handlePUT
+);

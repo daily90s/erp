@@ -3,6 +3,9 @@ import { getAuthenticatedUser } from "@/lib/auth/api-auth";
 import { getNotifications, readNotifications } from "@/features/notifications/service";
 import { NotificationError, validateNotificationQuery, validateNotificationReadInput } from "@/features/notifications/validation";
 
+import { withRequestLogging } from "@/lib/logging/request-logger";
+import { logger } from "@/lib/logging/logger";
+
 const HEADERS = { "Cache-Control": "private, no-store" };
 
 /** 모든 알림 응답은 사용자별 데이터이므로 HTTP 캐시를 금지한다. */
@@ -15,7 +18,7 @@ function handleError(error: unknown, fallback: string) {
     if (error instanceof NotificationError) {
         return respond({ success: false, message: error.message }, error.status);
     }
-    console.error(fallback, error);
+    logger.error("NOTIFICATIONS 처리 오류", error, { module: "NOTIFICATIONS" });
     return respond({ success: false, message: fallback }, 500);
 }
 
@@ -23,7 +26,7 @@ function handleError(error: unknown, fallback: string) {
  * GET /api/notifications?cursor=123&limit=20
  * 공통 로그인 인증만 필요하며 별도 ADMIN 또는 메뉴 권한을 요구하지 않는다.
  */
-export async function GET(request: Request) {
+async function handleGET(request: Request) {
     try {
         const user = await getAuthenticatedUser();
         if (!user) {
@@ -41,7 +44,7 @@ export async function GET(request: Request) {
  * { action: "ONE", notificationId: 1 } 또는 { action: "ALL" }
  * 서버에서 확인한 로그인 사용자 정보만 사용한다.
  */
-export async function PATCH(request: Request) {
+async function handlePATCH(request: Request) {
     try {
         const user = await getAuthenticatedUser();
         if (!user) {
@@ -61,3 +64,16 @@ export async function PATCH(request: Request) {
         return handleError(error, "알림을 읽음 처리하지 못했습니다.");
     }
 }
+
+/** 기존 Route Handler를 공통 요청 추적 경계로 연결합니다. */
+export const GET = withRequestLogging(
+    "GET",
+    "/api/notifications",
+    handleGET
+);
+
+export const PATCH = withRequestLogging(
+    "PATCH",
+    "/api/notifications",
+    handlePATCH
+);

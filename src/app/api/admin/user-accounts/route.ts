@@ -2,12 +2,15 @@ import { NextResponse } from "next/server";
 import { getUserAccounts } from "@/features/account-management/service";
 import { requireSystemManagement } from "@/lib/permissions/api-permission";
 
+import { withRequestLogging } from "@/lib/logging/request-logger";
+import { logger } from "@/lib/logging/logger";
+
 /**
  * 관리자 전용 계정 목록 조회 API
  *
  * GET /api/admin/user-accounts
  *
- * - 관리자 도구의 계정 관리 화면에서 사용
+ * - 시스템 관리의 계정 관리 화면에서 사용
  * - ADMIN 또는 유효한 시스템 관리 담당자 접근 가능
  * - 계정 관리 전용 목록 조회 서비스 사용
  * - 활성 및 비활성 사용자 계정 모두 조회
@@ -26,7 +29,7 @@ import { requireSystemManagement } from "@/lib/permissions/api-permission";
  *
  * API 접근 권한은 관리자 전용으로 별도 관리한다.
  */
-export async function GET() {
+async function handleGET() {
     try {
         /**
          * 공통 인증 및 관리자 권한 검사
@@ -94,7 +97,7 @@ export async function GET() {
          * - 클라이언트에는 일반화된 오류 메시지 반환
          * - 내부 시스템 및 데이터베이스 정보 노출 방지
          */
-        console.error("관리자 계정 목록 조회 실패:", error);
+        logger.error("관리자 계정 목록 조회 실패", error, { module: "ADMIN" });
 
         return NextResponse.json(
             {
@@ -105,3 +108,10 @@ export async function GET() {
         );
     }
 }
+
+/** 기존 Route Handler를 공통 요청 추적 경계로 연결합니다. */
+export const GET = withRequestLogging(
+    "GET",
+    "/api/admin/user-accounts",
+    handleGET
+);

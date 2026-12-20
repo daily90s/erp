@@ -4,6 +4,8 @@ import { lockAdminRole } from "@/lib/database/db-lock";
 import type { Prisma } from "@/generated/prisma/client";
 import { getEffectivePermissions } from "@/features/permissions/effective/service";
 
+import { withServiceLogging } from "@/lib/logging/service-logger";
+
 /**
  * 요청자 계정 및 관리자 권한 확인
  *
@@ -80,7 +82,7 @@ async function protectAdminTarget(
  * - 상속받은 권한은 권한 수에서 제외
  * - 불필요한 개인정보 및 계정 보안정보 제외
  */
-export async function getUserRoleUsers() {
+async function getUserRoleUsers() {
     const users = await prisma.users.findMany({
         select: {
             user_id: true,
@@ -139,7 +141,7 @@ export async function getUserRoleUsers() {
  *
  * @param userId 조회할 사용자 ID
  */
-export async function getUserRoles(userId: number) {
+async function getUserRoles(userId: number) {
     // 사용자 존재 여부 확인
     const user = await prisma.users.findUnique({
         where: {
@@ -279,7 +281,7 @@ async function assignUserRoleWithTransaction(
  * - 트랜잭션 내부 상세 기능 권한 재검증
  * - 공통 권한 부여 함수 호출
  */
-export async function assignUserRole(
+async function assignUserRole(
     userId: number,
     roleId: number,
     currentUserId: number
@@ -439,7 +441,7 @@ async function removeUserRoleWithTransaction(
  * - 트랜잭션 내부 상세 기능 권한 재검증
  * - 공통 권한 해제 함수 호출
  */
-export async function removeUserRole(
+async function removeUserRole(
     userId: number,
     roleId: number,
     currentUserId: number
@@ -503,7 +505,7 @@ export async function removeUserRole(
  * @param targetRoleIds 최종 저장할 권한 ID 목록
  * @param currentUserId 현재 로그인 사용자 ID
  */
-export async function saveUserRoles(
+async function saveUserRoles(
     userId: number,
     originalRoleIds: number[],
     targetRoleIds: number[],
@@ -666,3 +668,39 @@ export async function saveUserRoles(
         timeout: 30000,
     });
 }
+
+/** 외부 서비스 호출에 공통 실행 시간 추적을 적용합니다. */
+const tracedGetUserRoleUsers = withServiceLogging(
+    "USER_ROLES",
+    "getUserRoleUsers",
+    getUserRoleUsers
+);
+export { tracedGetUserRoleUsers as getUserRoleUsers };
+
+const tracedGetUserRoles = withServiceLogging(
+    "USER_ROLES",
+    "getUserRoles",
+    getUserRoles
+);
+export { tracedGetUserRoles as getUserRoles };
+
+const tracedAssignUserRole = withServiceLogging(
+    "USER_ROLES",
+    "assignUserRole",
+    assignUserRole
+);
+export { tracedAssignUserRole as assignUserRole };
+
+const tracedRemoveUserRole = withServiceLogging(
+    "USER_ROLES",
+    "removeUserRole",
+    removeUserRole
+);
+export { tracedRemoveUserRole as removeUserRole };
+
+const tracedSaveUserRoles = withServiceLogging(
+    "USER_ROLES",
+    "saveUserRoles",
+    saveUserRoles
+);
+export { tracedSaveUserRoles as saveUserRoles };

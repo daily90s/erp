@@ -10,6 +10,9 @@ import {
     createPasswordChangeToken,
 } from "@/lib/auth/jwt";
 
+import { withRequestLogging } from "@/lib/logging/request-logger";
+import { logger } from "@/lib/logging/logger";
+
 /**
  * 로그인 API
  *
@@ -26,7 +29,7 @@ import {
  * API에서는 인증 Service의 반환 결과에 따라
  * HTTP 상태 코드 및 응답 메시지를 결정합니다.
  */
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
     try {
 
         /**
@@ -325,7 +328,7 @@ export async function POST(request: NextRequest) {
     } catch (error) {
 
         // 서버 내부 오류 기록
-        console.error("로그인 API 오류:", error);
+        logger.error("로그인 API 오류", error, { module: "AUTH" });
 
         return NextResponse.json(
             {
@@ -336,3 +339,10 @@ export async function POST(request: NextRequest) {
         );
     }
 }
+
+/** 기존 Route Handler를 공통 요청 추적 경계로 연결합니다. */
+export const POST = withRequestLogging(
+    "POST",
+    "/api/auth/login",
+    handlePOST
+);

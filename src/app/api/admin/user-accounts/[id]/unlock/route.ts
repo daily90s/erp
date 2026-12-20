@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { unlockUserAccount } from "@/features/account-management/service";
 import { requireSystemManagement } from "@/lib/permissions/api-permission";
 
+import { withRequestLogging } from "@/lib/logging/request-logger";
+import { logger } from "@/lib/logging/logger";
+
 /**
  * 관리자 전용 계정 잠금 해제 API
  *
@@ -26,7 +29,7 @@ import { requireSystemManagement } from "@/lib/permissions/api-permission";
  * 영향을 주지 않으므로 Redis Pub/Sub 이벤트와
  * 인증 무효화 이벤트를 발행하지 않습니다.
  */
-export async function PUT(
+async function handlePUT(
     request: Request,
     { params }: { params: Promise<{ id: string }> }
 ) {
@@ -327,12 +330,7 @@ export async function PUT(
          * 내부 DB 정보 및 상세 오류 내용은
          * 클라이언트에 노출하지 않습니다.
          */
-        console.error(
-            "관리자 계정 잠금 해제 오류:",
-            error instanceof Error
-                ? error.name
-                : "UnknownError"
-        );
+        logger.error("관리자 계정 잠금 해제 오류", error, { module: "ADMIN" });
 
         return NextResponse.json(
             {
@@ -349,3 +347,10 @@ export async function PUT(
         );
     }
 }
+
+/** 기존 Route Handler를 공통 요청 추적 경계로 연결합니다. */
+export const PUT = withRequestLogging(
+    "PUT",
+    "/api/admin/user-accounts/[id]/unlock",
+    handlePUT
+);

@@ -45,6 +45,8 @@ import type {
     ClaimedNotificationJob,
 } from "./types";
 
+import { withServiceLogging } from "@/lib/logging/service-logger";
+
 /**
  * 예약 알림 작업 등록 또는 변경
  *
@@ -55,7 +57,7 @@ import type {
  * 일반 등록은 기존 작업을 유지합니다.
  * 변경 요청은 발송되지 않은 작업만 초기화하며 SENT 이력은 보존합니다.
  */
-export async function scheduleNotificationJobInTransaction(
+async function scheduleNotificationJobInTransaction(
     tx: Prisma.TransactionClient,
     input: ScheduleNotificationJobInput
 ): Promise<number> {
@@ -147,7 +149,7 @@ export async function scheduleNotificationJobInTransaction(
  * 실행 중 작업도 선점 토큰을 제거하여 이후 발송을 차단합니다.
  * 발송 완료 및 실패 이력은 삭제하지 않습니다.
  */
-export async function cancelNotificationJobsInTransaction(
+async function cancelNotificationJobsInTransaction(
     tx: Prisma.TransactionClient,
     input: CancelNotificationJobsInput
 ): Promise<number> {
@@ -191,7 +193,7 @@ export async function cancelNotificationJobsInTransaction(
  * 이 조회는 작업을 선점하지 않습니다.
  * 여러 실행기가 같은 ID를 조회하더라도 실제 선점에서 경쟁을 제어합니다.
  */
-export async function getDueNotificationJobIds(
+async function getDueNotificationJobIds(
     tx: Prisma.TransactionClient,
     limit: number = SETTINGS.DEFAULT_BATCH_SIZE,
     now: Date = new Date()
@@ -270,7 +272,7 @@ export async function getDueNotificationJobIds(
  * 호출자는 짧은 독립 트랜잭션에서 선점 후 즉시 커밋해야 합니다.
  * 업무 처리 및 알림 생성은 이후 별도의 트랜잭션에서 실행합니다.
  */
-export async function claimNotificationJobInTransaction(
+async function claimNotificationJobInTransaction(
     tx: Prisma.TransactionClient,
     notificationJobId: number,
     now: Date = new Date()
@@ -500,7 +502,7 @@ function getClaimWhere(
  * 반환 결과는 외부 트랜잭션 커밋 후 publishCreatedNotification에 전달합니다.
  * 이 함수에서는 Redis 이벤트를 발행하지 않습니다.
  */
-export async function completeNotificationJobInTransaction(
+async function completeNotificationJobInTransaction(
     tx: Prisma.TransactionClient,
     claim: ClaimedNotificationJob,
     input: CreateNotificationInput,
@@ -571,7 +573,7 @@ export async function completeNotificationJobInTransaction(
  *
  * 선점 권한이 없는 실행기는 작업을 취소할 수 없습니다.
  */
-export async function cancelClaimedNotificationJobInTransaction(
+async function cancelClaimedNotificationJobInTransaction(
     tx: Prisma.TransactionClient,
     claim: ClaimedNotificationJob,
     now: Date = new Date()
@@ -600,7 +602,7 @@ export async function cancelClaimedNotificationJobInTransaction(
  * DB 접속 정보나 SQL 등의 민감한 오류 원문은 전달하지 말고
  * 업무 실행기가 분류한 일반적인 오류 설명만 전달합니다.
  */
-export async function failNotificationJobInTransaction(
+async function failNotificationJobInTransaction(
     tx: Prisma.TransactionClient,
     claim: ClaimedNotificationJob,
     message: string,
@@ -634,3 +636,53 @@ export async function failNotificationJobInTransaction(
 
     return result.count === 1;
 }
+
+/** 외부 서비스 호출에 공통 실행 시간 추적을 적용합니다. */
+const tracedScheduleNotificationJobInTransaction = withServiceLogging(
+    "NOTIFICATION_JOBS",
+    "scheduleNotificationJobInTransaction",
+    scheduleNotificationJobInTransaction
+);
+export { tracedScheduleNotificationJobInTransaction as scheduleNotificationJobInTransaction };
+
+const tracedCancelNotificationJobsInTransaction = withServiceLogging(
+    "NOTIFICATION_JOBS",
+    "cancelNotificationJobsInTransaction",
+    cancelNotificationJobsInTransaction
+);
+export { tracedCancelNotificationJobsInTransaction as cancelNotificationJobsInTransaction };
+
+const tracedGetDueNotificationJobIds = withServiceLogging(
+    "NOTIFICATION_JOBS",
+    "getDueNotificationJobIds",
+    getDueNotificationJobIds
+);
+export { tracedGetDueNotificationJobIds as getDueNotificationJobIds };
+
+const tracedClaimNotificationJobInTransaction = withServiceLogging(
+    "NOTIFICATION_JOBS",
+    "claimNotificationJobInTransaction",
+    claimNotificationJobInTransaction
+);
+export { tracedClaimNotificationJobInTransaction as claimNotificationJobInTransaction };
+
+const tracedCompleteNotificationJobInTransaction = withServiceLogging(
+    "NOTIFICATION_JOBS",
+    "completeNotificationJobInTransaction",
+    completeNotificationJobInTransaction
+);
+export { tracedCompleteNotificationJobInTransaction as completeNotificationJobInTransaction };
+
+const tracedCancelClaimedNotificationJobInTransaction = withServiceLogging(
+    "NOTIFICATION_JOBS",
+    "cancelClaimedNotificationJobInTransaction",
+    cancelClaimedNotificationJobInTransaction
+);
+export { tracedCancelClaimedNotificationJobInTransaction as cancelClaimedNotificationJobInTransaction };
+
+const tracedFailNotificationJobInTransaction = withServiceLogging(
+    "NOTIFICATION_JOBS",
+    "failNotificationJobInTransaction",
+    failNotificationJobInTransaction
+);
+export { tracedFailNotificationJobInTransaction as failNotificationJobInTransaction };

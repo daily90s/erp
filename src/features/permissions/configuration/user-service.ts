@@ -24,6 +24,8 @@ import type {
     UserPermissionConfigurationSaveResult,
 } from "@/features/permissions/configuration/types";
 
+import { withServiceLogging } from "@/lib/logging/service-logger";
+
 /**
  * 사용자별 예외 권한 설정 대상 사용자 목록 조회
  *
@@ -33,7 +35,7 @@ import type {
  * - 직접 부여된 활성 역할 정보 포함
  * - 예외 권한 설정 여부 포함
  */
-export async function getPermissionConfigurationUsers(
+async function getPermissionConfigurationUsers(
     currentUserId: number
 ): Promise<PermissionUserItem[]> {
 
@@ -502,7 +504,7 @@ async function getUserPermissionConfigurationWithDb(
  * 조회 요청자의 시스템 관리 권한을 확인하고
  * 동일한 트랜잭션 내에서 설정 정보를 조회합니다.
  */
-export async function getUserPermissionConfiguration(
+async function getUserPermissionConfiguration(
     userId: number,
     currentUserId: number
 ): Promise<UserPermissionConfiguration> {
@@ -577,7 +579,7 @@ function validateSaveUserPermissionsRequest(
  * - 감사 정보에 사원 ID 기록
  * - 트랜잭션을 통한 일괄 처리
  */
-export async function saveUserPermissionConfiguration(
+async function saveUserPermissionConfiguration(
     userId: number,
     request: SaveUserPermissionsRequest,
     currentUserId: number
@@ -855,3 +857,25 @@ export async function saveUserPermissionConfiguration(
         timeout: 30000,
     });
 }
+
+/** 외부 서비스 호출에 공통 실행 시간 추적을 적용합니다. */
+const tracedGetPermissionConfigurationUsers = withServiceLogging(
+    "PERMISSIONS",
+    "getPermissionConfigurationUsers",
+    getPermissionConfigurationUsers
+);
+export { tracedGetPermissionConfigurationUsers as getPermissionConfigurationUsers };
+
+const tracedGetUserPermissionConfiguration = withServiceLogging(
+    "PERMISSIONS",
+    "getUserPermissionConfiguration",
+    getUserPermissionConfiguration
+);
+export { tracedGetUserPermissionConfiguration as getUserPermissionConfiguration };
+
+const tracedSaveUserPermissionConfiguration = withServiceLogging(
+    "PERMISSIONS",
+    "saveUserPermissionConfiguration",
+    saveUserPermissionConfiguration
+);
+export { tracedSaveUserPermissionConfiguration as saveUserPermissionConfiguration };

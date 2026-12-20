@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { authenticateAccessToken } from "@/lib/auth/api-auth";
 import { authCacheReader } from "@/features/auth/cache-read";
 
+import { withRequestLogging } from "@/lib/logging/request-logger";
+import { logger } from "@/lib/logging/logger";
+
 /**
  * 현재 로그인 사용자 조회
  *
@@ -12,7 +15,7 @@ import { authCacheReader } from "@/features/auth/cache-read";
  * - 사용자 기본 정보 및 권한 목록 반환
  * - 불필요한 로그인 ID 및 인증 정보 반환 제외
  */
-export async function GET(request: NextRequest) {
+async function handleGET(request: NextRequest) {
     try {
         // HttpOnly 쿠키에서 JWT 조회
         const token = request.cookies.get("access_token")?.value;
@@ -97,7 +100,7 @@ export async function GET(request: NextRequest) {
             },
         });
     } catch (error) {
-        console.error("로그인 사용자 조회 오류:", error);
+        logger.error("로그인 사용자 조회 오류", error, { module: "AUTH" });
 
         return NextResponse.json(
             {
@@ -108,3 +111,10 @@ export async function GET(request: NextRequest) {
         );
     }
 }
+
+/** 기존 Route Handler를 공통 요청 추적 경계로 연결합니다. */
+export const GET = withRequestLogging(
+    "GET",
+    "/api/auth/current-user",
+    handleGET
+);

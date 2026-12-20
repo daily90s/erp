@@ -14,6 +14,8 @@ import {
     CommonCodeError,
 } from "./validation";
 
+import { logger } from "@/lib/logging/logger";
+
 /**
  * 공통코드 API 성공 응답
  *
@@ -50,7 +52,7 @@ export function codeError(
         error instanceof Prisma.PrismaClientKnownRequestError &&
         ["P2002", "P2003", "P2034", "P2025"].includes(error.code);
     if (!known && !conflict) {
-        console.error("공통코드 처리 실패:", error);
+        logger.error("공통코드 처리 실패", error, { module: "COMMON_CODES" });
     }
     return NextResponse.json({
         success: false,

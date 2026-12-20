@@ -14,6 +14,7 @@ import RolePermissionsPage from "@/app/(main)/role-permissions/page";
 import UserRolesPage from "@/app/(main)/user-roles/page";
 import UserPermissionsPage from "@/app/(main)/user-permissions/page";
 import ProfilePage from "@/app/(main)/profile/page";
+import LogsPage from "@/app/(main)/logs/page";
 import { normalizeWorkspacePath } from "./policy";
 
 
@@ -43,6 +44,8 @@ const WORKSPACE_PAGE_REGISTRY:
     "/menus": MenusPage,
     // 업무 탭 내부에서 공통코드 관리 화면 제공
     "/common-codes": CommonCodesPage,
+    // 시스템 로그 관리 업무 탭
+    "/logs": LogsPage,
 
     "/role-menus": RoleMenusPage,
 

@@ -23,6 +23,9 @@ import {
     respondToSchedule,
 } from "@/features/schedules/service";
 
+import { withRequestLogging } from "@/lib/logging/request-logger";
+import { logger } from "@/lib/logging/logger";
+
 /**
  * 일정 단건 API 파라미터
  */
@@ -116,7 +119,7 @@ function handleScheduleError(
         }
     }
 
-    console.error(fallbackMessage, error);
+    logger.error("SCHEDULES 처리 오류", error, { module: "SCHEDULES" });
 
     return NextResponse.json(
         {
@@ -133,7 +136,7 @@ function handleScheduleError(
  *
  * GET /api/schedules/{id}
  */
-export async function GET(
+async function handleGET(
     request: Request,
     context: RouteContext,
 ) {
@@ -182,7 +185,7 @@ export async function GET(
  *
  * PUT /api/schedules/{id}
  */
-export async function PUT(
+async function handlePUT(
     request: Request,
     context: RouteContext,
 ) {
@@ -248,7 +251,7 @@ export async function PUT(
  *
  * DELETE /api/schedules/{id}
  */
-export async function DELETE(
+async function handleDELETE(
     request: Request,
     context: RouteContext,
 ) {
@@ -296,7 +299,7 @@ export async function DELETE(
  * 참석 여부 응답
  * PATCH /api/schedules/{id}?original_start_dt=...
  */
-export async function PATCH(request: Request, context: RouteContext) {
+async function handlePATCH(request: Request, context: RouteContext) {
     try {
         const auth = await requirePermission(SCHEDULE_PERMISSION_CODES.ACCESS);
         if (!auth.success) return auth.response;
@@ -314,3 +317,28 @@ export async function PATCH(request: Request, context: RouteContext) {
         return handleScheduleError(error, "참석 응답 저장에 실패했습니다.");
     }
 }
+
+/** 기존 Route Handler를 공통 요청 추적 경계로 연결합니다. */
+export const GET = withRequestLogging(
+    "GET",
+    "/api/schedules/[id]",
+    handleGET
+);
+
+export const PUT = withRequestLogging(
+    "PUT",
+    "/api/schedules/[id]",
+    handlePUT
+);
+
+export const DELETE = withRequestLogging(
+    "DELETE",
+    "/api/schedules/[id]",
+    handleDELETE
+);
+
+export const PATCH = withRequestLogging(
+    "PATCH",
+    "/api/schedules/[id]",
+    handlePATCH
+);

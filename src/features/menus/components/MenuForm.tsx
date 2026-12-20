@@ -25,7 +25,6 @@ import {
 
 import {
     PROTECTED_MENU_CODES,
-    getAdminOnlyMenuIds,
     getSystemManagementMenuIds,
 } from "@/features/menus/policy";
 
@@ -39,7 +38,6 @@ import type {
 interface MenuFormProps {
     menu: Menu | null;
     menus: Menu[];
-    isAdmin: boolean;
     canAccessSystemManagement: boolean;
     canCreate: boolean;
     canUpdate: boolean;
@@ -141,7 +139,6 @@ function getExcludedIds(
 export default function MenuForm({
                                      menu,
                                      menus,
-                                     isAdmin,
                                      canAccessSystemManagement,
                                      canCreate,
                                      canUpdate,
@@ -206,17 +203,9 @@ export default function MenuForm({
 
 
     /**
-     * ADMIN 전용 메뉴 및 하위 메뉴 ID 조회
-     */
-    const adminOnlyMenuIds = useMemo(
-        () => getAdminOnlyMenuIds(menus),
-        [menus]
-    );
-
-    /**
-     * 현재 메뉴 관리 가능 여부
+     * 시스템 관리 계층에 대한 메뉴 관리 가능 여부
      *
-     * ADMIN 전용 메뉴는 ADMIN만 수정할 수 있습니다.
+     * ADMIN과 유효한 시스템 관리 부서에 동일 정책을 적용합니다.
      */
     const systemManagementMenuIds = useMemo(
         () => getSystemManagementMenuIds(menus),
@@ -225,10 +214,8 @@ export default function MenuForm({
 
     const canManageMenu =
         !menu ||
-        isAdmin ||
-        (!adminOnlyMenuIds.has(menu.menu_id) &&
-            (canAccessSystemManagement ||
-                !systemManagementMenuIds.has(menu.menu_id)));
+        canAccessSystemManagement ||
+        !systemManagementMenuIds.has(menu.menu_id);
 
     const canEditInfo =
         canManageMenu &&
@@ -257,20 +244,13 @@ export default function MenuForm({
      * 상위 메뉴 선택 제외 대상
      *
      * - 자기 자신 및 하위 메뉴
-     * - ADMIN이 아닌 경우 ADMIN 전용 메뉴 및 하위 메뉴
+     * - 시스템 관리 권한이 없는 경우 SYS 계층
      */
     const excludedIds = useMemo(() => {
 
         const ids = getExcludedIds(menu, menus);
 
-        if (!isAdmin) {
-
-            for (const menuId of adminOnlyMenuIds) {
-                ids.add(menuId);
-            }
-        }
-
-        if (!isAdmin && !canAccessSystemManagement) {
+        if (!canAccessSystemManagement) {
             for (const menuId of systemManagementMenuIds) {
                 ids.add(menuId);
             }
@@ -278,7 +258,12 @@ export default function MenuForm({
 
         return ids;
 
-    }, [menu, menus, isAdmin, adminOnlyMenuIds, canAccessSystemManagement, systemManagementMenuIds]);
+    }, [
+        menu,
+        menus,
+        canAccessSystemManagement,
+        systemManagementMenuIds,
+    ]);
 
     /**
      * 현재 최대 Depth + 1
@@ -458,13 +443,12 @@ export default function MenuForm({
                 : parentIds[depth - 2] ?? null;
 
         /**
-         * ADMIN 전용 메뉴 하위 등록 및 이동 제한
+         * 시스템 관리 권한이 없는 사용자의 SYS 계층 등록 및 이동 제한
          */
         if (
-            !isAdmin &&
+            !canAccessSystemManagement &&
             parentMenuId !== null &&
-            (adminOnlyMenuIds.has(parentMenuId) ||
-                (!canAccessSystemManagement && systemManagementMenuIds.has(parentMenuId)))
+            systemManagementMenuIds.has(parentMenuId)
         ) {
             setError(
                 "관리 권한이 없는 시스템 메뉴는 상위 메뉴로 선택할 수 없습니다."

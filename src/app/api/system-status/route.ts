@@ -3,6 +3,8 @@ import { NextResponse } from "next/server";
 import { requirePermission } from "@/lib/permissions/api-permission";
 import { getSystemStatus } from "@/features/system-status/service";
 
+import { withRequestLogging } from "@/lib/logging/request-logger";
+
 /**
  * 시스템 상태는 실시간 조회 정보이므로 공유 캐시 및 브라우저 캐시를 사용하지 않는다.
  */
@@ -15,7 +17,7 @@ const RESPONSE_HEADERS = {
  *
  * GET /api/system-status
  */
-export async function GET() {
+async function handleGET() {
     try {
         // 1. 로그인 및 시스템 상태 조회 상세 권한 확인
         const auth = await requirePermission(
@@ -50,3 +52,10 @@ export async function GET() {
         );
     }
 }
+
+/** 기존 Route Handler를 공통 요청 추적 경계로 연결합니다. */
+export const GET = withRequestLogging(
+    "GET",
+    "/api/system-status",
+    handleGET
+);

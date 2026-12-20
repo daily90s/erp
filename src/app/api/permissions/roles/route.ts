@@ -8,6 +8,9 @@ import {
     requirePermission,
 } from "@/lib/permissions/api-permission";
 
+import { withRequestLogging } from "@/lib/logging/request-logger";
+import { logger } from "@/lib/logging/logger";
+
 /**
  * 역할별 상세 권한 설정 대상 목록 조회
  *
@@ -19,7 +22,7 @@ import {
  * - 활성 역할만 조회
  * - ADMIN 역할은 설정 대상에서 제외
  */
-export async function GET() {
+async function handleGET() {
 
     try {
 
@@ -97,10 +100,7 @@ export async function GET() {
         /**
          * 기타 서버 오류 처리
          */
-        console.error(
-            "상세 권한 설정 대상 역할 목록 조회 실패:",
-            error
-        );
+        logger.error("상세 권한 설정 대상 역할 목록 조회 실패", error, { module: "PERMISSIONS" });
 
         return NextResponse.json(
             {
@@ -113,3 +113,10 @@ export async function GET() {
         );
     }
 }
+
+/** 기존 Route Handler를 공통 요청 추적 경계로 연결합니다. */
+export const GET = withRequestLogging(
+    "GET",
+    "/api/permissions/roles",
+    handleGET
+);

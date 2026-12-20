@@ -12,6 +12,8 @@ import {
     getVerifiedPasswordResetSession,
 } from "@/features/identity-verification/service";
 
+import { withServiceLogging } from "@/lib/logging/service-logger";
+
 /**
  * 본인인증을 통한 비밀번호 재설정
  *
@@ -37,7 +39,7 @@ import {
  * @param newPassword 새 비밀번호
  * @returns 비밀번호 재설정 사용자 ID 및 변경된 인증 버전
  */
-export async function resetPassword(
+async function resetPassword(
     sessionToken: string,
     identityVerificationId: string,
     newPassword: string
@@ -422,3 +424,11 @@ export async function resetPassword(
         };
     });
 }
+
+/** 외부 서비스 호출에 공통 실행 시간 추적을 적용합니다. */
+const tracedResetPassword = withServiceLogging(
+    "AUTH",
+    "resetPassword",
+    resetPassword
+);
+export { tracedResetPassword as resetPassword };

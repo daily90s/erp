@@ -37,6 +37,8 @@ import {
     getReminderOccurrences,
 } from "./reminder-utils";
 
+import { withServiceLogging } from "@/lib/logging/service-logger";
+
 /** 예약 작업 계산에 필요한 원본 일정 정보 */
 type ReminderSchedule = Pick<
     Schedule,
@@ -59,7 +61,7 @@ function getReminderSource(scheduleId: number) {
  * 원본 일정 행을 먼저 잠근 후 예약 작업을 변경해야 합니다.
  * 트랜잭션 종료 시 잠금은 자동 해제됩니다.
  */
-export async function lockScheduleForReminder(
+async function lockScheduleForReminder(
     tx: Prisma.TransactionClient,
     scheduleId: number
 ): Promise<boolean> {
@@ -79,7 +81,7 @@ export async function lockScheduleForReminder(
  * 행이 없으면 알림 안 함을 의미합니다.
  * DB에 저장된 숫자도 허용된 알림 시간인지 확인합니다.
  */
-export async function getScheduleReminderMinutes(
+async function getScheduleReminderMinutes(
     tx: Prisma.TransactionClient,
     scheduleId: number
 ): Promise<ScheduleReminderMinutes | null> {
@@ -109,7 +111,7 @@ export async function getScheduleReminderMinutes(
  * 미전달은 기존 설정 유지, NULL은 알림 설정 삭제,
  * 숫자는 분 단위 알림 시간의 등록 또는 변경입니다.
  */
-export async function saveScheduleReminderInTransaction(
+async function saveScheduleReminderInTransaction(
     tx: Prisma.TransactionClient,
     scheduleId: number,
     minutes: ScheduleReminderMinutes | null | undefined,
@@ -157,7 +159,7 @@ export async function saveScheduleReminderInTransaction(
  * 회차 취소 시 실제 이동된 날짜가 아닌 원본 회차 시작값을 사용합니다.
  * 이미 발송한 공통 알림과 예약 작업 이력은 유지합니다.
  */
-export async function cancelScheduleReminderJobsInTransaction(
+async function cancelScheduleReminderJobsInTransaction(
     tx: Prisma.TransactionClient,
     schedule: ReminderSchedule,
     actorEmployeeId: number | null,
@@ -190,7 +192,7 @@ export async function cancelScheduleReminderJobsInTransaction(
  * 호출자는 원본 일정 행을 잠근 트랜잭션에서 최신 일정 정보를 전달해야 합니다.
  * 작업에는 날짜 및 알림 시간만 저장하며, 수신자와 본문은 발송 시점에 다시 조회합니다.
  */
-export async function syncScheduleReminderJobsInTransaction(
+async function syncScheduleReminderJobsInTransaction(
     tx: Prisma.TransactionClient,
     schedule: ReminderSchedule,
     recurrence: ScheduleRecurrence | null,
@@ -378,7 +380,7 @@ export async function syncScheduleReminderJobsInTransaction(
  * 다른 회차의 작업 및 전체 알림 설정은 변경하지 않습니다.
  * 기존 선점을 무효화하고 이동된 시작 시각을 기준으로 예약합니다.
  */
-export async function replaceScheduleOccurrenceReminderInTransaction(
+async function replaceScheduleOccurrenceReminderInTransaction(
     tx: Prisma.TransactionClient,
     schedule: ReminderSchedule,
     originalStartDt: string,
@@ -417,3 +419,46 @@ export async function replaceScheduleOccurrenceReminderInTransaction(
         replaceExisting: true,
     });
 }
+
+/** 외부 서비스 호출에 공통 실행 시간 추적을 적용합니다. */
+const tracedLockScheduleForReminder = withServiceLogging(
+    "SCHEDULES",
+    "lockScheduleForReminder",
+    lockScheduleForReminder
+);
+export { tracedLockScheduleForReminder as lockScheduleForReminder };
+
+const tracedGetScheduleReminderMinutes = withServiceLogging(
+    "SCHEDULES",
+    "getScheduleReminderMinutes",
+    getScheduleReminderMinutes
+);
+export { tracedGetScheduleReminderMinutes as getScheduleReminderMinutes };
+
+const tracedSaveScheduleReminderInTransaction = withServiceLogging(
+    "SCHEDULES",
+    "saveScheduleReminderInTransaction",
+    saveScheduleReminderInTransaction
+);
+export { tracedSaveScheduleReminderInTransaction as saveScheduleReminderInTransaction };
+
+const tracedCancelScheduleReminderJobsInTransaction = withServiceLogging(
+    "SCHEDULES",
+    "cancelScheduleReminderJobsInTransaction",
+    cancelScheduleReminderJobsInTransaction
+);
+export { tracedCancelScheduleReminderJobsInTransaction as cancelScheduleReminderJobsInTransaction };
+
+const tracedSyncScheduleReminderJobsInTransaction = withServiceLogging(
+    "SCHEDULES",
+    "syncScheduleReminderJobsInTransaction",
+    syncScheduleReminderJobsInTransaction
+);
+export { tracedSyncScheduleReminderJobsInTransaction as syncScheduleReminderJobsInTransaction };
+
+const tracedReplaceScheduleOccurrenceReminderInTransaction = withServiceLogging(
+    "SCHEDULES",
+    "replaceScheduleOccurrenceReminderInTransaction",
+    replaceScheduleOccurrenceReminderInTransaction
+);
+export { tracedReplaceScheduleOccurrenceReminderInTransaction as replaceScheduleOccurrenceReminderInTransaction };

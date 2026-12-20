@@ -47,7 +47,7 @@ const DEFAULT_SEARCH_CONDITION: AccountSearchCondition = {
 };
 
 /**
- * 관리자 도구 - 계정 관리 페이지
+ * 시스템 관리 - 계정 관리 페이지
  *
  * - 관리자 전용 계정 목록 조회
  * - 사번, 사원명, 로그인 아이디, 소속부서 검색

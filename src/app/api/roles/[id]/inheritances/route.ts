@@ -6,6 +6,9 @@ import {
 import { requirePermission } from "@/lib/permissions/api-permission";
 import { publishPermissionChangedEvent } from "@/lib/events/event-bus";
 
+import { withRequestLogging } from "@/lib/logging/request-logger";
+import { logger } from "@/lib/logging/logger";
+
 /**
  * 권한 상속 목록 조회
  *
@@ -15,7 +18,7 @@ import { publishPermissionChangedEvent } from "@/lib/events/event-bus";
  * - 권한 조회 권한 필요
  * - 시스템 권한 상속 설정 제외
  */
-export async function GET(
+async function handleGET(
     _request: Request,
     context: { params: Promise<{ id: string }> }
 ) {
@@ -94,7 +97,7 @@ export async function GET(
         /**
          * 기타 권한 상속 조회 오류 처리
          */
-        console.error("권한 상속 목록 조회 실패:", error);
+        logger.error("권한 상속 목록 조회 실패", error, { module: "ROLES" });
 
         return NextResponse.json(
             {
@@ -120,7 +123,7 @@ export async function GET(
  * - 트랜잭션 완료 이후 실시간 권한 변경 이벤트 발행
  * - 기존 API 응답 구조 유지
  */
-export async function PUT(
+async function handlePUT(
     request: Request,
     context: { params: Promise<{ id: string }> }
 ) {
@@ -439,7 +442,7 @@ export async function PUT(
         /**
          * 기타 권한 상속 저장 오류 처리
          */
-        console.error("권한 상속 저장 실패:", error);
+        logger.error("권한 상속 저장 실패", error, { module: "ROLES" });
 
         return NextResponse.json(
             {
@@ -450,3 +453,16 @@ export async function PUT(
         );
     }
 }
+
+/** 기존 Route Handler를 공통 요청 추적 경계로 연결합니다. */
+export const GET = withRequestLogging(
+    "GET",
+    "/api/roles/[id]/inheritances",
+    handleGET
+);
+
+export const PUT = withRequestLogging(
+    "PUT",
+    "/api/roles/[id]/inheritances",
+    handlePUT
+);

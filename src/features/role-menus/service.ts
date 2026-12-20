@@ -25,6 +25,8 @@ import type {
     SaveRoleMenusResult,
 } from "@/features/role-menus/types";
 
+import { withServiceLogging } from "@/lib/logging/service-logger";
+
 
 /**
  * MySQL INT 최대값
@@ -392,7 +394,7 @@ async function getRoleMenuConfigurationWithDb(
  * 요청자의 시스템 관리 권한을 검증한 후
  * 설정 대상 역할의 메뉴 접근 권한을 반환합니다.
  */
-export async function getRoleMenuConfiguration(
+async function getRoleMenuConfiguration(
     roleId: number,
     currentUserId: number
 ): Promise<RoleMenuConfiguration> {
@@ -421,7 +423,7 @@ export async function getRoleMenuConfiguration(
  * - 상세 기능 권한 및 예외 권한 유지
  * - 변경 영향 사용자 조회
  */
-export async function saveRoleMenuConfiguration(
+async function saveRoleMenuConfiguration(
     roleId: number,
     request: SaveRoleMenusRequest,
     currentUserId: number
@@ -680,3 +682,18 @@ export async function saveRoleMenuConfiguration(
         timeout: 30000,
     });
 }
+
+/** 외부 서비스 호출에 공통 실행 시간 추적을 적용합니다. */
+const tracedGetRoleMenuConfiguration = withServiceLogging(
+    "ROLE_MENUS",
+    "getRoleMenuConfiguration",
+    getRoleMenuConfiguration
+);
+export { tracedGetRoleMenuConfiguration as getRoleMenuConfiguration };
+
+const tracedSaveRoleMenuConfiguration = withServiceLogging(
+    "ROLE_MENUS",
+    "saveRoleMenuConfiguration",
+    saveRoleMenuConfiguration
+);
+export { tracedSaveRoleMenuConfiguration as saveRoleMenuConfiguration };

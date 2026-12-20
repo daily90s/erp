@@ -22,6 +22,8 @@ import type {
     UpdateMenuInput,
 } from "@/features/menus/types";
 
+import { withRequestLogging } from "@/lib/logging/request-logger";
+
 /**
  * 메뉴 상세 API 경로 파라미터
  */
@@ -86,7 +88,7 @@ async function parseMenuId(
  *
  * - SYS_MENU_READ 권한 필요
  */
-export async function GET(
+async function handleGET(
     _request: Request,
     context: MenuRouteContext
 ) {
@@ -141,7 +143,7 @@ export async function GET(
  * - 전체 로그인 사용자 권한 및 메뉴 정보 갱신
  * - 기존 API 응답 구조 유지
  */
-export async function PUT(
+async function handlePUT(
     request: Request,
     context: MenuRouteContext
 ) {
@@ -478,3 +480,16 @@ export async function PUT(
         );
     }
 }
+
+/** 기존 Route Handler를 공통 요청 추적 경계로 연결합니다. */
+export const GET = withRequestLogging(
+    "GET",
+    "/api/menus/[id]",
+    handleGET
+);
+
+export const PUT = withRequestLogging(
+    "PUT",
+    "/api/menus/[id]",
+    handlePUT
+);

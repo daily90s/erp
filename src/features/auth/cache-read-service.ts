@@ -7,6 +7,9 @@ import type {
     EffectivePermissions,
 } from "../permissions/effective/service";
 
+import { withServiceLogging } from "@/lib/logging/service-logger";
+import { logger } from "@/lib/logging/logger";
+
 /**
  * 인증 이후 공통 조회에서 사용할 외부 의존성
  *
@@ -53,7 +56,7 @@ export function createAuthCacheReader(
                 ? version
                 : null;
         } catch (error) {
-            console.warn("[Auth Cache] 데이터 버전 조회 실패:", error);
+            logger.warnError("[Auth Cache] 데이터 버전 조회 실패", error, { module: "AUTH" });
             return null;
         }
     }
@@ -111,7 +114,7 @@ export function createAuthCacheReader(
     }
 
     return {
-        getPermissions,
-        getCurrentUserData,
+        getPermissions: withServiceLogging("AUTH", "getPermissions", getPermissions),
+        getCurrentUserData: withServiceLogging("AUTH", "getCurrentUserData", getCurrentUserData),
     };
 }

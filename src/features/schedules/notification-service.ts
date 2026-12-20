@@ -35,6 +35,8 @@ import {
     type ScheduleNotificationInfo,
 } from "./notification-utils";
 
+import { withServiceLogging } from "@/lib/logging/service-logger";
+
 /**
  * 일정 알림 수신자의 업무 열람 범위
  *
@@ -51,7 +53,7 @@ type NotificationScheduleScope = Pick<
  *
  * 참석자 등록 검증 및 일정 알림 수신자 조회에서 동일한 조건을 사용합니다.
  */
-export async function hasScheduleNotificationAccess(
+async function hasScheduleNotificationAccess(
     tx: Prisma.TransactionClient,
     userId: number
 ): Promise<boolean> {
@@ -76,7 +78,7 @@ export async function hasScheduleNotificationAccess(
  * excludedEmployeeId는 즉시 알림에서 자기 자신에게 발송하지 않기 위해 사용합니다.
  * 예약 알림에서는 제외값을 전달하지 않아 작성자도 대상으로 포함할 수 있습니다.
  */
-export async function resolveScheduleNotificationRecipients(
+async function resolveScheduleNotificationRecipients(
     tx: Prisma.TransactionClient,
     schedule: NotificationScheduleScope,
     employeeIds: readonly number[],
@@ -151,7 +153,7 @@ export function getScheduleNotificationUserIds(
 }
 
 /** 일정에 등록된 참석자 사원 ID만 조회합니다. */
-export async function getScheduleNotificationAttendeeIds(
+async function getScheduleNotificationAttendeeIds(
     tx: Prisma.TransactionClient,
     scheduleId: number
 ): Promise<number[]> {
@@ -174,7 +176,7 @@ export async function getScheduleNotificationAttendeeIds(
  * 일정 변경과 동일 DB 트랜잭션에 저장하고 수신자가 없으면 알림을 생성하지 않습니다.
  * 이벤트는 호출자의 전체 트랜잭션 커밋 이후에만 발행합니다.
  */
-export async function createScheduleNotificationInTransaction(
+async function createScheduleNotificationInTransaction(
     tx: Prisma.TransactionClient,
     action: ScheduleNotificationAction,
     schedule: ScheduleNotificationInfo,
@@ -208,7 +210,7 @@ export async function createScheduleNotificationInTransaction(
  * 변경된 다양한 알림을 병렬로 요청하여 Redis 장애 발생 시
  * 각각의 연결 대기 시간이 연속으로 누적되지 않도록 합니다.
  */
-export async function publishScheduleNotifications(
+async function publishScheduleNotifications(
     results: readonly (CreatedNotificationResult | null)[]
 ): Promise<void> {
 
@@ -220,3 +222,39 @@ export async function publishScheduleNotifications(
         )
     );
 }
+
+/** 외부 서비스 호출에 공통 실행 시간 추적을 적용합니다. */
+const tracedHasScheduleNotificationAccess = withServiceLogging(
+    "SCHEDULES",
+    "hasScheduleNotificationAccess",
+    hasScheduleNotificationAccess
+);
+export { tracedHasScheduleNotificationAccess as hasScheduleNotificationAccess };
+
+const tracedResolveScheduleNotificationRecipients = withServiceLogging(
+    "SCHEDULES",
+    "resolveScheduleNotificationRecipients",
+    resolveScheduleNotificationRecipients
+);
+export { tracedResolveScheduleNotificationRecipients as resolveScheduleNotificationRecipients };
+
+const tracedGetScheduleNotificationAttendeeIds = withServiceLogging(
+    "SCHEDULES",
+    "getScheduleNotificationAttendeeIds",
+    getScheduleNotificationAttendeeIds
+);
+export { tracedGetScheduleNotificationAttendeeIds as getScheduleNotificationAttendeeIds };
+
+const tracedCreateScheduleNotificationInTransaction = withServiceLogging(
+    "SCHEDULES",
+    "createScheduleNotificationInTransaction",
+    createScheduleNotificationInTransaction
+);
+export { tracedCreateScheduleNotificationInTransaction as createScheduleNotificationInTransaction };
+
+const tracedPublishScheduleNotifications = withServiceLogging(
+    "SCHEDULES",
+    "publishScheduleNotifications",
+    publishScheduleNotifications
+);
+export { tracedPublishScheduleNotifications as publishScheduleNotifications };

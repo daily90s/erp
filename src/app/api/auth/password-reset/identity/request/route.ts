@@ -8,6 +8,9 @@ import {
     LOGIN_ID_VALIDATION_MESSAGE,
 } from "@/lib/validation";
 
+import { withRequestLogging } from "@/lib/logging/request-logger";
+import { logger } from "@/lib/logging/logger";
+
 /**
  * 비밀번호 찾기용 본인인증 요청 API
  *
@@ -23,7 +26,7 @@ import {
  * 정식 로그인 JWT 및 최초 로그인 JWT 없이
  * 사용할 수 있는 비밀번호 찾기 전용 API입니다.
  */
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
     try {
         /**
          * 동일 출처 요청 여부 확인
@@ -199,12 +202,7 @@ export async function POST(request: NextRequest) {
          * - 내부 오류 상세 정보 노출 방지
          * - 개인정보 및 세션 토큰 로그 출력 방지
          */
-        console.error(
-            "비밀번호 찾기 본인인증 요청 생성 오류:",
-            error instanceof Error
-                ? error.name
-                : "UnknownError"
-        );
+        logger.error("비밀번호 찾기 본인인증 요청 생성 오류", error, { module: "AUTH" });
 
         return NextResponse.json(
             {
@@ -220,3 +218,10 @@ export async function POST(request: NextRequest) {
         );
     }
 }
+
+/** 기존 Route Handler를 공통 요청 추적 경계로 연결합니다. */
+export const POST = withRequestLogging(
+    "POST",
+    "/api/auth/password-reset/identity/request",
+    handlePOST
+);

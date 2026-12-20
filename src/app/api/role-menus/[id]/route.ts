@@ -13,6 +13,9 @@ import {
     saveRoleMenuConfiguration,
 } from "@/features/role-menus/service";
 
+import { withRequestLogging } from "@/lib/logging/request-logger";
+import { logger } from "@/lib/logging/logger";
+
 
 /**
  * 역할 ID 유효성 검사
@@ -151,10 +154,7 @@ function handleConfigurationError(
     /**
      * 기타 서버 오류 처리
      */
-    console.error(
-        fallbackMessage,
-        error
-    );
+    logger.error("ROLE_MENUS 처리 오류", error, { module: "ROLE_MENUS" });
 
     return errorResponse(
         fallbackMessage,
@@ -175,7 +175,7 @@ function handleConfigurationError(
  * - 시스템 관리 영역 제외
  * - 메뉴 접근 권한 관리 조회 권한 필요
  */
-export async function GET(
+async function handleGET(
     _request: Request,
     context: {
         params: Promise<{ id: string }>
@@ -263,7 +263,7 @@ export async function GET(
  * - 저장 완료 후 실시간 권한 변경 이벤트 발행
  * - 메뉴 접근 권한 관리 조회 및 수정 권한 필요
  */
-export async function PUT(
+async function handlePUT(
     request: Request,
     context: {
         params: Promise<{ id: string }>
@@ -394,10 +394,7 @@ export async function PUT(
 
             } catch (eventError) {
 
-                console.error(
-                    "메뉴 접근 권한 변경 이벤트 발행 실패:",
-                    eventError
-                );
+                logger.error("메뉴 접근 권한 변경 이벤트 발행 실패", eventError, { module: "ROLE_MENUS" });
             }
         }
 
@@ -430,3 +427,16 @@ export async function PUT(
         );
     }
 }
+
+/** 기존 Route Handler를 공통 요청 추적 경계로 연결합니다. */
+export const GET = withRequestLogging(
+    "GET",
+    "/api/role-menus/[id]",
+    handleGET
+);
+
+export const PUT = withRequestLogging(
+    "PUT",
+    "/api/role-menus/[id]",
+    handlePUT
+);

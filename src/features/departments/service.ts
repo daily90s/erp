@@ -5,6 +5,8 @@ import { getSystemManagementAccess } from "@/lib/permissions/system-management-p
 import { getEffectivePermissions } from "@/features/permissions/effective/service";
 import { publishPermissionChangedEvent } from "@/lib/events/event-bus";
 
+import { withServiceLogging } from "@/lib/logging/service-logger";
+
 export class DepartmentServiceError extends Error {
     constructor(public readonly code: string, public readonly status: number, message: string) {
         super(message);
@@ -21,7 +23,7 @@ export class DepartmentServiceError extends Error {
  * @param keyword - 부서 코드 또는 부서명 검색어
  * @returns 부서 목록
  */
-export async function getDepartments(keyword: string = "") {
+async function getDepartments(keyword: string = "") {
     return prisma.departments.findMany({
         // 부서 코드 또는 부서명 검색 조건
         where: keyword
@@ -58,7 +60,7 @@ export async function getDepartments(keyword: string = "") {
  * @param useYn - 부서 사용 여부 (Y: 사용, N: 미사용)
  * @returns 등록된 부서 정보
  */
-export async function createDepartment(
+async function createDepartment(
     departmentCode: string,
     departmentName: string,
     useYn: "Y" | "N"
@@ -85,7 +87,7 @@ export async function createDepartment(
  * @param useYn - 변경할 부서 사용 여부 (Y: 사용, N: 미사용)
  * @returns 수정된 부서 정보
  */
-export async function updateDepartment(
+async function updateDepartment(
     departmentId: number,
     departmentCode: string,
     departmentName: string,
@@ -142,7 +144,7 @@ export async function updateDepartment(
 }
 
 /** 시스템 관리 부서 삭제는 ADMIN에게만 허용합니다. */
-export async function deleteDepartment(departmentId: number, currentUserId: number) {
+async function deleteDepartment(departmentId: number, currentUserId: number) {
     return prisma.$transaction(async tx => {
         await lockAdminRole(tx);
         const access = await getSystemManagementAccess(currentUserId, tx);
@@ -167,7 +169,7 @@ export async function deleteDepartment(departmentId: number, currentUserId: numb
  *
  * @returns 부서 참조 목록
  */
-export async function getDepartmentReferences() {
+async function getDepartmentReferences() {
     return prisma.departments.findMany({
         select: {
             department_id: true,
@@ -181,3 +183,39 @@ export async function getDepartmentReferences() {
         },
     });
 }
+
+/** 외부 서비스 호출에 공통 실행 시간 추적을 적용합니다. */
+const tracedGetDepartments = withServiceLogging(
+    "DEPARTMENTS",
+    "getDepartments",
+    getDepartments
+);
+export { tracedGetDepartments as getDepartments };
+
+const tracedCreateDepartment = withServiceLogging(
+    "DEPARTMENTS",
+    "createDepartment",
+    createDepartment
+);
+export { tracedCreateDepartment as createDepartment };
+
+const tracedUpdateDepartment = withServiceLogging(
+    "DEPARTMENTS",
+    "updateDepartment",
+    updateDepartment
+);
+export { tracedUpdateDepartment as updateDepartment };
+
+const tracedDeleteDepartment = withServiceLogging(
+    "DEPARTMENTS",
+    "deleteDepartment",
+    deleteDepartment
+);
+export { tracedDeleteDepartment as deleteDepartment };
+
+const tracedGetDepartmentReferences = withServiceLogging(
+    "DEPARTMENTS",
+    "getDepartmentReferences",
+    getDepartmentReferences
+);
+export { tracedGetDepartmentReferences as getDepartmentReferences };

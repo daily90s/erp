@@ -32,6 +32,8 @@ import {
     isProtectedAdmin,
 } from "@/features/users/user-query";
 
+import { withServiceLogging } from "@/lib/logging/service-logger";
+
 /**
  * 회원가입 사원 기본정보 입력 타입
  *
@@ -51,7 +53,7 @@ export type RegisterBasicInfo = EmployeeBasicInfoInput;
  * - 동일한 부여일은 권한 ID 기준 정렬
  * - 비밀번호 해시 및 불필요한 개인정보 제외
  */
-export async function getUsers() {
+async function getUsers() {
     const users = await prisma.users.findMany({
         select: USER_LIST_SELECT,
         orderBy: {
@@ -172,7 +174,7 @@ async function createUserWithTransaction(
  * - 사원의 회원가입 여부를 Y로 변경
  * - 계정 생성 및 회원가입 여부 변경을 트랜잭션으로 처리
  */
-export async function createUser(
+async function createUser(
     employeeId: number,
     loginId: string,
     password: string,
@@ -283,7 +285,7 @@ export async function createUser(
  * @param consents 약관 동의 정보
  * @param basicInfo 회원가입 사원 기본정보
  */
-export async function registerUser(
+async function registerUser(
     employeeId: number,
     employeeNumber: string,
     sessionToken: string,
@@ -685,7 +687,7 @@ type AccountStatusManagementType =
  * @param authenticatedUserId 요청자 사용자 ID
  * @param managementType 계정 상태 변경 권한 검사 유형
  */
-export async function updateUser(
+async function updateUser(
     userId: number,
     isActive: boolean,
     authenticatedUserId: number,
@@ -1233,7 +1235,7 @@ export async function updateUser(
  * @param employeeId 최초 로그인 사원 ID
  * @param loginId 확인할 로그인 ID
  */
-export async function checkLoginIdAvailability(
+async function checkLoginIdAvailability(
     employeeId: number,
     loginId: string
 ) {
@@ -1309,3 +1311,39 @@ export async function checkLoginIdAvailability(
         message: "사용 가능한 아이디입니다.",
     };
 }
+
+/** 외부 서비스 호출에 공통 실행 시간 추적을 적용합니다. */
+const tracedGetUsers = withServiceLogging(
+    "USERS",
+    "getUsers",
+    getUsers
+);
+export { tracedGetUsers as getUsers };
+
+const tracedCreateUser = withServiceLogging(
+    "USERS",
+    "createUser",
+    createUser
+);
+export { tracedCreateUser as createUser };
+
+const tracedRegisterUser = withServiceLogging(
+    "USERS",
+    "registerUser",
+    registerUser
+);
+export { tracedRegisterUser as registerUser };
+
+const tracedUpdateUser = withServiceLogging(
+    "USERS",
+    "updateUser",
+    updateUser
+);
+export { tracedUpdateUser as updateUser };
+
+const tracedCheckLoginIdAvailability = withServiceLogging(
+    "USERS",
+    "checkLoginIdAvailability",
+    checkLoginIdAvailability
+);
+export { tracedCheckLoginIdAvailability as checkLoginIdAvailability };

@@ -3,6 +3,9 @@ import {
     validatePasswordResetIdentityVerification,
 } from "@/features/identity-verification/service";
 
+import { withRequestLogging } from "@/lib/logging/request-logger";
+import { logger } from "@/lib/logging/logger";
+
 /**
  * 비밀번호 찾기용 본인인증 검증 API
  *
@@ -17,7 +20,7 @@ import {
  * - 사용자 인증 버전 일치 여부 확인
  * - 본인인증 검증 결과 반환
  */
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
     try {
         /**
          * 동일 출처 요청 여부 확인
@@ -250,12 +253,7 @@ export async function POST(request: NextRequest) {
         /**
          * 예상하지 못한 서버 및 외부 API 오류 처리
          */
-        console.error(
-            "비밀번호 찾기 본인인증 검증 오류:",
-            error instanceof Error
-                ? error.name
-                : "UnknownError"
-        );
+        logger.error("비밀번호 찾기 본인인증 검증 오류", error, { module: "AUTH" });
 
         return NextResponse.json(
             {
@@ -271,3 +269,10 @@ export async function POST(request: NextRequest) {
         );
     }
 }
+
+/** 기존 Route Handler를 공통 요청 추적 경계로 연결합니다. */
+export const POST = withRequestLogging(
+    "POST",
+    "/api/auth/password-reset/identity/verify",
+    handlePOST
+);

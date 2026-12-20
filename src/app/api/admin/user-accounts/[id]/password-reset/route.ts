@@ -3,6 +3,9 @@ import { resetUserPassword } from "@/features/account-management/service";
 import { requireSystemManagement } from "@/lib/permissions/api-permission";
 import { publishAuthInvalidatedEvent } from "@/lib/events/event-bus";
 
+import { withRequestLogging } from "@/lib/logging/request-logger";
+import { logger } from "@/lib/logging/logger";
+
 /**
  * 사용자 비밀번호 초기화 API
  *
@@ -18,7 +21,7 @@ import { publishAuthInvalidatedEvent } from "@/lib/events/event-bus";
  * - 기존 계정 활성 상태 및 잠금 상태 유지
  * - 수정자 사원 ID 및 수정 일시 기록
  */
-export async function PUT(
+async function handlePUT(
     request: Request,
     { params }: { params: Promise<{ id: string }> }
 ) {
@@ -110,12 +113,7 @@ export async function PUT(
 
         } catch (error) {
 
-            console.error(
-                "사용자 비밀번호 초기화 인증 무효화 이벤트 발행 실패:",
-                error instanceof Error
-                    ? error.name
-                    : "UnknownError"
-            );
+            logger.error("사용자 비밀번호 초기화 인증 무효화 이벤트 발행 실패", error, { module: "ADMIN" });
 
         }
 
@@ -222,14 +220,7 @@ export async function PUT(
          *
          * 내부 오류 정보는 클라이언트에 노출하지 않습니다.
          */
-        console.error(
-            "사용자 비밀번호 초기화 오류:",
-            errorCode === "ACCOUNT_PASSWORD_RESET_AUTH_VERSION_LIMIT"
-                ? errorCode
-                : error instanceof Error
-                    ? error.name
-                    : "UnknownError"
-        );
+        logger.error("사용자 비밀번호 초기화 오류", error, { module: "ADMIN" });
 
         return NextResponse.json(
             {
@@ -246,3 +237,10 @@ export async function PUT(
         );
     }
 }
+
+/** 기존 Route Handler를 공통 요청 추적 경계로 연결합니다. */
+export const PUT = withRequestLogging(
+    "PUT",
+    "/api/admin/user-accounts/[id]/password-reset",
+    handlePUT
+);
