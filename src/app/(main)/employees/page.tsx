@@ -11,7 +11,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/providers/AuthProvider";
 import EmployeeSearch from "@/features/employees/components/EmployeeSearch";
 import EmployeeTable from "@/features/employees/components/EmployeeTable";
-import type { Employee } from "@/features/employees/types";
+import type { Employee, EmployeeListItem, EmployeeRegistrationFilter } from "@/features/employees/types";
 import EmployeeForm from "@/features/employees/components/EmployeeForm";
 import {
     getEmployeesApi,
@@ -53,7 +53,7 @@ export default function EmployeesPage() {
     const canDelete = hasPermission("HR_EMPLOYEE_DELETE");
 
     // 사원 목록 상태
-    const [employees, setEmployees] = useState<Employee[]>([]);
+    const [employees, setEmployees] = useState<EmployeeListItem[]>([]);
 
     // 목록 조회 진행 여부
     const [loading, setLoading] = useState(true);
@@ -63,6 +63,10 @@ export default function EmployeesPage() {
 
     // 현재 검색 조건
     const [searchKeyword, setSearchKeyword] = useState("");
+
+    // 회원가입 상태 검색 조건
+    const [registrationStatus, setRegistrationStatus] =
+        useState<EmployeeRegistrationFilter>("ALL");
 
     // 이전 조회 요청의 결과 반영 방지
     const requestIdRef = useRef(0);
@@ -109,10 +113,11 @@ export default function EmployeesPage() {
     /**
      * 사원 목록 조건 조회
      *
-     * @param keyword - 사번 또는 사원명 검색어
+     * @param keyword - 사번, 사원명 또는 로그인 ID 검색어
+     * @param status - 회원가입 상태 검색 조건
      */
     const fetchEmployees = useCallback(
-        async (keyword: string = "") => {
+        async (keyword: string = "", status: EmployeeRegistrationFilter = "ALL") => {
 
             // 새로운 조회 요청 번호 생성
             const requestId = ++requestIdRef.current;
@@ -124,7 +129,7 @@ export default function EmployeesPage() {
 
             // 사원 목록 API 호출
             // 서버 응답이 완료된 후에만 화면 상태를 갱신합니다.
-            await getEmployeesApi(keyword)
+            await getEmployeesApi(keyword, status)
                 .then((data) => {
                     // 이전 요청의 응답은 반영하지 않음
                     if (requestId !== requestIdRef.current) {
@@ -167,10 +172,14 @@ export default function EmployeesPage() {
         [canRead, readPermissionKey]
     );
 
-    async function loadEmployees(keyword: string = "") {
+    /** 등록/수정/삭제 후에도 적용 중인 검색 조건을 유지합니다. */
+    async function loadEmployees(
+        keyword: string = searchKeyword,
+        status: EmployeeRegistrationFilter = registrationStatus
+    ) {
         if (!canRead) return;
         setLoading(true);
-        await fetchEmployees(keyword);
+        await fetchEmployees(keyword, status);
     }
 
     /**
@@ -180,14 +189,15 @@ export default function EmployeesPage() {
      * 기존 데이터를 제거하고 다시 조회합니다.
      */
     // 입력 조건 변경 시 다음 화면을 렌더링하기 전에 관련 상태를 동기화한다.
-    const employeeLookupInputs = [canRead, readPermissionKey, searchKeyword] as const;
+    const employeeLookupInputs = [canRead, readPermissionKey, searchKeyword, registrationStatus] as const;
     const [previousEmployeeLookup, setPreviousEmployeeLookup] =
         useState<typeof employeeLookupInputs | null>(null);
     if (
         previousEmployeeLookup === null ||
         previousEmployeeLookup[0] !== canRead ||
         previousEmployeeLookup[1] !== readPermissionKey ||
-        previousEmployeeLookup[2] !== searchKeyword
+        previousEmployeeLookup[2] !== searchKeyword ||
+        previousEmployeeLookup[3] !== registrationStatus
     ) {
         setPreviousEmployeeLookup(employeeLookupInputs);
         setEmployees([]);
@@ -204,9 +214,9 @@ export default function EmployeesPage() {
 
     useEffect(() => {
         invalidateListRequest();
-        if (canRead) void fetchEmployees(searchKeyword);
+        if (canRead) void fetchEmployees(searchKeyword, registrationStatus);
         return invalidateListRequest;
-    }, [canRead, fetchEmployees, searchKeyword, invalidateListRequest]);
+    }, [canRead, fetchEmployees, searchKeyword, registrationStatus, invalidateListRequest]);
 
     /**
      * 등록 및 수정 권한 변경 시 팝업 접근 제어
@@ -449,15 +459,17 @@ export default function EmployeesPage() {
             {/* 사원 검색 */}
             {canRead && (
                 <EmployeeSearch
-                    onSearch={(keyword) => {
+                    canReadPersonal={canReadPersonal}
+                    onSearch={(keyword, status) => {
 
-                        // 동일 검색어 재검색
-                        if (keyword === searchKeyword) {
-                            void loadEmployees(keyword);
+                        // 동일 검색 조건도 다시 조회할 수 있도록 처리합니다.
+                        if (keyword === searchKeyword && status === registrationStatus) {
+                            void loadEmployees(keyword, status);
                             return;
                         }
 
                         setSearchKeyword(keyword);
+                        setRegistrationStatus(status);
                     }}
                 />
             )}

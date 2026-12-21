@@ -9,7 +9,7 @@ import type {
  *
  * 홈 화면을 포함한 전체 업무 탭 개수입니다.
  */
-export const MAX_WORKSPACE_TABS = 10;
+export const MAX_WORKSPACE_TABS = 15;
 
 
 /**
