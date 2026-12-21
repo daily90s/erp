@@ -221,6 +221,16 @@ export default function PasswordResetForm() {
     const [errorMessage, setErrorMessage] = useState("");
 
     /**
+     * 서버 검증을 완료한 본인인증 요청 ID
+     *
+     * - 비밀번호 재설정 API의 요청 ID 일치 검증에 사용
+     * - 세션 토큰은 기존 HttpOnly 쿠키에만 유지
+     * - 새 본인인증 진행, 만료 및 재설정 종료 시 초기화
+     */
+    const [verifiedIdentityVerificationId, setVerifiedIdentityVerificationId] =
+        useState<string | null>(null);
+
+    /**
      * 본인인증 세션 만료 정보
      *
      * - expireTime: 서버에서 반환한 만료 시각
@@ -335,9 +345,10 @@ export default function PasswordResetForm() {
     }
 
     /**
-     * 본인인증 만료 정보 초기화
+     * 본인인증 요청 ID 및 만료 정보 초기화
      */
-    function clearExpiration() {
+    function clearIdentityVerification() {
+        setVerifiedIdentityVerificationId(null);
         setExpireTime(null);
         setRemainingSeconds(0);
     }
@@ -354,7 +365,7 @@ export default function PasswordResetForm() {
         message = ""
     ) {
         clearPasswords();
-        clearExpiration();
+        clearIdentityVerification();
 
         setErrorMessage(message);
         setStep("IDENTITY");
@@ -369,7 +380,7 @@ export default function PasswordResetForm() {
         }
 
         clearPasswords();
-        clearExpiration();
+        clearIdentityVerification();
 
         setErrorMessage("");
         setStep("LOGIN_ID");
@@ -429,6 +440,9 @@ export default function PasswordResetForm() {
         ) {
             return;
         }
+
+        // 새로운 본인인증 요청 전 이전 인증 정보를 제거합니다.
+        clearIdentityVerification();
 
         try {
             /**
@@ -590,9 +604,13 @@ export default function PasswordResetForm() {
 
             /**
              * 비밀번호 재설정 단계 이동
+             *
+             * 서버에서 검증한 요청 ID를 보관하여
+             * 비밀번호 재설정 시 동일한 인증 요청을 전달합니다.
              */
             clearPasswords();
 
+            setVerifiedIdentityVerificationId(identityVerificationId);
             setExpireTime(expirationTime);
 
             setRemainingSeconds(
@@ -638,7 +656,7 @@ export default function PasswordResetForm() {
      */
     function showUnknownResult() {
         clearPasswords();
-        clearExpiration();
+        clearIdentityVerification();
 
         setErrorMessage("");
         setStep("UNKNOWN_RESULT");
@@ -682,6 +700,19 @@ export default function PasswordResetForm() {
         }
 
         /**
+         * 본인인증 요청 ID 확인
+         *
+         * 검증된 요청 ID가 없는 상태에서는 재설정을 요청하지 않습니다.
+         */
+        if (!verifiedIdentityVerificationId) {
+            restartIdentityVerification(
+                "본인인증 정보를 확인할 수 없습니다. 다시 진행해 주세요."
+            );
+
+            return;
+        }
+
+        /**
          * 새 비밀번호 유효성 검증
          */
         if (!validatePassword(newPassword)) {
@@ -714,7 +745,7 @@ export default function PasswordResetForm() {
             /**
              * 비밀번호 재설정 API 호출
              *
-             * - 새 비밀번호만 전달
+             * - 검증된 본인인증 요청 ID와 새 비밀번호 전달
              * - 대상 사용자 정보는 서버에서 결정
              * - 본인인증 세션 쿠키 자동 전송
              */
@@ -724,6 +755,7 @@ export default function PasswordResetForm() {
             } = await requestPasswordResetApi(
                 PASSWORD_RESET_API,
                 {
+                    identityVerificationId: verifiedIdentityVerificationId,
                     newPassword,
                 }
             );
@@ -736,7 +768,7 @@ export default function PasswordResetForm() {
                 isSuccessResponse(result)
             ) {
                 clearPasswords();
-                clearExpiration();
+                clearIdentityVerification();
 
                 setStep("COMPLETE");
 
