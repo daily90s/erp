@@ -8,6 +8,7 @@ import { getSystemManagementAccess, isSystemManagementDepartment } from "@/lib/p
 import { getEffectivePermissions } from "@/features/permissions/effective/service";
 import { publishPermissionChangedEvent } from "@/lib/events/event-bus";
 import type { Prisma } from "@/generated/prisma/client";
+import type { EmployeeRegistrationFilter } from "./types";
 
 import { withServiceLogging } from "@/lib/logging/service-logger";
 
@@ -50,51 +51,79 @@ const employeeMutationSelect = {
 /**
  * 사원 목록 조건 조회
  *
- * - 사번 또는 사원명으로 검색
- * - 기본 정보 및 공통 감사 메타데이터 조회
- * - 전체 조회 권한이 있는 경우에만 개인정보 조회
+ * - 사번 및 사원명 검색, 전체 조회 권한이 있는 경우 로그인 ID 검색
+ * - 회원가입 상태로 필터링
+ * - 전체 조회 권한이 있는 경우만 개인정보 및 로그인 ID 반환
+ * - 계정 속성은 로그인 ID만 선택하며 기본 참조 목록에는 반영하지 않음
  *
- * @param keyword - 사번 또는 사원명 검색어
- * @param includePersonal - 개인정보 조회 허용 여부
+ * @param keyword - 검색어
+ * @param includePersonal - 전체 조회 권한 보유 여부
+ * @param registrationStatus - 회원가입 상태 검색 조건
  * @returns 사원 목록 및 소속 부서 정보
  */
 async function getEmployees(
     keyword: string = "",
-    includePersonal: boolean = false
+    includePersonal: boolean = false,
+    registrationStatus: EmployeeRegistrationFilter = "ALL"
 ) {
-    return prisma.employees.findMany({
 
-        // 사번 또는 사원명 검색 조건
-        where: keyword
-            ? {
-                OR: [
-                    {
-                        employee_number: {
+    // 검색어와 회원가입 상태는 서로 독립적인 조건입니다.
+    const where: Prisma.employeesWhereInput = {};
+
+    if (registrationStatus !== "ALL") {
+        where.registered_yn = registrationStatus;
+    }
+
+    if (keyword) {
+        where.OR = [
+            {
+                employee_number: {
+                    contains: keyword,
+                },
+            },
+            {
+                employee_name: {
+                    contains: keyword,
+                },
+            },
+        ];
+
+        // 로그인 ID 검색을 통한 계정 정보 추측도 전체 조회 권한으로 제한합니다.
+        if (includePersonal) {
+            where.OR.push({
+                users: {
+                    is: {
+                        login_id: {
                             contains: keyword,
                         },
                     },
-                    {
-                        employee_name: {
-                            contains: keyword,
-                        },
-                    },
-                ],
-            }
-            : undefined,
+                },
+            });
+        }
+    }
 
+    const employees = await prisma.employees.findMany({
+        where,
         select: {
-            // 기본 사원 정보
             employee_id: true,
             employee_number: true,
             employee_name: true,
             department_id: true,
             hire_date: true,
             employment_status: true,
+            registered_yn: true,
 
-            // 개인정보 조회 권한에 따른 컬럼 제한
+            // 개인정보 및 계정 정보 조회 범위는 서버 권한 기준으로 결정합니다.
             email: includePersonal,
             mobile_phone: includePersonal,
             birth_date: includePersonal,
+            users: includePersonal
+                ? {
+                    select: {
+                        login_id: true,
+                    },
+                }
+                : false,
 
             // 소속 부서 정보
             departments: {
@@ -111,11 +140,18 @@ async function getEmployees(
             update_dt: true,
         },
 
-        // 사원 ID 오름차순 정렬
         orderBy: {
             employee_id: "asc",
         },
     });
+
+    // 사용자 관계 객체를 노출하지 않고 로그인 ID만 목록 데이터로 반환합니다.
+    return employees.map(({ users, ...employee }) => ({
+        ...employee,
+        ...(includePersonal
+            ? { login_id: users?.login_id ?? null }
+            : {}),
+    }));
 }
 
 /**

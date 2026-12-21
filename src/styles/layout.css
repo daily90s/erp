@@ -399,18 +399,128 @@
    4. 워크스페이스 업무 탭
    ========================================================= */
 
-/* 다수의 탭이 열려도 기존 가로 스크롤 방식을 유지한다. */
+/* 업무 탭 이동 버튼과 가로 스크롤 영역을 분리한다. */
 .erp-workspace-tabs {
+    position: relative;
     display: flex;
     flex-shrink: 0;
-    align-items: flex-end;
+    align-items: stretch;
     min-width: 0;
     min-height: 48px;
-    gap: var(--erp-spacing-xs);
-    overflow-x: auto;
-    padding: 8px var(--erp-spacing-lg) 0;
     border-bottom: 1px solid var(--erp-border-light);
     background-color: var(--erp-surface-muted);
+}
+
+/* 탭 영역만 가로 스크롤하고 전체 업무 화면 너비는 유지한다. */
+.erp-workspace-tab-viewport {
+    flex: 1;
+    min-width: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: thin;
+}
+
+/* 실제 탭 너비를 유지하여 화면 크기 변경 시 초과 여부를 계산한다. */
+.erp-workspace-tab-track {
+    display: flex;
+    align-items: flex-end;
+    box-sizing: border-box;
+    width: max-content;
+    min-width: 100%;
+    min-height: 48px;
+    gap: var(--erp-spacing-xs);
+    padding: 8px var(--erp-spacing-lg) 0;
+}
+
+/* 좌우 이동 및 전체 탭 목록 버튼은 스크롤 영역 밖에 고정한다. */
+.erp-workspace-tab-controls {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: var(--erp-spacing-xs);
+    padding: 4px var(--erp-spacing-xs);
+    border-inline-end: 1px solid var(--erp-border-light);
+}
+
+.erp-workspace-tab-controls.is-end {
+    border-inline-end: 0;
+    border-inline-start: 1px solid var(--erp-border-light);
+}
+
+.erp-workspace-scroll-button.btn-icon {
+    flex: 0 0 32px;
+    background-color: var(--erp-surface);
+    border-color: var(--erp-border);
+}
+
+.erp-workspace-scroll-button.btn-icon:hover:not(:disabled),
+.erp-workspace-scroll-button.btn-icon[aria-expanded="true"] {
+    background-color: var(--erp-primary-light);
+    color: var(--erp-primary);
+}
+
+/* 공통 모달 및 상단 알림보다 낮은 레이어에서 목록을 표시한다. */
+.erp-workspace-tab-list {
+    position: relative;
+}
+
+.erp-workspace-tab-list-panel {
+    position: absolute;
+    z-index: 35;
+    top: calc(100% + var(--erp-spacing-sm));
+    right: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    box-sizing: border-box;
+    width: min(300px, calc(100vw - 32px));
+    max-height: min(420px, 55vh);
+    overflow-y: auto;
+    padding: var(--erp-spacing-xs);
+    border: 1px solid var(--erp-border);
+    border-radius: var(--erp-radius-md);
+    background-color: var(--erp-surface);
+    box-shadow: 0 8px 24px rgb(15 23 42 / 12%);
+}
+
+.erp-workspace-tab-list-item {
+    display: flex;
+    align-items: center;
+    gap: var(--erp-spacing-sm);
+    min-height: 36px;
+    min-width: 0;
+    padding: 6px 10px;
+    border: 0;
+    border-radius: var(--erp-radius-sm);
+    background: transparent;
+    color: var(--erp-text);
+    font-size: var(--erp-font-size-base);
+    text-align: left;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.erp-workspace-tab-list-item > .erp-workspace-tab-title {
+    flex: 1;
+}
+
+.erp-workspace-tab-list-item > svg {
+    flex-shrink: 0;
+}
+
+.erp-workspace-tab-list-item:hover {
+    background-color: var(--erp-surface-hover);
+}
+
+.erp-workspace-tab-list-item.is-active {
+    background-color: var(--erp-primary-light);
+    color: var(--erp-primary);
+    font-weight: var(--erp-font-weight-semibold);
+}
+
+.erp-workspace-tab-list-item:focus-visible {
+    outline: 2px solid var(--erp-border-focus);
+    outline-offset: -2px;
 }
 
 /* 일반 탭과 활성 탭 공통 크기 */

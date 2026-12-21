@@ -29,6 +29,20 @@ export interface Employee {
 }
 
 /**
+ * 사원 관리 목록 전용 타입
+ *
+ * 가입 상태는 읽기 전용이며 로그인 ID는 전체 조회 권한이 있는 경우만 반환합니다.
+ * 등록/수정 API 및 기본 참조 조회 응답 타입은 변경하지 않습니다.
+ */
+export interface EmployeeListItem extends Employee {
+    registered_yn: string;
+    login_id?: string | null;
+}
+
+/** 사원 회원가입 상태 검색 조건 */
+export type EmployeeRegistrationFilter = "ALL" | "Y" | "N";
+
+/**
  * 사원 기본 참조 조회 타입
  *
  * 다른 업무 화면에서 사원을 선택하거나

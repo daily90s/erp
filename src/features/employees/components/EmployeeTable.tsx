@@ -4,14 +4,15 @@ import {
 import Button from "@/components/common/Button";
 import EmptyState from "@/components/common/EmptyState";
 import LoadingState from "@/components/common/LoadingState";
+import StatusBadge from "@/components/common/StatusBadge";
 
-import type { Employee } from "../types";
+import type { Employee, EmployeeListItem } from "../types";
 
 /**
  * 사원 목록 컴포넌트 Props
  */
 interface EmployeeTableProps {
-    employees: Employee[];
+    employees: EmployeeListItem[];
     loading: boolean;
     canReadPersonal: boolean;
     canUpdate: boolean;
@@ -47,13 +48,13 @@ export default function EmployeeTable({
     /**
      * 권한에 따른 테이블 전체 컬럼 수 계산
      *
-     * 기본 정보: 5개
-     * 개인정보: 3개
+     * 기본 정보: 6개 (가입 상태 포함)
+     * 전체 조회 전용: 4개 (로그인 ID 포함)
      * 관리: 1개
      */
     const columnCount =
-        5 +
-        (canReadPersonal ? 3 : 0) +
+        6 +
+        (canReadPersonal ? 4 : 0) +
         (canManage ? 1 : 0);
 
     return (
@@ -65,6 +66,7 @@ export default function EmployeeTable({
                 <thead>
                 <tr>
                     <th>사번</th>
+                    {canReadPersonal && <th>로그인 ID</th>}
                     <th>사원명</th>
 
                     {/* 개인정보 조회 권한 */}
@@ -84,6 +86,7 @@ export default function EmployeeTable({
 
                     <th>입사일</th>
                     <th>재직 상태</th>
+                    <th>가입 상태</th>
 
                     {/* 수정 또는 삭제 권한 */}
                     {canManage && (
@@ -118,6 +121,11 @@ export default function EmployeeTable({
 
                             {/* 사번 */}
                             <td>{employee.employee_number}</td>
+
+                            {/* 로그인 ID (전체 조회 권한) */}
+                            {canReadPersonal && (
+                                <td>{employee.login_id ?? "-"}</td>
+                            )}
 
                             {/* 사원명 */}
                             <td>{employee.employee_name}</td>
@@ -160,6 +168,15 @@ export default function EmployeeTable({
 
                             {/* 재직 상태 */}
                             <td>{label("EMPLOYMENT_STATUS", employee.employment_status)}</td>
+
+                            {/* 가입 상태는 재직 상태 및 계정 활성 상태와 구분합니다. */}
+                            <td>
+                                <StatusBadge tone={employee.registered_yn === "Y" ? "success" : "neutral"}>
+                                    {employee.registered_yn === "Y"
+                                        ? "가입 완료"
+                                        : employee.registered_yn === "N" ? "미가입" : "-"}
+                                </StatusBadge>
+                            </td>
 
                             {/* 관리 버튼 */}
                             {canManage && (

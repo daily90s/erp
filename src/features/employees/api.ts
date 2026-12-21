@@ -1,6 +1,8 @@
 import type {
     Employee,
     EmployeeReference,
+    EmployeeListItem,
+    EmployeeRegistrationFilter,
 } from "./types";
 
 /**
@@ -8,18 +10,24 @@ import type {
  *
  * 검색어가 없으면 전체 사원을 조회합니다.
  *
- * @param keyword - 사번 또는 사원명 검색어
+ * @param keyword - 사번, 사원명 또는 로그인 ID 검색어
+ * @param registrationStatus - 회원가입 상태 검색 조건
  * @returns 사원 목록 및 소속 부서 정보
  */
 export async function getEmployeesApi(
-    keyword: string = ""
-): Promise<Employee[]> {
+    keyword: string = "",
+    registrationStatus: EmployeeRegistrationFilter = "ALL"
+): Promise<EmployeeListItem[]> {
 
     // 검색어를 URL 파라미터로 전달
     const params = new URLSearchParams();
 
     if (keyword) {
         params.set("keyword", keyword);
+    }
+
+    if (registrationStatus !== "ALL") {
+        params.set("registrationStatus", registrationStatus);
     }
 
     const queryString = params.toString();

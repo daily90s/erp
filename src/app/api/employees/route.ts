@@ -27,7 +27,8 @@ import { logger } from "@/lib/logging/logger";
  * GET /api/employees
  * - 사원 관리용 목록 조회
  * - 메뉴 접근 권한 및 상세 조회 권한 필요
- * - 보유한 조회 권한에 따라 개인정보 반환 범위 결정
+ * - 회원가입 상태 검색 지원
+ * - 보유한 조회 권한에 따라 개인정보 및 로그인 ID 반환 범위 결정
  *
  * GET /api/employees?mode=reference
  * - 기본 사원 참조 목록 조회
@@ -117,10 +118,29 @@ async function handleGET(request: Request) {
                 "HR_EMPLOYEE_READ_ALL"
             );
 
+        // 관리용 조회에서만 회원가입 상태 검색 조건을 적용합니다.
+        const registrationStatus =
+            searchParams.get("registrationStatus") ?? "ALL";
+
+        if (
+            registrationStatus !== "ALL" &&
+            registrationStatus !== "Y" &&
+            registrationStatus !== "N"
+        ) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: "지원하지 않는 가입 상태입니다.",
+                },
+                { status: 400 }
+            );
+        }
+
         // 권한에 따른 사원 정보 조회
         const employees = await getEmployees(
             keyword,
-            includePersonal
+            includePersonal,
+            registrationStatus
         );
 
         // 조회 결과 반환
