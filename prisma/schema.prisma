@@ -605,3 +605,361 @@ model cache_versions {
   @@index([create_user], map: "idx_cache_versions_create_user")
   @@index([update_user], map: "idx_cache_versions_update_user")
 }
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model batch_job_histories {
+  history_id                BigInt                @id @default(autoincrement())
+  batch_job_id              BigInt
+  parent_history_id         BigInt?
+  execution_type_code       String                @db.VarChar(50)
+  execution_status_code     String                @db.VarChar(50)
+  executor_id               Int?
+  start_dt                  DateTime              @default(dbgenerated("(utc_timestamp(6))")) @db.DateTime(6)
+  end_dt                    DateTime?             @db.DateTime(6)
+  total_count               Int                   @default(0)
+  success_count             Int                   @default(0)
+  failure_count             Int                   @default(0)
+  skip_count                Int                   @default(0)
+  retry_count               Int                   @default(0)
+  error_message             String?               @db.LongText
+  create_user               Int?
+  create_dt                 DateTime              @default(dbgenerated("(utc_timestamp(6))")) @db.DateTime(6)
+  update_user               Int?
+  update_dt                 DateTime?             @db.DateTime(6)
+  batch_jobs                batch_jobs            @relation(fields: [batch_job_id], references: [batch_job_id], onUpdate: Restrict, map: "fk_batch_job_histories_batch_job_id")
+  batch_job_histories       batch_job_histories?  @relation("batch_job_historiesTobatch_job_histories", fields: [parent_history_id, batch_job_id], references: [history_id, batch_job_id], onUpdate: Restrict, map: "fk_batch_job_histories_parent_job")
+  other_batch_job_histories batch_job_histories[] @relation("batch_job_historiesTobatch_job_histories")
+  interface_histories       interface_histories[]
+
+  @@unique([history_id, batch_job_id], map: "uq_batch_job_histories_history_job")
+  @@index([batch_job_id], map: "fk_batch_job_histories_batch_job_id")
+  @@index([parent_history_id, batch_job_id], map: "fk_batch_job_histories_parent_job")
+  @@index([batch_job_id, start_dt], map: "idx_batch_job_histories_job_start")
+  @@index([parent_history_id, batch_job_id], map: "idx_batch_job_histories_parent_job")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model batch_jobs {
+  batch_job_id        BigInt                @id @default(autoincrement())
+  job_code            String                @unique(map: "uq_batch_jobs_job_code") @db.VarChar(50)
+  job_name            String                @db.VarChar(100)
+  job_type_code       String                @db.VarChar(50)
+  job_description     String?               @db.LongText
+  cron_expression     String?               @db.VarChar(100)
+  max_retry_count     Int                   @default(3)
+  timeout_seconds     Int                   @default(300)
+  last_run_dt         DateTime?             @db.DateTime(6)
+  next_run_dt         DateTime?             @db.DateTime(6)
+  use_yn              String                @default("N") @db.Char(1)
+  remark              String?               @db.VarChar(500)
+  create_user         Int?
+  create_dt           DateTime              @default(dbgenerated("(utc_timestamp(6))")) @db.DateTime(6)
+  update_user         Int?
+  update_dt           DateTime?             @db.DateTime(6)
+  batch_job_histories batch_job_histories[]
+  interfaces          interfaces[]
+
+  @@index([use_yn, next_run_dt], map: "idx_batch_jobs_use_next")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model if_recv_system_changes {
+  if_id               BigInt     @id @default(autoincrement())
+  interface_id        BigInt
+  message_id          String     @db.Char(36)
+  operation_type_code String     @db.VarChar(50)
+  source_version      BigInt?
+  source_update_dt    DateTime?  @db.DateTime(6)
+  process_status_code String     @default("PENDING") @db.VarChar(50)
+  retry_count         Int        @default(0)
+  error_code          String?    @db.VarChar(100)
+  error_message       String?    @db.LongText
+  process_dt          DateTime?  @db.DateTime(6)
+  receive_dt          DateTime   @default(dbgenerated("(utc_timestamp(6))")) @db.DateTime(6)
+  apply_dt            DateTime?  @db.DateTime(6)
+  change_id           BigInt
+  change_number       String     @db.VarChar(50)
+  change_title        String     @db.VarChar(200)
+  change_status_code  String     @db.VarChar(50)
+  change_target_id    BigInt
+  system_code         String     @db.VarChar(50)
+  target_status_code  String     @db.VarChar(50)
+  impact_scope_code   String     @db.VarChar(50)
+  impact_description  String?    @db.LongText
+  planned_start_dt    DateTime?  @db.DateTime(6)
+  planned_end_dt      DateTime?  @db.DateTime(6)
+  create_user         Int?
+  create_dt           DateTime   @default(dbgenerated("(utc_timestamp(6))")) @db.DateTime(6)
+  update_user         Int?
+  update_dt           DateTime?  @db.DateTime(6)
+  interfaces          interfaces @relation(fields: [interface_id], references: [interface_id], onUpdate: Restrict, map: "fk_if_recv_system_changes_interface_id")
+
+  @@unique([interface_id, message_id], map: "uq_if_recv_system_changes_interface_message")
+  @@index([change_target_id], map: "idx_if_recv_system_changes_business")
+  @@index([create_dt], map: "idx_if_recv_system_changes_create_dt")
+  @@index([interface_id, process_status_code, if_id], map: "idx_if_recv_system_changes_process")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model if_recv_system_incident_notices {
+  if_id               BigInt     @id @default(autoincrement())
+  interface_id        BigInt
+  message_id          String     @db.Char(36)
+  operation_type_code String     @db.VarChar(50)
+  source_version      BigInt?
+  source_update_dt    DateTime?  @db.DateTime(6)
+  process_status_code String     @default("PENDING") @db.VarChar(50)
+  retry_count         Int        @default(0)
+  error_code          String?    @db.VarChar(100)
+  error_message       String?    @db.LongText
+  process_dt          DateTime?  @db.DateTime(6)
+  receive_dt          DateTime   @default(dbgenerated("(utc_timestamp(6))")) @db.DateTime(6)
+  apply_dt            DateTime?  @db.DateTime(6)
+  notice_id           BigInt
+  incident_id         BigInt
+  notice_title        String     @db.VarChar(200)
+  notice_content      String     @db.LongText
+  notice_type_code    String     @db.VarChar(50)
+  notice_status_code  String     @db.VarChar(50)
+  impact_scope_code   String     @db.VarChar(50)
+  publish_dt          DateTime?  @db.DateTime(6)
+  end_dt              DateTime?  @db.DateTime(6)
+  incident_number     String     @db.VarChar(50)
+  system_code         String     @db.VarChar(50)
+  create_user         Int?
+  create_dt           DateTime   @default(dbgenerated("(utc_timestamp(6))")) @db.DateTime(6)
+  update_user         Int?
+  update_dt           DateTime?  @db.DateTime(6)
+  interfaces          interfaces @relation(fields: [interface_id], references: [interface_id], onUpdate: Restrict, map: "fk_if_recv_system_incident_notices_interface_id")
+
+  @@unique([interface_id, message_id], map: "uq_if_recv_system_incident_notices_interface_message")
+  @@index([notice_id], map: "idx_if_recv_system_incident_notices_business")
+  @@index([create_dt], map: "idx_if_recv_system_incident_notices_create_dt")
+  @@index([interface_id, process_status_code, if_id], map: "idx_if_recv_system_incident_notices_process")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model if_recv_system_inspections {
+  if_id                  BigInt     @id @default(autoincrement())
+  interface_id           BigInt
+  message_id             String     @db.Char(36)
+  operation_type_code    String     @db.VarChar(50)
+  source_version         BigInt?
+  source_update_dt       DateTime?  @db.DateTime(6)
+  process_status_code    String     @default("PENDING") @db.VarChar(50)
+  retry_count            Int        @default(0)
+  error_code             String?    @db.VarChar(100)
+  error_message          String?    @db.LongText
+  process_dt             DateTime?  @db.DateTime(6)
+  receive_dt             DateTime   @default(dbgenerated("(utc_timestamp(6))")) @db.DateTime(6)
+  apply_dt               DateTime?  @db.DateTime(6)
+  inspection_id          BigInt
+  inspection_number      String     @db.VarChar(50)
+  system_code            String     @db.VarChar(50)
+  inspection_title       String     @db.VarChar(200)
+  inspection_status_code String     @db.VarChar(50)
+  impact_scope_code      String     @db.VarChar(50)
+  impact_description     String?    @db.LongText
+  planned_start_dt       DateTime   @db.DateTime(6)
+  planned_end_dt         DateTime   @db.DateTime(6)
+  create_user            Int?
+  create_dt              DateTime   @default(dbgenerated("(utc_timestamp(6))")) @db.DateTime(6)
+  update_user            Int?
+  update_dt              DateTime?  @db.DateTime(6)
+  interfaces             interfaces @relation(fields: [interface_id], references: [interface_id], onUpdate: Restrict, map: "fk_if_recv_system_inspections_interface_id")
+
+  @@unique([interface_id, message_id], map: "uq_if_recv_system_inspections_interface_message")
+  @@index([inspection_id], map: "idx_if_recv_system_inspections_business")
+  @@index([create_dt], map: "idx_if_recv_system_inspections_create_dt")
+  @@index([interface_id, process_status_code, if_id], map: "idx_if_recv_system_inspections_process")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model if_send_departments {
+  if_id               BigInt     @id @default(autoincrement())
+  interface_id        BigInt
+  message_id          String     @db.Char(36)
+  operation_type_code String     @db.VarChar(50)
+  source_version      BigInt?
+  source_update_dt    DateTime?  @db.DateTime(6)
+  process_status_code String     @default("PENDING") @db.VarChar(50)
+  retry_count         Int        @default(0)
+  error_code          String?    @db.VarChar(100)
+  error_message       String?    @db.LongText
+  process_dt          DateTime?  @db.DateTime(6)
+  send_dt             DateTime?  @db.DateTime(6)
+  ack_dt              DateTime?  @db.DateTime(6)
+  department_id       Int
+  department_code     String     @db.VarChar(20)
+  department_name     String     @db.VarChar(100)
+  is_system_mgr       String     @db.Char(1)
+  use_yn              String     @db.Char(1)
+  create_user         Int?
+  create_dt           DateTime   @default(dbgenerated("(utc_timestamp(6))")) @db.DateTime(6)
+  update_user         Int?
+  update_dt           DateTime?  @db.DateTime(6)
+  interfaces          interfaces @relation(fields: [interface_id], references: [interface_id], onUpdate: Restrict, map: "fk_if_send_departments_interface_id")
+
+  @@unique([interface_id, message_id], map: "uq_if_send_departments_interface_message")
+  @@index([department_id], map: "idx_if_send_departments_business")
+  @@index([create_dt], map: "idx_if_send_departments_create_dt")
+  @@index([interface_id, process_status_code, if_id], map: "idx_if_send_departments_process")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model if_send_employees {
+  if_id               BigInt     @id @default(autoincrement())
+  interface_id        BigInt
+  message_id          String     @db.Char(36)
+  operation_type_code String     @db.VarChar(50)
+  source_version      BigInt?
+  source_update_dt    DateTime?  @db.DateTime(6)
+  process_status_code String     @default("PENDING") @db.VarChar(50)
+  retry_count         Int        @default(0)
+  error_code          String?    @db.VarChar(100)
+  error_message       String?    @db.LongText
+  process_dt          DateTime?  @db.DateTime(6)
+  send_dt             DateTime?  @db.DateTime(6)
+  ack_dt              DateTime?  @db.DateTime(6)
+  employee_id         Int
+  employee_number     String     @db.VarChar(20)
+  employee_name       String     @db.VarChar(100)
+  department_id       Int
+  email               String?    @db.VarChar(255)
+  use_yn              String     @db.Char(1)
+  create_user         Int?
+  create_dt           DateTime   @default(dbgenerated("(utc_timestamp(6))")) @db.DateTime(6)
+  update_user         Int?
+  update_dt           DateTime?  @db.DateTime(6)
+  interfaces          interfaces @relation(fields: [interface_id], references: [interface_id], onUpdate: Restrict, map: "fk_if_send_employees_interface_id")
+
+  @@unique([interface_id, message_id], map: "uq_if_send_employees_interface_message")
+  @@index([employee_id], map: "idx_if_send_employees_business")
+  @@index([create_dt], map: "idx_if_send_employees_create_dt")
+  @@index([interface_id, process_status_code, if_id], map: "idx_if_send_employees_process")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model if_send_permissions {
+  if_id                    BigInt     @id @default(autoincrement())
+  interface_id             BigInt
+  message_id               String     @db.Char(36)
+  operation_type_code      String     @db.VarChar(50)
+  source_version           BigInt?
+  source_update_dt         DateTime?  @db.DateTime(6)
+  process_status_code      String     @default("PENDING") @db.VarChar(50)
+  retry_count              Int        @default(0)
+  error_code               String?    @db.VarChar(100)
+  error_message            String?    @db.LongText
+  process_dt               DateTime?  @db.DateTime(6)
+  send_dt                  DateTime?  @db.DateTime(6)
+  ack_dt                   DateTime?  @db.DateTime(6)
+  user_id                  Int
+  is_admin                 String     @db.Char(1)
+  is_system_mgr            String     @db.Char(1)
+  is_it_operator           String     @db.Char(1)
+  permission_change_reason String?    @db.LongText
+  create_user              Int?
+  create_dt                DateTime   @default(dbgenerated("(utc_timestamp(6))")) @db.DateTime(6)
+  update_user              Int?
+  update_dt                DateTime?  @db.DateTime(6)
+  interfaces               interfaces @relation(fields: [interface_id], references: [interface_id], onUpdate: Restrict, map: "fk_if_send_permissions_interface_id")
+
+  @@unique([interface_id, message_id], map: "uq_if_send_permissions_interface_message")
+  @@index([user_id], map: "idx_if_send_permissions_business")
+  @@index([create_dt], map: "idx_if_send_permissions_create_dt")
+  @@index([interface_id, process_status_code, if_id], map: "idx_if_send_permissions_process")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model if_send_users {
+  if_id               BigInt     @id @default(autoincrement())
+  interface_id        BigInt
+  message_id          String     @db.Char(36)
+  operation_type_code String     @db.VarChar(50)
+  source_version      BigInt?
+  source_update_dt    DateTime?  @db.DateTime(6)
+  process_status_code String     @default("PENDING") @db.VarChar(50)
+  retry_count         Int        @default(0)
+  error_code          String?    @db.VarChar(100)
+  error_message       String?    @db.LongText
+  process_dt          DateTime?  @db.DateTime(6)
+  send_dt             DateTime?  @db.DateTime(6)
+  ack_dt              DateTime?  @db.DateTime(6)
+  user_id             Int
+  employee_id         Int
+  login_id            String     @db.VarChar(50)
+  is_active           String     @db.Char(1)
+  create_user         Int?
+  create_dt           DateTime   @default(dbgenerated("(utc_timestamp(6))")) @db.DateTime(6)
+  update_user         Int?
+  update_dt           DateTime?  @db.DateTime(6)
+  interfaces          interfaces @relation(fields: [interface_id], references: [interface_id], onUpdate: Restrict, map: "fk_if_send_users_interface_id")
+
+  @@unique([interface_id, message_id], map: "uq_if_send_users_interface_message")
+  @@index([user_id], map: "idx_if_send_users_business")
+  @@index([create_dt], map: "idx_if_send_users_create_dt")
+  @@index([interface_id, process_status_code, if_id], map: "idx_if_send_users_process")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model interface_histories {
+  history_id          BigInt               @id @default(autoincrement())
+  interface_id        BigInt
+  message_id          String               @db.Char(36)
+  batch_history_id    BigInt?
+  process_type_code   String               @db.VarChar(50)
+  process_status_code String               @db.VarChar(50)
+  executor_id         Int?
+  start_dt            DateTime             @default(dbgenerated("(utc_timestamp(6))")) @db.DateTime(6)
+  end_dt              DateTime?            @db.DateTime(6)
+  retry_count         Int                  @default(0)
+  error_code          String?              @db.VarChar(100)
+  error_message       String?              @db.LongText
+  create_user         Int?
+  create_dt           DateTime             @default(dbgenerated("(utc_timestamp(6))")) @db.DateTime(6)
+  update_user         Int?
+  update_dt           DateTime?            @db.DateTime(6)
+  batch_job_histories batch_job_histories? @relation(fields: [batch_history_id], references: [history_id], onDelete: Restrict, onUpdate: Restrict, map: "fk_interface_histories_batch_history_id")
+  interfaces          interfaces           @relation(fields: [interface_id], references: [interface_id], onUpdate: Restrict, map: "fk_interface_histories_interface_id")
+
+  @@index([batch_history_id], map: "fk_interface_histories_batch_history_id")
+  @@index([interface_id], map: "fk_interface_histories_interface_id")
+  @@index([batch_history_id], map: "idx_interface_histories_batch_history_id")
+  @@index([interface_id, message_id], map: "idx_interface_histories_message")
+  @@index([process_status_code, start_dt], map: "idx_interface_histories_status_start")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model interfaces {
+  interface_id                    BigInt                            @id @default(autoincrement())
+  interface_code                  String                            @unique(map: "uq_interfaces_interface_code") @db.VarChar(50)
+  interface_name                  String                            @db.VarChar(100)
+  route_code                      String                            @db.VarChar(50)
+  direction_code                  String                            @db.VarChar(50)
+  source_system_code              String                            @db.VarChar(50)
+  target_system_code              String                            @db.VarChar(50)
+  interface_table_name            String                            @db.VarChar(100)
+  batch_job_id                    BigInt?
+  max_retry_count                 Int                               @default(3)
+  use_yn                          String                            @default("N") @db.Char(1)
+  remark                          String?                           @db.VarChar(500)
+  create_user                     Int?
+  create_dt                       DateTime                          @default(dbgenerated("(utc_timestamp(6))")) @db.DateTime(6)
+  update_user                     Int?
+  update_dt                       DateTime?                         @db.DateTime(6)
+  if_recv_system_changes          if_recv_system_changes[]
+  if_recv_system_incident_notices if_recv_system_incident_notices[]
+  if_recv_system_inspections      if_recv_system_inspections[]
+  if_send_departments             if_send_departments[]
+  if_send_employees               if_send_employees[]
+  if_send_permissions             if_send_permissions[]
+  if_send_users                   if_send_users[]
+  interface_histories             interface_histories[]
+  batch_jobs                      batch_jobs?                       @relation(fields: [batch_job_id], references: [batch_job_id], onDelete: Restrict, onUpdate: Restrict, map: "fk_interfaces_batch_job_id")
+
+  @@unique([route_code, direction_code], map: "uq_interfaces_route_direction")
+  @@index([batch_job_id], map: "fk_interfaces_batch_job_id")
+  @@index([batch_job_id], map: "idx_interfaces_batch_job_id")
+  @@index([direction_code, use_yn], map: "idx_interfaces_direction_use")
+}

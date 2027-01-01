@@ -7,11 +7,43 @@ import { publishPermissionChangedEvent } from "@/lib/events/event-bus";
 
 import { withServiceLogging } from "@/lib/logging/service-logger";
 
+import type { Prisma } from "@/generated/prisma/client";
+import {
+    prepareDepartmentMessage,
+} from "@/lib/integration/department-send";
+import {
+    INTERFACE_OPERATION,
+} from "@/lib/integration/interface-codes";
+
 export class DepartmentServiceError extends Error {
     constructor(public readonly code: string, public readonly status: number, message: string) {
         super(message);
         this.name = "DepartmentServiceError";
     }
+}
+
+/**
+ * 인증 사용자 ID로부터 감사 컬럼에 사용할
+ * 사원 ID를 조회한다.
+ */
+async function getInterfaceActorId(
+    tx: Prisma.TransactionClient,
+    userId?: number,
+): Promise<number | null> {
+    if (userId === undefined) {
+        return null;
+    }
+
+    const user = await tx.users.findUnique({
+        where: {
+            user_id: userId,
+        },
+        select: {
+            employee_id: true,
+        },
+    });
+
+    return user?.employee_id ?? null;
 }
 
 /**
@@ -63,15 +95,35 @@ async function getDepartments(keyword: string = "") {
 async function createDepartment(
     departmentCode: string,
     departmentName: string,
-    useYn: "Y" | "N"
+    useYn: "Y" | "N",
+    currentUserId?: number
 ) {
-    return prisma.departments.create({
-        data: {
-            department_code: departmentCode,
-            department_name: departmentName,
-            is_system_mgr: false,
-            use_yn: useYn,
-        },
+    return prisma.$transaction(async tx => {
+        // 기존 ERP 부서 등록
+        const department = await tx.departments.create({
+            data: {
+                department_code: departmentCode,
+                department_name: departmentName,
+                is_system_mgr: false,
+                use_yn: useYn,
+            },
+        });
+
+        // 인터페이스 감사 사용자 조회
+        const actorId = await getInterfaceActorId(
+            tx,
+            currentUserId,
+        );
+
+        // 부서 등록 송신 메시지 생성
+        await prepareDepartmentMessage(
+            tx,
+            department,
+            INTERFACE_OPERATION.INSERT,
+            actorId,
+        );
+
+        return department;
     });
 }
 
@@ -117,6 +169,36 @@ async function updateDepartment(
                 update_dt: new Date(),
             },
         });
+
+        // 연계 대상 업무 컬럼의 실제 변경 여부 확인
+        const interfaceChanged =
+            current.department_code !== department.department_code ||
+            current.department_name !== department.department_name ||
+            current.use_yn !== department.use_yn ||
+            current.is_system_mgr !== department.is_system_mgr;
+
+        // 실제 업무 정보가 변경된 경우에만 송신 메시지 생성
+        if (interfaceChanged) {
+            const actorId = await getInterfaceActorId(
+                tx,
+                currentUserId,
+            );
+
+            // 비활성화와 일반 수정 구분
+            const operationType =
+                current.use_yn === "Y" &&
+                department.use_yn === "N"
+                    ? INTERFACE_OPERATION.DEACTIVATE
+                    : INTERFACE_OPERATION.UPDATE;
+
+            await prepareDepartmentMessage(
+                tx,
+                department,
+                operationType,
+                actorId,
+            );
+        }
+
         // 부서명 및 시스템 관리 접근 상태는 사용자 정보와 유효 권한에 반영됩니다.
         const cacheChanged =
             current.department_name !== department.department_name ||
@@ -156,7 +238,32 @@ async function deleteDepartment(departmentId: number, currentUserId: number) {
         if (current.is_system_mgr && !access.isAdmin) {
             throw new DepartmentServiceError("SYSTEM_MANAGEMENT_FORBIDDEN", 403, "ADMIN만 시스템 관리 부서를 삭제할 수 있습니다.");
         }
-        return tx.departments.delete({ where: { department_id: departmentId } });
+        // 기존 ERP 부서 삭제
+        const department = await tx.departments.delete({
+            where: {
+                department_id: departmentId,
+            },
+        });
+
+        const actorId = await getInterfaceActorId(
+            tx,
+            currentUserId,
+        );
+
+        // ITSM에는 물리 삭제 대신 비활성화 메시지를 전달한다.
+        await prepareDepartmentMessage(
+            tx,
+            {
+                ...department,
+                use_yn: "N",
+                is_system_mgr: false,
+                update_dt: new Date(),
+            },
+            INTERFACE_OPERATION.DEACTIVATE,
+            actorId,
+        );
+
+        return department;
     });
 }
 

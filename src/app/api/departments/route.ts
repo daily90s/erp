@@ -204,7 +204,8 @@ async function handlePOST(request: Request) {
         const department = await createDepartment(
             departmentCode.trim(),
             departmentName.trim(),
-            useYn
+            useYn,
+            auth.user.userId,
         );
 
         // 등록 성공 시 생성된 부서 정보와 HTTP 201 반환
