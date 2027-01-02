@@ -43,12 +43,40 @@ export interface User {
 }
 
 /**
- * 사용자 등록 요청
+ * 사용자 관리 화면 전용 사원 행
+ *
+ * - 사원 ID는 계정 존재 여부와 무관한 고유 행 식별자
+ * - account가 null인 경우 실제 로그인 계정이 없는 상태
+ * - 기존 User 타입은 계정 관리 및 역할 관리에서 그대로 사용
  */
-export interface CreateUserRequest {
-    employee_id: number;
-    login_id: string;
-    password: string;
+export type UserManagementRow = User["employees"] & {
+    registered_yn: string;
+    account: User | null;
+};
+
+export type UserRegistrationStatus =
+    | "REGISTERED"
+    | "UNREGISTERED"
+    | "INCONSISTENT";
+
+export type UserRegistrationFilter = "ALL" | UserRegistrationStatus;
+
+/**
+ * 사원 회원가입 플래그와 실제 사용자 계정의 정합성을 확인합니다.
+ * 불일치 데이터를 정상 가입 또는 미가입으로 표시하지 않습니다.
+ */
+export function getUserRegistrationStatus(
+    row: UserManagementRow
+): UserRegistrationStatus {
+    if (row.registered_yn === "Y" && row.account !== null) {
+        return "REGISTERED";
+    }
+
+    if (row.registered_yn === "N" && row.account === null) {
+        return "UNREGISTERED";
+    }
+
+    return "INCONSISTENT";
 }
 
 /**

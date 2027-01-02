@@ -29,10 +29,13 @@ import { lockAdminRole } from "@/lib/database/db-lock";
 import { getEffectivePermissions } from "@/features/permissions/effective/service";
 import {
     USER_LIST_SELECT,
+    USER_MANAGEMENT_SELECT,
     isProtectedAdmin,
 } from "@/features/users/user-query";
 
 import { withServiceLogging } from "@/lib/logging/service-logger";
+import { prepareUserMessage } from "@/lib/integration/user-send";
+import { INTERFACE_OPERATION } from "@/lib/integration/interface-codes";
 
 /**
  * 회원가입 사원 기본정보 입력 타입
@@ -68,7 +71,37 @@ async function getUsers() {
 }
 
 /**
- * 사용자 계정 생성 공통 처리
+ * 사용자 관리 화면의 전체 사원 및 연결 계정 조회
+ *
+ * - 사원 등록 즉시 관리 화면에 표시
+ * - 미가입 사원은 account를 null로 반환하여 비활성 계정과 구분
+ * - 기존 계정 조회 및 ADMIN 보호 정책 유지
+ * - 가입 여부와 실제 계정 존재 여부를 함께 반환하여 불일치 확인 가능
+ * - 개인정보, 비밀번호 해시 및 인증 버전은 조회하지 않음
+ */
+async function getUserManagementRows() {
+    const employees = await prisma.employees.findMany({
+        select: USER_MANAGEMENT_SELECT,
+        orderBy: {
+            employee_id: "desc",
+        },
+    });
+
+    return employees.map(({ users: account, registered_yn, ...employee }) => ({
+        ...employee,
+        registered_yn,
+        account: account
+            ? {
+                ...account,
+                employees: employee,
+                is_protected_admin: isProtectedAdmin(account),
+            }
+            : null,
+    }));
+}
+
+/**
+ * 사원 본인 회원가입용 계정 생성 처리
  *
  * - 전달받은 트랜잭션 객체 사용
  * - 사원 ID와 로그인 ID를 연결
@@ -160,104 +193,6 @@ async function createUserWithTransaction(
      * 생성된 사용자 정보 반환
      */
     return user;
-}
-
-/**
- * 사용자 계정 등록
- *
- * - 로그인 ID 정규화 및 유효성 검사
- * - 비밀번호 유효성 검사
- * - 다른 사원의 사번과 로그인 ID 중복 검사
- * - 사원 ID와 로그인 ID를 연결
- * - 비밀번호는 bcrypt 해시로 저장
- * - 기본 활성화 상태로 생성
- * - 사원의 회원가입 여부를 Y로 변경
- * - 계정 생성 및 회원가입 여부 변경을 트랜잭션으로 처리
- */
-async function createUser(
-    employeeId: number,
-    loginId: string,
-    password: string,
-    actorEmployeeId: number | null = null
-) {
-    /**
-     * 로그인 ID 정규화 및 유효성 검사
-     */
-    const normalizedLoginId = normalizeLoginId(loginId);
-
-    if (!validateLoginId(normalizedLoginId)) {
-        throw new Error(LOGIN_ID_VALIDATION_MESSAGE);
-    }
-
-    /**
-     * 비밀번호 유효성 검사
-     */
-    if (
-        !validatePassword(password) ||
-        Buffer.byteLength(password, "utf8") > 72
-    ) {
-        throw new Error(PASSWORD_VALIDATION_MESSAGE);
-    }
-
-    /**
-     * 비밀번호 해시 생성
-     */
-    const passwordHash = await bcrypt.hash(password, 12);
-
-    return prisma.$transaction(async (tx) => {
-        /**
-         * 다른 사원의 사번과 로그인 ID 중복 여부 확인
-         *
-         * - 다른 사원의 최초 로그인과 충돌 방지
-         * - 본인의 사번은 로그인 ID로 사용 가능
-         */
-        const existingEmployee = await tx.employees.findUnique({
-            where: {
-                employee_number: normalizedLoginId,
-            },
-            select: {
-                employee_id: true,
-            },
-        });
-
-        if (
-            existingEmployee &&
-            existingEmployee.employee_id !== employeeId
-        ) {
-            throw new Error(
-                "사용할 수 없는 로그인 ID입니다."
-            );
-        }
-
-        /**
-         * 사용자 계정 생성
-         */
-        const user = await createUserWithTransaction(
-            tx,
-            employeeId,
-            normalizedLoginId,
-            passwordHash
-        );
-
-        /**
-         * 사원 회원가입 여부 변경
-         */
-        await tx.employees.update({
-            where: {
-                employee_id: employeeId,
-            },
-            data: {
-                registered_yn: "Y",
-                update_dt: new Date(),
-            },
-        });
-
-        // 신규 계정 및 기본 USER 역할의 생성이 완료된 이후 버전을 증가시킵니다.
-        // 요청자의 인증된 사원 ID를 버전 감사 정보에 기록합니다.
-        await incrementAuthCacheVersion(tx, actorEmployeeId);
-
-        return user;
-    });
 }
 
 /**
@@ -642,6 +577,29 @@ async function registerUser(
                 create_dt: now,
             })),
         });
+
+        /**
+         * 사원 직접 회원가입 송신 준비
+         *
+         * - 본인인증, 계정 생성, 기본 USER 역할 부여,
+         *   기본정보 및 약관 동의 저장 이후 메시지 생성
+         * - 회원가입 업무와 PREPARE 이력을 동일 tx에서 커밋
+         * - 본인인증된 사원 ID를 송신 감사 정보로 사용
+         *
+         * 비밀번호 해시, 세션 토큰, 약관 및 개인정보는 송신하지 않습니다.
+         */
+        await prepareUserMessage(
+            tx,
+            {
+                user_id: user.user_id,
+                employee_id: user.employee_id,
+                login_id: user.login_id,
+                is_active: user.is_active,
+                source_update_dt: user.create_dt,
+            },
+            INTERFACE_OPERATION.INSERT,
+            employeeId
+        );
 
         // 회원가입과 기본 USER 권한 생성 및 공통 캐시 버전 증가를 함께 커밋합니다.
         await incrementAuthCacheVersion(tx, employeeId);
@@ -1155,6 +1113,35 @@ async function updateUser(
             );
         }
 
+        /**
+         * 실제 계정 상태 변경에 대한 송신 준비
+         *
+         * - 동일 상태 요청은 앞 단계에서 반환되므로 메시지 생성 없음
+         * - 조건부 UPDATE 성공(count=1) 이후에만 메시지 저장
+         * - true → false: DEACTIVATE / N
+         * - false → true: UPDATE / Y
+         *
+         * 사용자 ID, 사원 ID, 로그인 ID는 기존 상태에서 그대로 유지하고,
+         * 활성 상태와 수정 시각은 방금 성공한 UPDATE의 값으로 기록합니다.
+         * 기존 인증 버전과 비밀번호는 외부 시스템으로 전송하지 않습니다.
+         */
+        const operationType = isActive
+            ? INTERFACE_OPERATION.UPDATE
+            : INTERFACE_OPERATION.DEACTIVATE;
+
+        await prepareUserMessage(
+            tx,
+            {
+                user_id: targetUser.user_id,
+                employee_id: targetUser.employee_id,
+                login_id: targetUser.login_id,
+                is_active: isActive,
+                source_update_dt: updateDt,
+            },
+            operationType,
+            authenticatedUser.employee_id
+        );
+
         // 계정 활성 상태는 시스템 관리 접근 여부에 영향을 줄 수 있으므로
         // 기존 JWT 인증 버전 변경과 별도로 공통 캐시 버전도 증가시킵니다.
         await incrementAuthCacheVersion(tx, authenticatedUser.employee_id);
@@ -1320,12 +1307,12 @@ const tracedGetUsers = withServiceLogging(
 );
 export { tracedGetUsers as getUsers };
 
-const tracedCreateUser = withServiceLogging(
+const tracedGetUserManagementRows = withServiceLogging(
     "USERS",
-    "createUser",
-    createUser
+    "getUserManagementRows",
+    getUserManagementRows
 );
-export { tracedCreateUser as createUser };
+export { tracedGetUserManagementRows as getUserManagementRows };
 
 const tracedRegisterUser = withServiceLogging(
     "USERS",
