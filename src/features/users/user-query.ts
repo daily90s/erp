@@ -55,6 +55,23 @@ export const USER_LIST_SELECT = {
 } satisfies Prisma.usersSelect;
 
 /**
+ * 사용자 관리 화면 전용 사원 기준 조회 필드
+ *
+ * - 계정이 없는 사원도 포함하기 위해 employees에서 조회
+ * - 기존 계정 조회 필드를 재사용하되 사원 관계의 중복 조회는 제외
+ * - users는 사원당 최대 한 개의 계정이며 미가입 사원은 null 반환
+ */
+const { employees: employeeRelation, ...accountSelect } = USER_LIST_SELECT;
+
+export const USER_MANAGEMENT_SELECT = {
+    ...employeeRelation.select,
+    registered_yn: true,
+    users: {
+        select: accountSelect,
+    },
+} satisfies Prisma.employeesSelect;
+
+/**
  * 직접 부여된 시스템 ADMIN 보호 여부 판정
  * - 역할 사용 여부와 관계없이 보호 대상으로 분류
  */

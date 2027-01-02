@@ -256,37 +256,3 @@ export async function deleteEmployeeApi(
     // 삭제된 사원 기본 정보 반환
     return result.data;
 }
-
-/**
- * 사용자 계정 등록 가능 사원 조회 API
- *
- * GET /api/users/employee-references
- *
- * - 사용자 등록 권한(SYS_USER_CREATE) 필요
- * - 사용자 계정이 존재하지 않는 사원만 조회
- * - 개인정보 및 사용자 계정 정보 제외
- *
- * @returns 사용자 계정 미등록 사원 기본 정보 목록
- */
-export async function getUnregisteredEmployeeReferencesApi():
-    Promise<EmployeeReference[]> {
-
-    // 사용자 계정 미등록 사원 조회 요청
-    const response = await fetch(
-        "/api/users/employee-references"
-    );
-
-    // 서버 응답 데이터 변환
-    const result = await response.json();
-
-    // API 오류 처리
-    if (!response.ok || !result.success) {
-        throw new Error(
-            result.message ||
-            "등록 가능 사원 목록 조회에 실패했습니다."
-        );
-    }
-
-    // 사용자 계정 미등록 사원 기본 정보 반환
-    return result.data;
-}

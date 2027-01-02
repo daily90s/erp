@@ -5,13 +5,17 @@ import EmptyState from "@/components/common/EmptyState";
 import LoadingState from "@/components/common/LoadingState";
 import StatusBadge from "@/components/common/StatusBadge";
 
-import type { User } from "../types";
+import {
+    getUserRegistrationStatus,
+    type User,
+    type UserManagementRow,
+} from "../types";
 
 /**
  * 사용자 목록 컴포넌트 Props
  */
 interface UserTableProps {
-    users: User[];
+    users: UserManagementRow[];
     loading: boolean;
     canUpdate: boolean;
     canManageRoles: boolean;
@@ -148,7 +152,7 @@ export default function UserTable({
         canUpdate || canManageRoles;
 
     // 관리 컬럼 표시 여부에 따라 테이블 컬럼 수 결정
-    const columnCount = showManagementColumn ? 8 : 7;
+    const columnCount = showManagementColumn ? 9 : 8;
 
     /**
      * 대상 사용자 계정의 수정 가능 여부 확인
@@ -195,12 +199,13 @@ export default function UserTable({
                 {/* 테이블 헤더 */}
                 <thead>
                 <tr>
-                    <th>번호</th>
+                    <th>사원 번호</th>
                     <th>사번</th>
                     <th>사원명</th>
                     <th>로그인 아이디</th>
                     <th>소속부서</th>
                     <th>권한</th>
+                    <th className="text-center">가입 상태</th>
                     <th className="text-center">계정 상태</th>
 
                     {/* 사용자 수정 또는 권한 관리 가능 시 관리 컬럼 표시 */}
@@ -231,91 +236,95 @@ export default function UserTable({
                         </td>
                     </tr>
                 ) : (
-                    users.map((user) => (
-                        <tr key={user.user_id}>
+                    users.map((row) => {
+                        const user = row.account;
+                        const registrationStatus = getUserRegistrationStatus(row);
 
-                            {/* 사용자 번호 */}
-                            <td>{user.user_id}</td>
+                        return (
+                            <tr key={row.employee_id}>
 
-                            {/* 사번 */}
-                            <td>
-                                {user.employees.employee_number}
-                            </td>
+                                {/* 사원 번호: 계정이 없는 사원도 동일하게 식별 */}
+                                <td>{row.employee_id}</td>
 
-                            {/* 사원명 */}
-                            <td>
-                                {user.employees.employee_name}
-                            </td>
+                                <td>{row.employee_number}</td>
+                                <td>{row.employee_name}</td>
 
-                            {/* 로그인 아이디 */}
-                            <td className="font-medium">
-                                {user.login_id}
-                            </td>
-
-                            {/* 소속부서 */}
-                            <td>
-                                {user.employees.departments?.department_name ?? "-"}
-                            </td>
-
-                            {/* 사용자 권한 */}
-                            <td>
-                                <UserRoleDisplay user={user} />
-                            </td>
-
-                            {/* 계정 상태 */}
-                            <td className="text-center">
-                                {user.is_active ? (
-                                    <StatusBadge tone="success">활성</StatusBadge>
-                                ) : (
-                                    <StatusBadge tone="neutral">비활성</StatusBadge>
-                                )}
-                            </td>
-
-                            {/* 사용자 관리 버튼 */}
-                            {showManagementColumn && (
-                                <td className="text-center">
-                                    <div className="table-actions">
-
-                                        {/* 수정 가능한 계정만 수정 버튼 표시 */}
-                                        {canEditUser(user) && (
-                                            <Button
-                                                type="button"
-                                                onClick={() => onEdit(user)}
-                                                variant="edit"
-                                            >
-                                                수정
-                                            </Button>
-                                        )}
-
-                                        {/* 사용자 권한 관리 버튼 */}
-                                        {canManageRoles && (
-                                            <Button
-                                                type="button"
-                                                onClick={() => onManageRoles(user)}
-                                                variant="edit"
-                                            >
-                                                권한 관리
-                                            </Button>
-                                        )}
-
-                                        {/* 비활성화 가능한 계정만 버튼 표시 */}
-                                        {canDeactivateUser(user) && (
-                                            <Button
-                                                type="button"
-                                                onClick={() =>
-                                                    onDeactivate(user)
-                                                }
-                                                variant="danger"
-                                            >
-                                                비활성화
-                                            </Button>
-                                        )}
-
-                                    </div>
+                                {/* 미가입 사원은 로그인 아이디가 존재하지 않음 */}
+                                <td className="font-medium">
+                                    {user?.login_id ?? "-"}
                                 </td>
-                            )}
-                        </tr>
-                    ))
+
+                                <td>
+                                    {row.departments?.department_name ?? "-"}
+                                </td>
+
+                                {/* 실제 생성된 계정에 부여된 권한만 표시 */}
+                                <td>
+                                    {user ? <UserRoleDisplay user={user} /> : "-"}
+                                </td>
+
+                                {/* 회원가입 여부와 계정 활성화 여부를 분리 */}
+                                <td className="text-center">
+                                    {registrationStatus === "REGISTERED" ? (
+                                        <StatusBadge tone="success">가입</StatusBadge>
+                                    ) : registrationStatus === "UNREGISTERED" ? (
+                                        <StatusBadge tone="neutral">미가입</StatusBadge>
+                                    ) : (
+                                        <StatusBadge tone="neutral">확인 필요</StatusBadge>
+                                    )}
+                                </td>
+
+                                <td className="text-center">
+                                    {!user ? (
+                                        "-"
+                                    ) : user.is_active ? (
+                                        <StatusBadge tone="success">활성</StatusBadge>
+                                    ) : (
+                                        <StatusBadge tone="neutral">비활성</StatusBadge>
+                                    )}
+                                </td>
+
+                                {/* 계정이 존재하는 경우에만 기존 관리 기능 허용 */}
+                                {showManagementColumn && (
+                                    <td className="text-center">
+                                        {user ? (
+                                            <div className="table-actions">
+                                                {canEditUser(user) && (
+                                                    <Button
+                                                        type="button"
+                                                        onClick={() => onEdit(user)}
+                                                        variant="edit"
+                                                    >
+                                                        수정
+                                                    </Button>
+                                                )}
+
+                                                {canManageRoles && (
+                                                    <Button
+                                                        type="button"
+                                                        onClick={() => onManageRoles(user)}
+                                                        variant="edit"
+                                                    >
+                                                        권한 관리
+                                                    </Button>
+                                                )}
+
+                                                {canDeactivateUser(user) && (
+                                                    <Button
+                                                        type="button"
+                                                        onClick={() => onDeactivate(user)}
+                                                        variant="danger"
+                                                    >
+                                                        비활성화
+                                                    </Button>
+                                                )}
+                                            </div>
+                                        ) : "-"}
+                                    </td>
+                                )}
+                            </tr>
+                        );
+                    })
                 )}
                 </tbody>
 

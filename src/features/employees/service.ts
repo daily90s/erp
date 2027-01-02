@@ -607,41 +607,6 @@ async function getEmployeeReferences() {
     });
 }
 
-/**
- * 사용자 계정 미등록 사원 목록 조회
- *
- * - 사용자 등록 화면에서 사원 선택 시 사용
- * - 사용자 계정이 존재하지 않는 사원만 조회
- * - 비활성화된 사용자 계정도 등록 대상에서 제외
- * - 개인정보 및 사용자 계정 정보는 반환하지 않음
- *
- * @returns 사용자 계정 미등록 사원 기본 정보 목록
- */
-async function getUnregisteredEmployeeReferences() {
-    return prisma.employees.findMany({
-
-        // 사용자 계정이 존재하지 않는 사원만 조회
-        where: {
-            users: {
-                is: null,
-            },
-        },
-
-        // 기본 참조 정보만 반환
-        select: {
-            employee_id: true,
-            employee_number: true,
-            employee_name: true,
-            department_id: true,
-        },
-
-        // 사원 ID 오름차순 정렬
-        orderBy: {
-            employee_id: "asc",
-        },
-    });
-}
-
 /** 외부 서비스 호출에 공통 실행 시간 추적을 적용합니다. */
 const tracedGetEmployees = withServiceLogging(
     "EMPLOYEES",
@@ -677,10 +642,3 @@ const tracedGetEmployeeReferences = withServiceLogging(
     getEmployeeReferences
 );
 export { tracedGetEmployeeReferences as getEmployeeReferences };
-
-const tracedGetUnregisteredEmployeeReferences = withServiceLogging(
-    "EMPLOYEES",
-    "getUnregisteredEmployeeReferences",
-    getUnregisteredEmployeeReferences
-);
-export { tracedGetUnregisteredEmployeeReferences as getUnregisteredEmployeeReferences };

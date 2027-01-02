@@ -1,6 +1,6 @@
 import type {
     User,
-    CreateUserRequest,
+    UserManagementRow,
     UpdateUserRequest,
 } from "./types";
 
@@ -25,28 +25,21 @@ export async function getUsersApi(): Promise<User[]> {
 }
 
 /**
- * 사용자 등록 API
+ * 사용자 관리 화면의 전체 사원 및 연결 계정 조회 API
  *
- * @param data - 사용자 등록 정보
- * @returns 등록된 사용자 정보
+ * - 기존 getUsersApi의 계정 목록 반환 구조는 유지
+ * - 미가입 사원 역시 조회하며 account는 null로 반환
  */
-export async function createUserApi(
-    data: CreateUserRequest
-): Promise<User> {
-
-    const response = await fetch("/api/users", {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json",
-        },
-        body: JSON.stringify(data),
+export async function getUserManagementRowsApi(): Promise<UserManagementRow[]> {
+    const response = await fetch("/api/users?view=employees", {
+        cache: "no-store",
     });
 
     const result = await response.json();
 
     if (!response.ok || !result.success) {
         throw new Error(
-            result.message || "사용자 등록에 실패했습니다."
+            result.message || "사용자 관리 목록 조회에 실패했습니다."
         );
     }
 
