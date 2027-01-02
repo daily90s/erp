@@ -6,6 +6,12 @@ import { getEffectivePermissions } from "@/features/permissions/effective/servic
 import { getAffectedPermissionUserIds } from "@/features/permissions/affected-users";
 
 import { withServiceLogging } from "@/lib/logging/service-logger";
+import {
+    capturePermissionSnapshots,
+    prepareChangedPermissionMessages,
+    PERMISSION_CHANGE_REASON,
+} from "@/lib/integration/permission-send";
+
 
 /**
  * 권한 관리 요청자 계정 및 유효 권한 검증
@@ -459,6 +465,24 @@ async function updateRole(
         }
 
         /**
+         * ITSM 운영담당 역할의 사용 상태 변경 전 권한 스냅샷 조회
+         *
+         * - ITSM_OPERATOR는 직접 부여된 역할만 송신 대상으로 판단
+         * - ADMIN 역할의 사용 상태 변경은 기존 정책에서 금지
+         * - 다른 업무 역할 및 역할명 변경은 연계 값에 영향을 주지 않음
+         */
+        const previousPermissions =
+            isStatusChanged && role.role_code === "ITSM_OPERATOR"
+                ? await capturePermissionSnapshots(tx, {
+                    user_roles: {
+                        some: {
+                            role_id: roleId,
+                        },
+                    },
+                })
+                : [];
+
+        /**
          * 권한 정보 및 사용 상태 수정
          *
          * 기존 사용자, 메뉴, 상세 기능,
@@ -506,6 +530,15 @@ async function updateRole(
          * 권한 수정과 영향 사용자 조회를
          * 하나의 트랜잭션 내부에서 처리합니다.
          */
+        // ITSM 운영담당 역할의 사용 상태 변경을 직접 부여 사용자별로 기록합니다.
+        // ERP 내부의 상속 역할 및 유효 권한 갱신 정책은 아래 기존 로직을 유지합니다.
+        await prepareChangedPermissionMessages(
+            tx,
+            previousPermissions,
+            PERMISSION_CHANGE_REASON.ROLE_STATUS_CHANGED,
+            currentUserId
+        );
+
         // 역할명이 아닌 실제 권한 사용 상태 변경에 대해 버전을 증가시킵니다.
         if (isStatusChanged) {
             await incrementAuthCacheVersionForUser(tx, currentUserId);
