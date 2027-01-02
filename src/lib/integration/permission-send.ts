@@ -18,6 +18,7 @@ import { recordInterfaceHistory } from "./interface-history";
  * - 화면 입력이나 본인인증 정보 등 개인정보를 기록하지 않음
  */
 export const PERMISSION_CHANGE_REASON = {
+    INITIAL_LOAD: "INITIAL_LOAD",
     USER_REGISTERED: "USER_REGISTERED",
     USER_ROLE_ASSIGNED: "USER_ROLE_ASSIGNED",
     USER_ROLE_REMOVED: "USER_ROLE_REMOVED",
@@ -182,7 +183,8 @@ export async function capturePermissionSnapshots(
 /** 신규 및 변경 메시지에 사용하는 권한 송신 작업 유형 */
 type PermissionOperation =
     | typeof INTERFACE_OPERATION.INSERT
-    | typeof INTERFACE_OPERATION.UPDATE;
+    | typeof INTERFACE_OPERATION.UPDATE
+    | typeof INTERFACE_OPERATION.UPSERT;
 
 /**
  * 실제 권한 송신 메시지와 PREPARE 처리 이력을 저장합니다.
@@ -204,7 +206,7 @@ async function writePermissionMessage(
     snapshot: PermissionSnapshot,
     operationType: PermissionOperation,
     reason: PermissionChangeReason,
-    actorEmployeeId: number,
+    actorEmployeeId: number | null,
     sourceUpdateDt: Date
 ) {
     const messageId = createMessageId();
@@ -248,7 +250,7 @@ async function writePermissionMessage(
             processType: INTERFACE_PROCESS_TYPE.PREPARE,
             processStatus: INTERFACE_STATUS.PENDING,
             retryCount: 0,
-            createUser: actorEmployeeId,
+            createUser: actorEmployeeId ?? undefined,
         },
         tx
     );
@@ -368,4 +370,32 @@ export async function prepareChangedPermissionMessages(
     }
 
     return changed.length;
+}
+
+/**
+ * 기존 사용자 초기 일괄 적재용 권한 스냅샷을 생성합니다.
+ *
+ * - 회원가입 이벤트와 구분하여 INITIAL_LOAD 사유를 기록
+ * - 기존 대상에도 적용할 수 있도록 UPSERT 작업 유형 사용
+ * - 수동 CLI에는 인증된 작업자가 없으므로 감사 ID는 NULL
+ * - 실제 권한 판정 및 버전/이력 기록은 기존 모듈과 동일
+ *
+ * 호출자는 초기 적재 중복 방지 및 트랜잭션을 관리해야 합니다.
+ */
+export async function prepareBaselinePermissionMessage(
+    tx: Prisma.TransactionClient,
+    snapshot: PermissionSnapshot,
+    sourceUpdateDt: Date
+) {
+    const definition = await getInterfaceDefinition("PERMISSION_SEND", tx);
+
+    return writePermissionMessage(
+        tx,
+        definition.interface_id,
+        snapshot,
+        INTERFACE_OPERATION.UPSERT,
+        PERMISSION_CHANGE_REASON.INITIAL_LOAD,
+        null,
+        sourceUpdateDt
+    );
 }
