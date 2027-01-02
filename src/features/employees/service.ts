@@ -16,6 +16,12 @@ import {
     resolveEmployeeUseYn,
 } from "@/lib/integration/employee-send";
 import { INTERFACE_OPERATION } from "@/lib/integration/interface-codes";
+import {
+    capturePermissionSnapshots,
+    prepareChangedPermissionMessages,
+    PERMISSION_CHANGE_REASON,
+} from "@/lib/integration/permission-send";
+
 
 export class EmployeeServiceError extends Error {
     constructor(public readonly status: number, message: string) { super(message); }
@@ -407,6 +413,17 @@ async function updateEmployee(
             throw new Error("PERSONAL_UPDATE_FORBIDDEN");
         }
 
+        /**
+         * 부서 변경으로 실제 시스템 관리 권한이 변경되는 경우에만
+         * 연결된 사용자의 기존 ITSM 권한을 확보합니다.
+         * 미가입 사원은 사용자 계정이 없으므로 권한 송신 대상에서 제외합니다.
+         */
+        const previousPermissions = effectiveChanged && current.users
+            ? await capturePermissionSnapshots(tx, {
+                user_id: current.users.user_id,
+            })
+            : [];
+
         // 실제 저장 결과에서 이메일을 분리하여 기존 응답 정책을 유지합니다.
         const { email: employeeEmail, ...employee } =
             await tx.employees.update({
@@ -488,6 +505,16 @@ async function updateEmployee(
                 actorId
             );
         }
+
+        // 사원 부서 이동 이후 최종 사용자 권한을 비교하여 송신합니다.
+        // 재직 상태·사원명 등은 기존 사원 연계에서 별도로 처리합니다.
+        await prepareChangedPermissionMessages(
+            tx,
+            previousPermissions,
+            PERMISSION_CHANGE_REASON.EMPLOYEE_DEPARTMENT_CHANGED,
+            currentUserId,
+            employee.update_dt ?? new Date()
+        );
 
         // 공통 화면에 표시되는 사원 정보와 소속 부서가 변경되었는지 확인합니다.
         const cacheChanged =

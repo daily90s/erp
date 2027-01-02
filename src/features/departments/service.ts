@@ -1,11 +1,20 @@
 import { incrementAuthCacheVersionForUser } from "@/lib/redis/cache-version";
 import { prisma } from "@/lib/database/prisma";
 import { lockAdminRole } from "@/lib/database/db-lock";
-import { getSystemManagementAccess } from "@/lib/permissions/system-management-policy";
+import {
+    getSystemManagementAccess,
+    isSystemManagementDepartment,
+} from "@/lib/permissions/system-management-policy";
 import { getEffectivePermissions } from "@/features/permissions/effective/service";
 import { publishPermissionChangedEvent } from "@/lib/events/event-bus";
 
 import { withServiceLogging } from "@/lib/logging/service-logger";
+import {
+    capturePermissionSnapshots,
+    prepareChangedPermissionMessages,
+    PERMISSION_CHANGE_REASON,
+} from "@/lib/integration/permission-send";
+
 
 import type { Prisma } from "@/generated/prisma/client";
 import {
@@ -159,6 +168,28 @@ async function updateDepartment(
         if (!access.isAdmin && (isSystemMgr !== undefined || (current.is_system_mgr && current.use_yn !== useYn))) {
             throw new DepartmentServiceError("SYSTEM_MANAGEMENT_FORBIDDEN", 403, "ADMIN만 시스템 관리 권한 또는 해당 부서 상태를 변경할 수 있습니다.");
         }
+        /**
+         * 부서의 유효한 시스템 관리 여부 변경 전 권한 조회
+         *
+         * - 활성 상태와 시스템 관리 여부를 모두 비교
+         * - 부서명이나 코드만 변경한 경우 사용자 권한 조회 생략
+         * - 해당 부서에 이미 연결된 모든 사용자 계정을 대상으로 처리
+         */
+        const effectiveChanged =
+            isSystemManagementDepartment(current) !==
+            isSystemManagementDepartment({
+                is_system_mgr: isSystemMgr ?? current.is_system_mgr,
+                use_yn: useYn,
+            });
+
+        const previousPermissions = effectiveChanged
+            ? await capturePermissionSnapshots(tx, {
+                employees: {
+                    department_id: departmentId,
+                },
+            })
+            : [];
+
         const department = await tx.departments.update({
             where: { department_id: departmentId },
             data: {
@@ -199,6 +230,16 @@ async function updateDepartment(
             );
         }
 
+        // 같은 부서 내 사용자별로 실제 변경된 최종 권한만 생성합니다.
+        // 부서 변경, 기존 부서 송신 및 사용자 권한 송신은 같은 tx에 속합니다.
+        await prepareChangedPermissionMessages(
+            tx,
+            previousPermissions,
+            PERMISSION_CHANGE_REASON.DEPARTMENT_PERMISSION_CHANGED,
+            currentUserId,
+            department.update_dt ?? new Date()
+        );
+
         // 부서명 및 시스템 관리 접근 상태는 사용자 정보와 유효 권한에 반영됩니다.
         const cacheChanged =
             current.department_name !== department.department_name ||
@@ -220,6 +261,10 @@ async function updateDepartment(
         }
 
         return { department, userIds: affected.map(user => user.user_id) };
+    }, {
+        // 부서에 여러 사용자 계정이 연결된 경우의 일괄 송신 준비 시간 확보
+        maxWait: 10000,
+        timeout: 30000,
     });
     if (result.userIds.length) await publishPermissionChangedEvent({ scope: "USERS", userIds: result.userIds });
     return result.department;

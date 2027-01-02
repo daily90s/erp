@@ -35,6 +35,7 @@ import {
 
 import { withServiceLogging } from "@/lib/logging/service-logger";
 import { prepareUserMessage } from "@/lib/integration/user-send";
+import { prepareInitialPermissionMessage } from "@/lib/integration/permission-send";
 import { INTERFACE_OPERATION } from "@/lib/integration/interface-codes";
 
 /**
@@ -327,6 +328,11 @@ async function registerUser(
      * 회원가입 트랜잭션 처리
      */
     return prisma.$transaction(async (tx) => {
+        // 회원가입과 역할·부서 변경이 동일한 잠금 경계에서 처리되도록 합니다.
+        // 권한 조회 전에 기존 공통 ADMIN 행 잠금을 획득하여
+        // 가입 도중 부서 권한이 변경되는 경합을 방지합니다.
+        await lockAdminRole(tx);
+
         const now = new Date();
 
         /**
@@ -599,6 +605,20 @@ async function registerUser(
             },
             INTERFACE_OPERATION.INSERT,
             employeeId
+        );
+
+        /**
+         * 신규 계정의 ITSM 초기 권한 송신 준비
+         *
+         * - USER 역할 생성 이후 실제 소속 부서 및 역할 정보에서 판단
+         * - 세 권한이 모두 N이어도 최초 권한 스냅샷은 INSERT로 생성
+         * - 사용자 계정 송신 및 권한 송신 이력을 동일 tx에서 커밋
+         */
+        await prepareInitialPermissionMessage(
+            tx,
+            user.user_id,
+            employeeId,
+            user.create_dt
         );
 
         // 회원가입과 기본 USER 권한 생성 및 공통 캐시 버전 증가를 함께 커밋합니다.

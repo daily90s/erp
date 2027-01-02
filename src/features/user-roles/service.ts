@@ -5,6 +5,12 @@ import type { Prisma } from "@/generated/prisma/client";
 import { getEffectivePermissions } from "@/features/permissions/effective/service";
 
 import { withServiceLogging } from "@/lib/logging/service-logger";
+import {
+    capturePermissionSnapshots,
+    prepareChangedPermissionMessages,
+    PERMISSION_CHANGE_REASON,
+} from "@/lib/integration/permission-send";
+
 
 /**
  * 요청자 계정 및 관리자 권한 확인
@@ -315,11 +321,24 @@ async function assignUserRole(
             throw new Error("ROLE_ASSIGN_FORBIDDEN");
         }
 
+        // 실제 역할 부여 전 ITSM 권한 스냅샷을 확보합니다.
+        const previousPermissions = await capturePermissionSnapshots(tx, {
+            user_id: userId,
+        });
+
         const result = await assignUserRoleWithTransaction(
             tx,
             userId,
             roleId,
             isAdmin
+        );
+
+        // 역할 변경 후 ITSM 권한 세 값이 달라진 경우에만 UPDATE를 기록합니다.
+        await prepareChangedPermissionMessages(
+            tx,
+            previousPermissions,
+            PERMISSION_CHANGE_REASON.USER_ROLE_ASSIGNED,
+            currentUserId
         );
 
         // 단일 역할 부여와 캐시 버전 증가를 함께 커밋합니다.
@@ -475,12 +494,25 @@ async function removeUserRole(
             throw new Error("ROLE_REMOVE_FORBIDDEN");
         }
 
+        // 역할 회수 이전의 권한 상태를 확보합니다.
+        const previousPermissions = await capturePermissionSnapshots(tx, {
+            user_id: userId,
+        });
+
         const result = await removeUserRoleWithTransaction(
             tx,
             userId,
             roleId,
             currentUserId,
             isAdmin
+        );
+
+        // 권한 회수는 계정 비활성화가 아니라 권한 스냅샷 UPDATE입니다.
+        await prepareChangedPermissionMessages(
+            tx,
+            previousPermissions,
+            PERMISSION_CHANGE_REASON.USER_ROLE_REMOVED,
+            currentUserId
         );
 
         // 단일 역할 해제와 캐시 버전 증가를 함께 커밋합니다.
@@ -629,6 +661,16 @@ async function saveUserRoles(
             throw new Error("ROLE_REMOVE_FORBIDDEN");
         }
 
+        // 일괄 저장 전 권한 상태를 한 번만 조회합니다.
+        const hasRoleChanges =
+            rolesToAssign.length > 0 || rolesToRemove.length > 0;
+
+        const previousPermissions = hasRoleChanges
+            ? await capturePermissionSnapshots(tx, {
+                user_id: userId,
+            })
+            : [];
+
         // 신규 권한 부여
         for (const roleId of rolesToAssign) {
             await assignUserRoleWithTransaction(
@@ -650,8 +692,17 @@ async function saveUserRoles(
             );
         }
 
-        // 일괄 저장은 실제 변경이 있는 경우 한 번만 버전을 증가시킵니다.
-        if (rolesToAssign.length > 0 || rolesToRemove.length > 0) {
+        // 역할 부여와 회수가 모두 완료된 최종 권한만 한 번 송신합니다.
+        // 중간 권한 상태나 변경이 없는 저장은 메시지를 생성하지 않습니다.
+        if (hasRoleChanges) {
+            await prepareChangedPermissionMessages(
+                tx,
+                previousPermissions,
+                PERMISSION_CHANGE_REASON.USER_ROLES_CHANGED,
+                currentUserId
+            );
+
+            // 일괄 저장은 실제 변경이 있는 경우 한 번만 버전을 증가시킵니다.
             await incrementAuthCacheVersionForUser(tx, currentUserId);
         }
 
